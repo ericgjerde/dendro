@@ -8,13 +8,12 @@ pulling in unrelated policy logic.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
-from functools import lru_cache
-from typing import Any, Optional
-
+from dataclasses import asdict, dataclass
+from functools import cache
+from typing import Any
 
 WALPOLE_PROFILE_ID = "walpole_nh_late_1700s_house"
-CURRENT_WALPOLE_PROFILE_VERSION = "1.0.0"
+CURRENT_WALPOLE_PROFILE_VERSION = "1.1.0"
 
 
 @dataclass(frozen=True)
@@ -119,7 +118,7 @@ class WalpoleMaterialProfile:
             group.group_id for group in self.material_groups if group.support_status == "required_coverage"
         )
 
-    def material_group_for_species(self, identifier: str) -> Optional[str]:
+    def material_group_for_species(self, identifier: str) -> str | None:
         normalized = _normalize_lookup_key(identifier)
         if not normalized:
             return None
@@ -134,10 +133,10 @@ class WalpoleMaterialProfile:
 
         return self._species_label_to_group.get(normalized)
 
-    def group(self, group_id: str) -> Optional[MaterialGroup]:
+    def group(self, group_id: str) -> MaterialGroup | None:
         return self._group_lookup.get(group_id)
 
-    def citation(self, citation_id: str) -> Optional[Citation]:
+    def citation(self, citation_id: str) -> Citation | None:
         return self._citation_lookup.get(citation_id)
 
     def member_type_prior(self, member_type: str) -> dict[str, float]:
@@ -249,7 +248,7 @@ WALPOLE_PROFILE_V1_DATA: dict[str, Any] = {
             "display_name": "Oak",
             "support_status": "supported_with_caution",
             "context_weight": 0.22,
-            "species_codes": ("QUAL", "QURU", "QUPR", "QUST", "QUVE"),
+            "species_codes": ("QUAL", "QURU", "QUSP", "QUPR", "QUST", "QUVE"),
             "aliases": ("oak", "white oak", "red oak", "chestnut oak", "black oak", "post oak"),
             "notes": (
                 "Strong structural candidate in late-1700s New England houses, "
@@ -266,7 +265,7 @@ WALPOLE_PROFILE_V1_DATA: dict[str, Any] = {
             "display_name": "American chestnut",
             "support_status": "required_coverage",
             "context_weight": 0.10,
-            "species_codes": ("CADE",),
+            "species_codes": ("CADE", "CADN"),
             "aliases": ("chestnut", "american chestnut", "castanea dentata"),
             "notes": (
                 "Historically likely in the region and required for Walpole support "
@@ -344,6 +343,14 @@ WALPOLE_PROFILE_V1_DATA: dict[str, Any] = {
             "citations": ("unh_native_trees",),
         },
         {
+            "species_code": "QUSP",
+            "material_group": "oak",
+            "label": "oak spp.",
+            "mapping_quality": "genus_group",
+            "notes": "The Walpole NOAA source manifest identifies this code as oak spp.; species-level identity is unresolved.",
+            "citations": (),
+        },
+        {
             "species_code": "QUST",
             "material_group": "oak",
             "label": "post oak",
@@ -366,6 +373,14 @@ WALPOLE_PROFILE_V1_DATA: dict[str, Any] = {
             "mapping_quality": "direct",
             "notes": "Required Walpole support group with no local reference corpus yet.",
             "citations": ("unh_native_trees", "harvard_forest_chestnut_history"),
+        },
+        {
+            "species_code": "CADN",
+            "material_group": "chestnut",
+            "label": "american chestnut",
+            "mapping_quality": "direct",
+            "notes": "NOAA Walpole source manifest identifies this code as American chestnut.",
+            "citations": (),
         },
     ],
     "member_type_priors": {
@@ -587,7 +602,7 @@ def _build_profile(data: dict[str, Any]) -> WalpoleMaterialProfile:
     )
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_walpole_profile(version: str = CURRENT_WALPOLE_PROFILE_VERSION) -> WalpoleMaterialProfile:
     """Load the requested Walpole profile version."""
 

@@ -1,0 +1,119 @@
+{
+  "name": "crossdating_holdouts_v1",
+  "description": "Fixed-era, whole-site-family holdouts evaluated from committed measurements and the tracked reference manifest.",
+  "era": [1500, 2050],
+  "targets": {
+    "minimum_coverage": 0.95,
+    "minimum_within_2_years": 0.75,
+    "minimum_top5_recall": 0.75
+  },
+  "cases": [
+    {
+      "id": "nh001_pcru_1971",
+      "label": "Nancy Brook PCRU",
+      "measurement_artifact": "known_samples/nh001_297031.csv",
+      "species_filter": ["PCRU"],
+      "expected_outer_ring_year": 1971,
+      "source_site_ids": ["NH001"],
+      "source_site_names": ["Nancy Brook"],
+      "state": "NH",
+      "has_bark_edge": false
+    },
+    {
+      "id": "ct001_bp7s_tsca_1779",
+      "label": "Bigelow Pond TSCA manual species date",
+      "measurement_artifact": "walpole/bp7s_measurements.csv",
+      "species_filter": ["TSCA"],
+      "expected_outer_ring_year": 1779,
+      "source_site_ids": ["CT001"],
+      "source_site_names": ["Bigelow Pond", "Bigelow Pond Update"],
+      "state": "NH",
+      "has_bark_edge": false
+    },
+    {
+      "id": "ma009_qusp_1751",
+      "label": "First Parish Church Groton QUSP",
+      "measurement_artifact": "holdouts/ma_ma009_gcg8.csv",
+      "species_filter": ["QUSP"],
+      "expected_outer_ring_year": 1751,
+      "source_site_ids": ["MA009"],
+      "source_site_names": ["First Parish Church, Groton"],
+      "state": "MA",
+      "has_bark_edge": false
+    },
+    {
+      "id": "me037_piri_2014",
+      "label": "Wonderland PIRI",
+      "measurement_artifact": "holdouts/me_me037_wl52a.csv",
+      "species_filter": ["PIRI"],
+      "expected_outer_ring_year": 2014,
+      "max_abs_error": 10,
+      "expected_year_rank_max": 10,
+      "require_not_recommended": true,
+      "source_site_ids": ["ME037"],
+      "source_site_names": ["Wonderland"],
+      "state": "ME",
+      "has_bark_edge": false
+    },
+    {
+      "id": "me048_pist_2009",
+      "label": "Acadia National Park PIST",
+      "measurement_artifact": "holdouts/me_me048_eno002b.csv",
+      "species_filter": ["PIST"],
+      "expected_outer_ring_year": 2009,
+      "source_site_ids": ["ME048"],
+      "source_site_names": ["Acadia National Park"],
+      "state": "ME",
+      "has_bark_edge": false
+    },
+    {
+      "id": "ny016_qual_2002",
+      "label": "Goose Egg Ridge QUAL",
+      "measurement_artifact": "holdouts/ny_ny016_tvw07a.csv",
+      "species_filter": ["QUAL"],
+      "expected_outer_ring_year": 2002,
+      "source_site_ids": ["NY016"],
+      "source_site_names": ["Goose Egg Ridge"],
+      "state": "NY",
+      "has_bark_edge": false
+    },
+    {
+      "id": "ny036_quru_2001",
+      "label": "Prospect Mountain QURU",
+      "measurement_artifact": "holdouts/ny_ny036_so09a.csv",
+      "species_filter": ["QURU"],
+      "expected_outer_ring_year": 2001,
+      "source_site_ids": ["NY036"],
+      "source_site_names": ["Prospect Mountain"],
+      "state": "NY",
+      "has_bark_edge": false
+    },
+    {
+      "id": "vt013_tsca_1824",
+      "label": "Green River House TSCA",
+      "measurement_artifact": "holdouts/vt_vt013_grh07.csv",
+      "species_filter": ["TSCA"],
+      "expected_outer_ring_year": 1824,
+      "source_site_ids": ["VT013"],
+      "source_site_names": ["Green River House historical"],
+      "state": "VT",
+      "has_bark_edge": false
+    },
+    {
+      "id": "ct001_bp7s_auto_material_abstention",
+      "label": "BP7S shuffled negative control",
+      "measurement_artifact": "holdouts/bp7s_permuted_seed_421.csv",
+      "mode": "auto_material_abstention",
+      "era": [1760, 1800],
+      "built_year_range": [1760, 1800],
+      "state": "NH",
+      "town": "Walpole",
+      "member_type": "frame",
+      "source_site_ids": ["CT001"],
+      "source_site_names": ["Bigelow Pond", "Bigelow Pond Update"],
+      "expect_material_abstention": true,
+      "permutation_seed": 421,
+      "has_bark_edge": false
+    }
+  ]
+}

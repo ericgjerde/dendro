@@ -18,7 +18,6 @@ or ratio indices, and optionally prewhitened with an AR model.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Optional
 
 import numpy as np
 from scipy.linalg import solveh_banded
@@ -39,7 +38,7 @@ class DetrendMethod(Enum):
 def detrend_series(
     values: np.ndarray,
     method: DetrendMethod = DetrendMethod.SPLINE,
-    spline_period: Optional[float] = None,
+    spline_period: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Detrend a ring-width series to remove age-related growth trend.
@@ -172,7 +171,7 @@ def _fit_modified_negexp(
 def cook_peters_spline(
     values: np.ndarray,
     period: float,
-    valid_mask: Optional[np.ndarray] = None,
+    valid_mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """
     Cook & Peters (1981) cubic smoothing spline (Reinsch formulation).

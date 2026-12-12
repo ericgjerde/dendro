@@ -4,14 +4,12 @@ Scaffolding and inventory helpers for local known-date scan validation suites.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
-from pathlib import Path
 import re
-from typing import Optional
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from ..materials.catalog import SUPPORTED_MATERIAL_GROUPS, normalize_material_group
-
 
 LOCAL_VALIDATION_SCHEMA_VERSION = 1
 DEFAULT_LOCAL_VALIDATION_SCOPE = "walpole_nh_late_1700s_house"
@@ -72,16 +70,22 @@ class LocalValidationCase:
     town: str = DEFAULT_LOCAL_VALIDATION_TOWN
     state: str = DEFAULT_LOCAL_VALIDATION_STATE
     built_year_range: tuple[int, int] = DEFAULT_LOCAL_VALIDATION_BUILT_YEAR_RANGE
-    true_outer_ring_year: Optional[int] = None
+    true_outer_ring_year: int | None = None
     cut_date: str = ""
-    has_bark_edge: bool = True
-    scan_dpi: Optional[int] = None
+    has_bark_edge: bool = False
+    scan_dpi: int | None = None
     scale_included: bool = False
     notes: tuple[str, ...] = ()
     artifacts: dict[str, str] = field(default_factory=dict)
 
     def artifact_path(self, key: str) -> Path:
-        return Path(self.case_dir) / self.artifacts[key]
+        case_dir = Path(self.case_dir).resolve()
+        candidate = (case_dir / self.artifacts[key]).resolve()
+        try:
+            candidate.relative_to(case_dir)
+        except ValueError as exc:
+            raise ValueError(f"artifact {key} escapes case directory") from exc
+        return candidate
 
     def to_dict(self) -> dict:
         return {
@@ -128,10 +132,12 @@ class LocalValidationCase:
         if self.scan_dpi is None and not self.scale_included:
             warnings.append("Provide either scan_dpi or an in-frame scale before capture.")
 
-        artifact_status = {
-            key: self.artifact_path(key).exists()
-            for key in ARTIFACT_KEYS
-        }
+        artifact_status = {}
+        for key in ARTIFACT_KEYS:
+            try:
+                artifact_status[key] = self.artifact_path(key).is_file()
+            except (KeyError, ValueError):
+                artifact_status[key] = False
         missing_artifacts = [key for key, exists in artifact_status.items() if not exists]
         metadata_ready = len(missing_metadata) == 0
         measurement_track_ready = metadata_ready and artifact_status["measurement_csv"]
@@ -214,8 +220,8 @@ class LocalValidationSuite:
 def init_local_validation_suite(
     root_dir: str | Path,
     *,
-    suite_id: Optional[str] = None,
-    name: Optional[str] = None,
+    suite_id: str | None = None,
+    name: str | None = None,
     scope: str = DEFAULT_LOCAL_VALIDATION_SCOPE,
     town: str = DEFAULT_LOCAL_VALIDATION_TOWN,
     state: str = DEFAULT_LOCAL_VALIDATION_STATE,
@@ -282,20 +288,20 @@ def add_local_validation_case(
     suite_path: str | Path,
     *,
     case_id: str,
-    label: Optional[str],
+    label: str | None,
     sample_origin: str,
     expected_policy_outcome: str,
     known_species_name: str,
-    known_species_code: Optional[str] = None,
-    known_material_group: Optional[str] = None,
+    known_species_code: str | None = None,
+    known_material_group: str | None = None,
     member_type: str = "unknown",
     true_outer_ring_year: int,
-    cut_date: Optional[str] = None,
-    town: Optional[str] = None,
-    state: Optional[str] = None,
-    built_year_range: Optional[tuple[int, int]] = None,
-    has_bark_edge: bool = True,
-    scan_dpi: Optional[int] = None,
+    cut_date: str | None = None,
+    town: str | None = None,
+    state: str | None = None,
+    built_year_range: tuple[int, int] | None = None,
+    has_bark_edge: bool = False,
+    scan_dpi: int | None = None,
     scale_included: bool = False,
     notes: tuple[str, ...] = (),
     force: bool = False,
@@ -438,7 +444,7 @@ def load_local_validation_suite(path: str | Path) -> LocalValidationSuite:
                 ),
                 true_outer_ring_year=int(case_payload["true_outer_ring_year"]) if case_payload.get("true_outer_ring_year") is not None else None,
                 cut_date=str(case_payload.get("cut_date", "") or ""),
-                has_bark_edge=bool(case_payload.get("has_bark_edge", True)),
+                has_bark_edge=bool(case_payload.get("has_bark_edge", False)),
                 scan_dpi=int(case_payload["scan_dpi"]) if case_payload.get("scan_dpi") is not None else None,
                 scale_included=bool(case_payload.get("scale_included", False)),
                 notes=tuple(str(item) for item in case_payload.get("notes", [])),

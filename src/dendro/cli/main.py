@@ -5,27 +5,31 @@ Public CLI for Northeast-first assisted dendrochronology workflows.
 from __future__ import annotations
 
 import json
-import sys
+import math
 from pathlib import Path
-from typing import Optional
 
 import click
 import numpy as np
-import pandas as pd
 
+from .. import __version__
+from ..analysis import analyze_materials, analyze_sample
+from ..crossdating.correlator import sliding_correlation
 from ..crossdating.matcher import (
-    POLICY_VERSION,
     CrossdateMatcher,
-    DatingCandidate,
     DatingReport,
     condition_sample,
     scored_reference,
 )
-from ..materials.catalog import material_group_display_name, material_group_species, normalize_material_group
-from ..materials.inference import MaterialInferenceContext, MaterialInferenceEngine, parse_built_year_range
+from ..materials.catalog import (
+    SUPPORTED_MATERIAL_GROUPS,
+    material_group_display_name,
+    normalize_material_group,
+)
+from ..materials.inference import MaterialInferenceContext, parse_built_year_range
 from ..reference.chronology_index import ChronologyIndex
 from ..reference.curated import parse_curated_chronology_file
 from ..reference.downloader import download_chronologies
+from ..reference.measurements import load_measurement_values, resolve_scan_measurement_artifact
 from ..reference.tucson_parser import (
     load_measurement_session,
     load_measurements_csv,
@@ -40,7 +44,9 @@ from ..validation.intake import (
     init_local_validation_suite,
     summarize_local_validation_suite,
 )
-
+from .audit import audit_date
+from .coeval import date_coeval
+from .validation import validate_suite
 
 DEFAULT_DATA_DIR = Path.cwd() / "data"
 ORIENTATION_CHOICES = click.Choice(["auto", "oldest_to_newest", "bark_to_pith"], case_sensitive=False)
@@ -50,7 +56,7 @@ SAMPLE_ORIGIN_CHOICES = click.Choice(list(SAMPLE_ORIGINS), case_sensitive=False)
 
 
 @click.group()
-@click.version_option(version="0.2.0")
+@click.version_option(version=__version__)
 def cli():
     """
     Assisted Northeast dendrochronology CLI.
@@ -71,13 +77,15 @@ def cli():
     help="Comma-separated file types to fetch. Supported values: rwl, crn.",
 )
 @click.option("--overwrite/--no-overwrite", default=False, help="Overwrite existing files.")
-def download(states: str, species: Optional[str], output: Optional[str], file_types: str, overwrite: bool):
+def download(states: str, species: str | None, output: str | None, file_types: str, overwrite: bool):
     """Download Northeast references and NOAA sidecar metadata."""
     output_dir = Path(output) if output else DEFAULT_DATA_DIR / "reference"
-    state_list = [value.strip().lower() for value in states.split(",") if value.strip()]
-    species_list = [value.strip().upper() for value in species.split(",")] if species else None
+    state_list = _parse_code_filter(states)
+    species_list = _parse_code_filter(species)
     requested_file_types = [value.strip().lower() for value in file_types.split(",") if value.strip()]
 
+    if not requested_file_types:
+        raise click.UsageError("Choose at least one file type (rwl or crn).")
     try:
         downloaded = download_chronologies(
             output_dir=output_dir,
@@ -91,12 +99,21 @@ def download(states: str, species: Optional[str], output: Optional[str], file_ty
         click.echo(f"Error: {exc}", err=True)
         raise SystemExit(1)
 
-    click.echo(f"Downloaded {len(downloaded)} artifacts into {output_dir}")
+    if not downloaded.requested:
+        raise click.ClickException("No artifacts matched the download filters.")
+    click.echo(
+        f"New {len(downloaded)}, cached {len(downloaded.cached)}, "
+        f"failed {len(downloaded.failed)}, skipped by index {len(index.skipped_files)}"
+    )
     click.echo(f"Indexed {len(index)} reference chronologies")
     if index.get_species():
         click.echo("Species: " + ", ".join(index.get_species()))
     if index.get_states():
         click.echo("States: " + ", ".join(index.get_states()))
+    if downloaded.failed or index.skipped_files:
+        for name in index.skipped_files:
+            click.echo(f"Skipped unparseable reference {name}", err=True)
+        raise click.ClickException("Reference update incomplete. Check the reported artifacts.")
 
 
 @cli.command()
@@ -104,7 +121,7 @@ def download(states: str, species: Optional[str], output: Optional[str], file_ty
 @click.option("--dpi", "-d", type=int, default=1200, help="Scanner resolution in DPI.")
 @click.option("--output", "-o", type=click.Path(), default=None, help="Output CSV path.")
 @click.option("--session-output", type=click.Path(), default=None, help="Session JSON path.")
-def measure(image: str, dpi: int, output: Optional[str], session_output: Optional[str]):
+def measure(image: str, dpi: int, output: str | None, session_output: str | None):
     """Measure ring widths from a scan and persist a reviewable session."""
     from ..imaging.path_sampler import widths_to_csv
     from ..imaging.viewer import MeasurementViewer
@@ -163,9 +180,9 @@ def measure(image: str, dpi: int, output: Optional[str], session_output: Optiona
 @cli.command()
 @click.argument("measurements", type=click.Path(exists=True), nargs=-1, required=True)
 @click.option("--reference", "-r", type=click.Path(exists=True), default=None, help="Reference directory.")
-@click.option("--era-start", type=int, default=1600, help="Earliest plausible outer-ring year.")
-@click.option("--era-end", type=int, default=1900, help="Latest plausible outer-ring year.")
-@click.option("--species", "-p", default=None, help="Restrict ranking to species codes.")
+@click.option("--era-start", type=int, default=None, help="Earliest plausible outer-ring year.")
+@click.option("--era-end", type=int, default=None, help="Latest plausible outer-ring year.")
+@click.option("--species", "-p", default=None, help="Prioritize species codes. Sparse coverage enables labeled fallbacks and disables recommendations.")
 @click.option("--states", "-s", default=None, help="Restrict ranking to state codes.")
 @click.option("--material-group", default=None, help="Restrict ranking to a Walpole material group.")
 @click.option("--auto-material", is_flag=True, default=False, help="Infer a Walpole material group first, then date only that group if recommended.")
@@ -174,7 +191,7 @@ def measure(image: str, dpi: int, output: Optional[str], session_output: Optiona
 @click.option("--built-year-range", default=None, help="Context built-year range as START:END.")
 @click.option("--member-type", default="unknown", help="House-member type for Walpole inference.")
 @click.option("--context-profile", default=None, help="Explicit context profile id. Walpole mode currently supports walpole_nh_late_1700s_house.")
-@click.option("--bark-edge/--no-bark-edge", default=True, help="Sample includes the bark edge.")
+@click.option("--bark-edge/--no-bark-edge", default=False, help="Sample includes the bark edge and may support a felling-year interpretation.")
 @click.option("--orientation", type=ORIENTATION_CHOICES, default="auto", help="Input measurement orientation.")
 @click.option("--output", "-o", type=click.Path(), default=None, help="Write JSON report to this path.")
 @click.option("--json", "json_output", is_flag=True, default=False, help="Print JSON report to stdout.")
@@ -183,32 +200,59 @@ def measure(image: str, dpi: int, output: Optional[str], session_output: Optiona
 @click.option("--cross-verify", is_flag=True, default=False, help="Aggregate multiple sample reports.")
 def date(
     measurements: tuple[str, ...],
-    reference: Optional[str],
-    era_start: int,
-    era_end: int,
-    species: Optional[str],
-    states: Optional[str],
-    material_group: Optional[str],
+    reference: str | None,
+    era_start: int | None,
+    era_end: int | None,
+    species: str | None,
+    states: str | None,
+    material_group: str | None,
     auto_material: bool,
-    town: Optional[str],
-    context_state: Optional[str],
-    built_year_range: Optional[str],
+    town: str | None,
+    context_state: str | None,
+    built_year_range: str | None,
     member_type: str,
-    context_profile: Optional[str],
+    context_profile: str | None,
     bark_edge: bool,
     orientation: str,
-    output: Optional[str],
+    output: str | None,
     json_output: bool,
     top: int,
     plot: bool,
     cross_verify: bool,
 ):
     """Rank candidate outer-ring calendar years against Northeast references."""
+    if cross_verify and len(measurements) < 2:
+        raise click.UsageError("--cross-verify requires at least two measurement inputs.")
+    if (era_start is None) != (era_end is None):
+        raise click.UsageError("--era-start and --era-end must be supplied together.")
+    if era_start is not None and era_end is not None and era_end < era_start:
+        raise click.UsageError("--era-end must be greater than or equal to --era-start.")
+    if top < 1:
+        raise click.UsageError("--top must be at least 1.")
+
     reference_dir = Path(reference) if reference else DEFAULT_DATA_DIR / "reference"
-    species_filter = [value.strip().upper() for value in species.split(",")] if species else None
-    state_filter = [value.strip().upper() for value in states.split(",")] if states else None
+    species_filter = _parse_code_filter(species)
+    state_filter = _parse_code_filter(states)
     built_year_range_value = _parse_built_year_range_or_exit(built_year_range)
-    selected_material_group = normalize_material_group(material_group) if material_group else None
+    selected_material_group = normalize_material_group(material_group) if material_group is not None else None
+    if selected_material_group == "":
+        raise click.BadParameter("Specify a material group.", param_hint="--material-group")
+    if auto_material and selected_material_group:
+        raise click.UsageError("Choose either --auto-material or --material-group.")
+    if (auto_material or selected_material_group) and species:
+        raise click.UsageError("--species cannot be combined with --auto-material or --material-group.")
+    if selected_material_group and selected_material_group not in SUPPORTED_MATERIAL_GROUPS:
+        valid_groups = ", ".join(SUPPORTED_MATERIAL_GROUPS)
+        raise click.BadParameter(
+            f"Unknown material group '{material_group}'. Choose from: {valid_groups}.",
+            param_hint="--material-group",
+        )
+    if auto_material and not (
+        context_profile or (town is not None and context_state is not None and built_year_range_value is not None)
+    ):
+        raise click.UsageError(
+            "--auto-material requires --context-profile or all of --town, --state, and --built-year-range."
+        )
 
     try:
         matcher = CrossdateMatcher(reference_dir=reference_dir, allow_remote_metadata=False)
@@ -222,7 +266,25 @@ def date(
 
     reports: list[DatingReport] = []
     loaded_samples: list[np.ndarray] = []
-    inference_engine = MaterialInferenceEngine(matcher=matcher)
+    inference_requested = bool(
+        auto_material
+        or town
+        or context_state
+        or built_year_range_value
+        or context_profile
+        or member_type != "unknown"
+    )
+    inference_context = (
+        MaterialInferenceContext(
+            town=town,
+            state=context_state,
+            built_year_range=built_year_range_value,
+            member_type=member_type,
+            profile_id=context_profile,
+        )
+        if inference_requested
+        else None
+    )
 
     for measurement_path in measurements:
         path = Path(measurement_path)
@@ -232,138 +294,123 @@ def date(
             click.echo(f"Error loading {path}: {exc}", err=True)
             raise SystemExit(1)
 
-        inference_report = None
-        if auto_material or selected_material_group or town or context_state or built_year_range_value or member_type != "unknown" or context_profile:
-            inference_report = inference_engine.infer(
-                values=values,
+        try:
+            report = analyze_sample(
+                matcher,
+                values,
                 sample_name=path.stem,
-                context=MaterialInferenceContext(
-                    town=town,
-                    state=context_state,
-                    built_year_range=built_year_range_value,
-                    member_type=member_type,
-                    profile_id=context_profile,
-                ),
                 has_bark_edge=bark_edge,
                 orientation=orientation,
+                species_filter=species_filter,
+                state_filter=state_filter,
                 era_start=era_start,
                 era_end=era_end,
+                material_group=selected_material_group,
+                auto_material=auto_material,
+                context=inference_context,
                 top_n=top,
             )
-
-        active_material_group = selected_material_group
-        if auto_material:
-            active_material_group = inference_report.recommended_material if inference_report is not None else None
-            if active_material_group is None:
-                reports.append(
-                    _build_inconclusive_date_report(
-                        sample_name=path.stem,
-                        values=values,
-                        bark_edge=bark_edge,
-                        orientation=orientation,
-                        warnings=(
-                            list(inference_report.warnings)
-                            if inference_report is not None
-                            else ["Material inference did not recommend a supported Walpole material group."]
-                        ),
-                        diagnostics={
-                            "reference_count": int(len(matcher.index)),
-                            "combined_reference_count": int(len(matcher.index)),
-                            "detrend_method": "spline",
-                            "material_auto_selection_failed": True,
-                        },
-                        material_inference=inference_report.to_dict() if inference_report is not None else None,
-                    )
-                )
-                loaded_samples.append(values)
-                continue
-
-        active_species_filter = list(species_filter) if species_filter else None
-        if active_material_group:
-            active_species_filter = list(material_group_species(active_material_group))
-
-        report = matcher.date_sample(
-            values=values,
-            sample_name=path.stem,
-            has_bark_edge=bark_edge,
-            orientation=orientation,
-            species_filter=active_species_filter,
-            state_filter=state_filter,
-            era_start=era_start,
-            era_end=era_end,
-            top_n=top,
-        )
-        report.material_inference = inference_report.to_dict() if inference_report is not None else None
+        except ValueError as exc:
+            raise click.BadParameter(str(exc), param_hint="measurement or dating options") from exc
         reports.append(report)
         loaded_samples.append(values)
 
-    if cross_verify and len(reports) > 1:
+    if cross_verify:
         payload = _cross_verify_payload(reports)
-        if output:
-            Path(output).write_text(json.dumps(payload, indent=2))
-        if json_output:
-            click.echo(json.dumps(payload, indent=2))
-        else:
-            _print_cross_verify(payload)
-        return
-
-    report = reports[0]
-    payload = report.to_dict()
+    elif len(reports) > 1:
+        payload = {
+            "reports": [report.to_dict() for report in reports],
+            "summary": {
+                "count": len(reports),
+                "statuses": [report.status for report in reports],
+                "outer_ring_years": [
+                    report.best_candidate.outer_ring_year if report.best_candidate else None
+                    for report in reports
+                ],
+            },
+        }
+    else:
+        payload = reports[0].to_dict()
 
     if output:
         output_path = Path(output)
-        output_path.write_text(json.dumps(payload, indent=2))
-        if plot:
-            _generate_plots(report, matcher, loaded_samples[0], output_path.with_suffix(".png"))
-    elif plot and len(measurements) == 1:
-        _generate_plots(
-            report,
-            matcher,
-            loaded_samples[0],
-            Path(measurements[0]).with_suffix(".diagnostic.png"),
-        )
+        output_path.write_text(_json_dumps(payload))
+    if plot:
+        for path, values, report in zip(measurements, loaded_samples, reports, strict=True):
+            sample_path = Path(path)
+            if output and len(reports) == 1:
+                plot_path = output_path.with_suffix(".png")
+            elif output:
+                plot_path = output_path.with_name(
+                    f"{output_path.stem}.{sample_path.stem}.png"
+                )
+            else:
+                plot_path = sample_path.with_suffix(".diagnostic.png")
+            _generate_plots(report, matcher, values, plot_path)
 
     if json_output:
-        click.echo(json.dumps(payload, indent=2))
+        click.echo(_json_dumps(payload))
         return
 
-    _print_report(report)
+    if len(reports) == 1 and not cross_verify:
+        _print_report(reports[0])
+    elif cross_verify:
+        _print_cross_verify(payload)
+    else:
+        for report in reports:
+            _print_report(report)
+            click.echo()
 
 
 @cli.command("infer-materials")
 @click.argument("sample", type=click.Path(exists=True))
 @click.option("--reference", "-r", type=click.Path(exists=True), default=None, help="Reference directory.")
-@click.option("--era-start", type=int, default=1600, help="Earliest plausible outer-ring year.")
-@click.option("--era-end", type=int, default=1900, help="Latest plausible outer-ring year.")
+@click.option("--era-start", type=int, default=None, help="Earliest plausible outer-ring year.")
+@click.option("--era-end", type=int, default=None, help="Latest plausible outer-ring year.")
+@click.option("--states", "-s", default=None, help="Restrict reference states within the supported region.")
 @click.option("--town", default=None, help="Context town for material inference.")
 @click.option("--state", "context_state", default=None, help="Context state for material inference.")
 @click.option("--built-year-range", default=None, help="Context built-year range as START:END.")
 @click.option("--member-type", default="unknown", help="House-member type for Walpole inference.")
 @click.option("--context-profile", default=None, help="Explicit context profile id. Walpole mode currently supports walpole_nh_late_1700s_house.")
-@click.option("--bark-edge/--no-bark-edge", default=True, help="Sample includes the bark edge.")
+@click.option("--bark-edge/--no-bark-edge", default=False, help="Sample includes the bark edge and may support a felling-year interpretation.")
 @click.option("--orientation", type=ORIENTATION_CHOICES, default="auto", help="Input measurement orientation.")
 @click.option("--output", "-o", type=click.Path(), default=None, help="Write JSON report to this path.")
 @click.option("--json", "json_output", is_flag=True, default=False, help="Print JSON report to stdout.")
 @click.option("--top", "-n", type=int, default=5, help="Maximum ranked material candidates to return.")
 def infer_materials(
     sample: str,
-    reference: Optional[str],
-    era_start: int,
-    era_end: int,
-    town: Optional[str],
-    context_state: Optional[str],
-    built_year_range: Optional[str],
+    reference: str | None,
+    era_start: int | None,
+    era_end: int | None,
+    states: str | None,
+    town: str | None,
+    context_state: str | None,
+    built_year_range: str | None,
     member_type: str,
-    context_profile: Optional[str],
+    context_profile: str | None,
     bark_edge: bool,
     orientation: str,
-    output: Optional[str],
+    output: str | None,
     json_output: bool,
     top: int,
 ):
     """Infer likely Walpole material groups from a scan, session, or measurement file."""
     reference_dir = Path(reference) if reference else DEFAULT_DATA_DIR / "reference"
     built_year_range_value = _parse_built_year_range_or_exit(built_year_range)
+    if (era_start is None) != (era_end is None):
+        raise click.UsageError("--era-start and --era-end must be supplied together.")
+    if era_start is not None and era_end is not None and era_end < era_start:
+        raise click.UsageError("--era-end must be greater than or equal to --era-start.")
+    if top < 1:
+        raise click.UsageError("--top must be at least 1.")
+    if not (
+        context_profile
+        or (town is not None and context_state is not None and built_year_range_value is not None)
+    ):
+        raise click.UsageError(
+            "Material inference requires --context-profile or all of --town, --state, and --built-year-range."
+        )
 
     try:
         matcher = CrossdateMatcher(reference_dir=reference_dir, allow_remote_metadata=False)
@@ -382,29 +429,33 @@ def infer_materials(
         click.echo(f"Error loading {sample_path}: {exc}", err=True)
         raise SystemExit(1)
 
-    engine = MaterialInferenceEngine(matcher=matcher)
-    report = engine.infer(
-        values=values,
-        sample_name=sample_path.stem,
-        context=MaterialInferenceContext(
-            town=town,
-            state=context_state,
-            built_year_range=built_year_range_value,
-            member_type=member_type,
-            profile_id=context_profile,
-        ),
-        has_bark_edge=bark_edge,
-        orientation=orientation,
-        era_start=era_start,
-        era_end=era_end,
-        top_n=top,
-    )
+    try:
+        report = analyze_materials(
+            matcher,
+            values,
+            sample_name=sample_path.stem,
+            context=MaterialInferenceContext(
+                town=town,
+                state=context_state,
+                built_year_range=built_year_range_value,
+                member_type=member_type,
+                profile_id=context_profile,
+            ),
+            has_bark_edge=bark_edge,
+            orientation=orientation,
+            era_start=era_start,
+            era_end=era_end,
+            state_filter=_parse_code_filter(states),
+            top_n=top,
+        )
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint="measurement or inference options") from exc
     payload = report.to_dict()
 
     if output:
-        Path(output).write_text(json.dumps(payload, indent=2))
+        Path(output).write_text(_json_dumps(payload))
     if json_output:
-        click.echo(json.dumps(payload, indent=2))
+        click.echo(_json_dumps(payload))
         return
 
     _print_material_inference(report)
@@ -421,8 +472,8 @@ def infer_materials(
 @click.option("--force/--no-force", default=False, help="Overwrite the suite manifest if it already exists.")
 def init_validation_suite(
     suite_dir: str,
-    suite_id: Optional[str],
-    name: Optional[str],
+    suite_id: str | None,
+    name: str | None,
     scope: str,
     town: str,
     context_state: str,
@@ -465,7 +516,7 @@ def init_validation_suite(
 @click.option("--town", default=None, help="Override town for this case.")
 @click.option("--state", "context_state", default=None, help="Override state for this case.")
 @click.option("--built-year-range", default=None, help="Override built-year range as START:END.")
-@click.option("--bark-edge/--no-bark-edge", default=True, help="Whether the scanned sample includes the bark edge.")
+@click.option("--bark-edge/--no-bark-edge", default=False, help="Confirm a visible bark edge on this sample.")
 @click.option("--scan-dpi", type=int, default=None, help="Known scan DPI if already planned.")
 @click.option("--scale-included/--no-scale-included", default=False, help="Scale or ruler will appear in the scan.")
 @click.option("--note", "notes", multiple=True, help="Additional case note. Repeat to add more.")
@@ -473,20 +524,20 @@ def init_validation_suite(
 def add_validation_case(
     suite_dir: str,
     case_id: str,
-    label: Optional[str],
+    label: str | None,
     species_name: str,
-    species_code: Optional[str],
-    material_group: Optional[str],
+    species_code: str | None,
+    material_group: str | None,
     expected_policy_outcome: str,
     sample_origin: str,
     member_type: str,
     true_outer_ring_year: int,
-    cut_date: Optional[str],
-    town: Optional[str],
-    context_state: Optional[str],
-    built_year_range: Optional[str],
+    cut_date: str | None,
+    town: str | None,
+    context_state: str | None,
+    built_year_range: str | None,
     bark_edge: bool,
-    scan_dpi: Optional[int],
+    scan_dpi: int | None,
     scale_included: bool,
     notes: tuple[str, ...],
     force: bool,
@@ -535,7 +586,7 @@ def validation_info(suite_path: str, json_output: bool):
         raise SystemExit(1)
 
     if json_output:
-        click.echo(json.dumps(payload, indent=2))
+        click.echo(_json_dumps(payload))
         return
 
     suite = payload["suite"]
@@ -574,7 +625,7 @@ def validation_info(suite_path: str, json_output: bool):
 @cli.command()
 @click.option("--reference", "-r", type=click.Path(exists=True), default=None, help="Reference directory.")
 @click.option("--json", "json_output", is_flag=True, default=False, help="Print manifest summary as JSON.")
-def info(reference: Optional[str], json_output: bool):
+def info(reference: str | None, json_output: bool):
     """Show the indexed reference inventory and metadata coverage."""
     reference_dir = Path(reference) if reference else DEFAULT_DATA_DIR / "reference"
     if not reference_dir.exists():
@@ -585,6 +636,8 @@ def info(reference: Optional[str], json_output: bool):
     payload = {
         "reference_dir": str(reference_dir),
         "entries": len(index),
+        "reference_fingerprint": index.fingerprint,
+        "skipped_files": list(index.skipped_files),
         "species": {species: len([entry for entry in index.entries if entry.species == species]) for species in index.get_species()},
         "material_groups": {group: len([entry for entry in index.entries if entry.material_group == group]) for group in index.get_material_groups()},
         "states": {state: len([entry for entry in index.entries if entry.state == state]) for state in index.get_states()},
@@ -600,6 +653,9 @@ def info(reference: Optional[str], json_output: bool):
         return
 
     click.echo(f"Reference directory: {reference_dir}")
+    click.echo(f"Reference fingerprint: {index.fingerprint}")
+    for name in index.skipped_files:
+        click.echo(f"Skipped unparseable reference {name}", err=True)
     click.echo(f"Indexed entries: {payload['entries']}")
     click.echo("File types:")
     for file_type, count in payload["file_types"].items():
@@ -675,42 +731,16 @@ def parse(reference_file: str):
 
 def _load_measurements(filepath: Path) -> np.ndarray:
     if filepath.suffix.lower() in MEASUREMENT_IMAGE_SUFFIXES:
-        resolved = _resolve_scan_measurement_artifact(filepath)
+        resolved = resolve_scan_measurement_artifact(filepath)
         if resolved is None:
             raise ValueError(
-                "Scan input requires a sibling .session.json or .measurements.csv artifact produced by 'dendro measure'."
+                "Scan input requires a matching .measurements.csv or measurement session exported from 'dendro measure'."
             )
         filepath = resolved
-
-    if filepath.suffix.lower() == ".json":
-        df = load_measurement_session(filepath)
-    elif filepath.suffix.lower() == ".csv":
-        df = load_measurements_csv(filepath)
-    else:
-        values = np.loadtxt(filepath)
-        return np.asarray(values, dtype=np.float64)
-
-    for preferred in ("width", "width_mm"):
-        if preferred in df.columns:
-            return np.asarray(df[preferred].values, dtype=np.float64)
-    raise ValueError("Could not locate a width column in the measurement file")
+    return load_measurement_values(filepath)
 
 
-def _resolve_scan_measurement_artifact(filepath: Path) -> Optional[Path]:
-    stem = filepath.with_suffix("")
-    candidates = [
-        stem.with_suffix(".session.json"),
-        stem.with_suffix(".measurements.csv"),
-        filepath.parent / f"{filepath.stem}.session.json",
-        filepath.parent / f"{filepath.stem}.measurements.csv",
-    ]
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-    return None
-
-
-def _parse_built_year_range_or_exit(raw_value: Optional[str]) -> Optional[tuple[int, int]]:
+def _parse_built_year_range_or_exit(raw_value: str | None) -> tuple[int, int] | None:
     try:
         return parse_built_year_range(raw_value)
     except ValueError as exc:
@@ -718,31 +748,13 @@ def _parse_built_year_range_or_exit(raw_value: Optional[str]) -> Optional[tuple[
         raise SystemExit(1)
 
 
-def _build_inconclusive_date_report(
-    *,
-    sample_name: str,
-    values: np.ndarray,
-    bark_edge: bool,
-    orientation: str,
-    warnings: list[str],
-    diagnostics: dict,
-    material_inference: Optional[dict],
-) -> DatingReport:
-    chosen_orientation = "oldest_to_newest" if orientation == "auto" else orientation
-    return DatingReport(
-        sample_name=sample_name,
-        sample_length=len(values),
-        bark_edge=bark_edge,
-        requested_orientation=orientation,
-        chosen_orientation=chosen_orientation,
-        analysis_orientation="oldest_to_newest",
-        status="inconclusive",
-        policy_version=POLICY_VERSION,
-        candidates=[],
-        material_inference=material_inference,
-        warnings=warnings,
-        diagnostics=diagnostics,
-    )
+def _parse_code_filter(raw_value: str | None) -> list[str] | None:
+    if raw_value is None:
+        return None
+    codes = list(dict.fromkeys(code.strip().upper() for code in raw_value.split(",") if code.strip()))
+    if not codes:
+        raise click.UsageError("Supply at least one filter code.")
+    return codes
 
 
 def _print_report(report: DatingReport):
@@ -842,16 +854,28 @@ def _print_material_inference(report):
 
 
 def _cross_verify_payload(reports: list[DatingReport]) -> dict:
-    statuses = [report.status for report in reports]
-    best_years = [report.best_candidate.outer_ring_year for report in reports if report.best_candidate]
-    agreement = len(set(best_years)) == 1 if best_years else False
+    best_years = [
+        report.best_candidate.outer_ring_year
+        if report.status == "recommended" and report.best_candidate is not None
+        else None
+        for report in reports
+    ]
+    comparable = [year for year in best_years if year is not None]
+    agreement = bool(
+        len(reports) >= 2
+        and len(comparable) == len(reports)
+        and len(set(comparable)) == 1
+    )
     return {
         "policy_version": reports[0].policy_version if reports else "",
         "samples": [report.to_dict() for report in reports],
         "summary": {
-            "statuses": statuses,
+            "statuses": [report.status for report in reports],
             "best_outer_ring_years": best_years,
             "agreement": agreement,
+            "comparison_count": len(comparable),
+            "comparison_complete": bool(len(reports) >= 2 and len(comparable) == len(reports)),
+            "agreement_basis": "all samples are recommended for the same outer-ring year",
         },
     }
 
@@ -864,7 +888,11 @@ def _print_cross_verify(payload: dict):
         best = sample.get("best_candidate")
         top_year = best["outer_ring_year"] if best else "n/a"
         click.echo(f"{sample['sample']['name']}: {sample['status']} (top outer-ring year: {top_year})")
-    click.echo(f"Agreement: {payload['summary']['agreement']}")
+    summary = payload["summary"]
+    click.echo(
+        f"Comparable recommended results: {summary['comparison_count']}/{len(payload['samples'])}"
+    )
+    click.echo(f"Agreement: {summary['agreement']}")
 
 
 def _generate_plots(report: DatingReport, matcher: CrossdateMatcher, sample_values: np.ndarray, output_path: Path):
@@ -886,6 +914,27 @@ def _generate_plots(report: DatingReport, matcher: CrossdateMatcher, sample_valu
     # overlay agrees with the statistics reported beside it.
     detrend_method = DetrendMethod(report.detrend_method)
     sample_std = condition_sample(sample_values, detrend_method)
+    min_overlap = int(report.diagnostics.get("min_overlap", 30))
+    era_start = report.diagnostics.get("era_start")
+    era_end = report.diagnostics.get("era_end")
+    min_position = (
+        int(era_start) - len(sample_std) + 1
+        if era_start is not None
+        else None
+    )
+    max_position = (
+        int(era_end) - len(sample_std) + 1
+        if era_end is not None
+        else None
+    )
+    correlations = sliding_correlation(
+        sample_std,
+        scored_reference(entry, detrend_method),
+        entry.master_start_year,
+        min_overlap=min_overlap,
+        min_position=min_position,
+        max_position=max_position,
+    )
 
     save_diagnostic_plots(
         report=report,
@@ -893,7 +942,31 @@ def _generate_plots(report: DatingReport, matcher: CrossdateMatcher, sample_valu
         reference=scored_reference(entry, detrend_method),
         reference_start_year=entry.master_start_year,
         output_path=output_path,
+        all_correlations=correlations,
     )
+
+
+def _json_safe(value):
+    """Replace non-finite floating point values with JSON null recursively."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, (float, np.floating)):
+        number = float(value)
+        return number if math.isfinite(number) else None
+    if isinstance(value, np.integer):
+        return int(value)
+    return value
+
+
+def _json_dumps(payload: object) -> str:
+    return json.dumps(_json_safe(payload), indent=2, allow_nan=False)
+
+
+cli.add_command(audit_date)
+cli.add_command(date_coeval)
+cli.add_command(validate_suite)
 
 
 def main():

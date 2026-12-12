@@ -10,13 +10,11 @@ This module resolves reference metadata from three sources, in order:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
-from typing import Optional
 
 import requests
-
 
 ITRDB_MEASUREMENTS_BASE = (
     "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/"
@@ -47,15 +45,15 @@ class ReferenceMetadata:
     site_name: str = ""
     species: str = ""
     state: str = ""
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    elevation: Optional[float] = None
+    latitude: float | None = None
+    longitude: float | None = None
+    elevation: float | None = None
     provenance_url: str = ""
     study_metadata_url: str = ""
     source: str = ""
     warnings: list[str] = field(default_factory=list)
 
-    def merge(self, other: "ReferenceMetadata") -> "ReferenceMetadata":
+    def merge(self, other: ReferenceMetadata) -> ReferenceMetadata:
         """Merge non-empty values from another metadata object."""
         if other.site_name and not self.site_name:
             self.site_name = other.site_name
@@ -92,7 +90,7 @@ def parse_embedded_metadata(filepath: str | Path) -> ReferenceMetadata:
     metadata = ReferenceMetadata(site_id=filepath.stem[:8].upper())
 
     try:
-        with open(filepath, "r", encoding="utf-8", errors="replace") as handle:
+        with open(filepath, encoding="utf-8", errors="replace") as handle:
             lines = []
             for _ in range(80):
                 line = handle.readline()
@@ -180,7 +178,12 @@ def load_local_sidecar(filepath: str | Path, file_type: str) -> ReferenceMetadat
     if not sidecar.exists():
         return ReferenceMetadata(site_id=filepath.stem[:8].upper())
 
-    text = sidecar.read_text(encoding="utf-8", errors="replace")
+    try:
+        text = sidecar.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        metadata = ReferenceMetadata(site_id=filepath.stem[:8].upper(), source="sidecar")
+        metadata.warnings.append(f"Could not read local sidecar {sidecar.name}: {exc}")
+        return metadata
     return parse_noaa_template(text, site_id=filepath.stem[:8].upper(), source="sidecar")
 
 

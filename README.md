@@ -1,326 +1,94 @@
-# Dendrochronology Assisted Ranking CLI
+# Dendro 0.3
 
-`dendro` is a public Northeast-first CLI for **assisted dendrochronology dating** on macOS and Linux.
+Dendro is a Python CLI for measuring tree rings and investigating possible calendar dates in the northeastern United States. It compares measured widths with site chronologies and reports a possible **outer-ring year**. An expert still needs to check the measurement path, biological plausibility, provenance and competing years.
 
-It helps you:
-- measure ring widths from scanned samples,
-- download and index Northeast ITRDB references,
-- rank plausible outer-ring calendar-year alignments,
-- decide whether a result is recommended, merely ranked, or inconclusive.
+Read the [validation results](docs/validation-results.md), [species tables](docs/species-validation.md), [modernization plan](docs/platform-plan.md) and [original assessment](docs/codebase-assessment.md). The measured performance depends heavily on the number of rings, the available references and whether the species is known.
 
-It does **not** claim publication-grade or fully automated secure dating. The default product contract is assisted ranking with explicit diagnostics.
+## Start with the offline example
 
-## Supported Scope
+Use CPython 3.15 on macOS or Linux and [uv](https://docs.astral.sh/uv/). Run from the repository root. The tracked snapshot contains 165 precomputed Northeast masters. A fresh clone can run this example without downloading any tree-ring data.
 
-- Region: Northeast United States (`CT`, `MA`, `ME`, `NH`, `NY`, `RI`, `VT`)
-- Platforms: macOS and Linux
-- Primary workflow: CLI first, with interactive measurement for scan review
-- Output: stable JSON report schema and human-readable summaries
-- Walpole mode: late-1700s Walpole, NH house-timber material-group inference for `hemlock`, `white_pine`, `hard_pine`, `oak`, and `chestnut`
-
-Walpole mode is intentionally conservative:
-- it ranks and recommends **material groups**, not exact botanical species,
-- it uses historical context plus dating evidence, not image-only wood anatomy,
-- it returns `inconclusive` when the requested context is unsupported or a material group lacks adequate reference coverage.
-
-## Status Model
-
-`dendro date` returns one of three report states:
-
-- `recommended`: one candidate alignment cleared the current policy gates
-- `ranked`: candidates exist, but none is strong enough to recommend
-- `inconclusive`: the sample, references, or statistics are too weak to support ranking
-
-When bark edge is supplied and the result is `recommended`, the top candidate may be treated as a **possible felling year**. Otherwise the tool reports candidate **outer-ring years** only.
-
-## Installation
-
-```bash
-cd dendrochronology
-python3 -m venv .venv
+```sh
+uv sync --locked --extra dev
 source .venv/bin/activate
-pip install -e ".[dev]"
-```
-
-Requires Python 3.9+.
-
-## Quick Start
-
-```bash
-source .venv/bin/activate
-
-# Download Northeast references plus NOAA sidecar metadata
-dendro download --states=me,nh,vt,ma,ct,ri,ny
-
-# Inspect the indexed manifest
+dendro --version
 dendro info --json
-
-# Measure a scanned sample; writes both CSV and session JSON
-dendro measure sample.tiff --dpi=1200 --output sample.measurements.csv
-
-# Rank candidate alignments
-dendro date sample.measurements.csv \
-  --reference data/reference \
-  --era-start 1750 \
-  --era-end 1850 \
-  --json
-
-# Infer likely Walpole material groups before dating
-dendro infer-materials sample.measurements.csv \
-  --reference data/reference \
-  --town Walpole \
-  --state NH \
-  --built-year-range 1760:1800 \
-  --member-type frame \
-  --json
-
-# Let Walpole mode auto-select a supported material group, then date it
-dendro date sample.measurements.csv \
-  --reference data/reference \
-  --town Walpole \
-  --state NH \
-  --built-year-range 1760:1800 \
-  --member-type frame \
-  --auto-material \
-  --json
+dendro date tests/fixtures/known_samples/nh001_297031.csv \
+  --species PCRU --era-start 1500 --era-end 2000 --json
 ```
 
-## CLI Overview
+The example should recover 1971. The sample contributes to the reference snapshot, so this checks installation and report generation. Use the separate [holdout checks](docs/release-checklist.md) to measure accuracy. Installing a wheel provides the commands. When running outside the checkout, specify a reference directory containing a manifest or the underlying files with `--reference`.
 
-### `dendro download`
+## Measure and date a timber
 
-Downloads `rwl` and/or `crn` files from NOAA NCEI together with NOAA sidecar metadata, then builds a persisted local manifest.
-
-```bash
-dendro download --states=nh,vt,ma --species=PIST,TSCA,QUAL,QURU
+```sh
+dendro measure beam.2.tif --dpi 1200
+dendro date beam.2.measurements.csv --orientation oldest_to_newest \
+  --era-start 1650 --era-end 1850 --species TSCA --top 5 \
+  --output beam.2.report.json --plot --json
 ```
 
-### `dendro info`
+1. Use the scanner's actual DPI and an interactive Matplotlib backend. Draw a path from bark toward pith, then press Enter. Press A for suggested boundaries. Left-click adds a boundary and right-click removes one. Review both ends and press Enter to export.
+2. The default outputs are `beam.2.measurements.csv` and `beam.2.measurements.session.json`. Exported widths run **oldest to newest**. Version 2 sessions retain physical distances along the path. Legacy sessions preserve their original pixel and DPI convention.
+3. A scan passed to `date` or `infer-materials` uses an existing measurement file next to it. Conflicting artifacts stop analysis. The software does not infer a species from the image.
+4. For your own CSV use consecutive `ring_index,width_mm` rows. Preserve a missing interior observation as an indexed row with a blank width. Blank endpoints, duplicate or skipped coordinates, negative widths and infinities are rejected. Zero widths count as missing during conditioning. Confirm biological missing rings with an independent radius.
+5. Choose the search interval from external evidence. Without context it defaults to 1600–1900. Supply both bounds together. Use `auto` only when order is uncertain. Specify `bark_to_pith` for widths in reverse order.
 
-Summarizes the indexed reference inventory, including file types, species coverage, states, and missing metadata.
+### Interpret the evidence
 
-```bash
-dendro info --reference data/reference --json
+| Status | Interpretation |
+| --- | --- |
+| `recommended` | The leading alignment passed the named policy's checks. Confirm it independently before relying on the date. |
+| `ranked` | Inspect competing years and the correlation and segment plots. The winner can be decades or centuries off. |
+| `inconclusive` | Recheck widths, order, era and reference coverage. Automatic material selection can also cause abstention. |
+
+Only use `--bark-edge` when the actual outer edge is present. A recommended outer-ring year with that evidence can support a possible felling year. Reuse, seasoning, trimming and missing outer growth complicate construction dates.
+
+- Supply a trusted species code with `--species`. Sparse networks can add explicitly labeled fallback searches and disable recommendations. `--material-group` strictly restricts the search to one group. Choose one of these filters or automatic selection. Use `--states NH,VT` to restrict the reference pool.
+- With no species supplied, the current policy requires corroboration at the exact winning year from another named site family of the same taxon. The reference taxon alone cannot identify the unknown wood.
+- JSON includes the candidate dates, reference and search details, failed checks, position warnings and snapshot fingerprint. A candidate's p-value describes one alignment. The full search examines many alignments. Nonfinite statistics appear as JSON null.
+- Multiple inputs return all reports. Add `--cross-verify` to check whether at least two samples all have a recommended date for the same outer ring. Check that a shared endpoint is plausible before interpreting agreement.
+
+## Experimental methods
+
+**Aligned replicates.** When independent review establishes the same annual rings in multiple radii, pool their widths by geometric mean. Use the same species, oldest-first order, complete positive widths and the same interval on every radius. The command does no automatic synchronization. Never assume two timbers share a final year just because they came from the same building.
+
+```sh
+dendro date-coeval radius-a.csv radius-b.csv radius-c.csv --aligned \
+  --species TSCA --era-start 1500 --era-end 2050
 ```
 
-### `dendro measure`
+**Audit a proposed date.** The audit includes the ordinary dating report, an experimental family-based ranking, a one-year shift check for manual review and repeated full searches on block-shuffled measurements. It writes JSON and leaves the original widths and date decision intact.
 
-Opens an interactive measurement workflow for scans.
-
-Artifacts:
-- canonical CSV export in `oldest_to_newest` order
-- persisted session JSON with path, boundaries, QC warnings, and exported widths
-
-```bash
-dendro measure beam-end.tiff --dpi=1200 \
-  --output beam-end.measurements.csv \
-  --session-output beam-end.session.json
+```sh
+dendro audit-date tests/fixtures/walpole/bp7s_measurements.csv \
+  --species TSCA --era-start 1735 --era-end 1825 \
+  --trials 99 --block-size 5 --seed 421 > bp7s-audit.json
 ```
 
-### `dendro date`
+Set `--trials 0` to skip permutations. A low exceedance fraction depends on the null model and the number of trials. It cannot tell you the probability that the winning date is correct. The [family-based ranking](docs/evidence-comparison.md) underperformed the primary matcher in testing.
 
-Ranks candidate outer-ring years against the indexed Northeast references.
+**Walpole material groups.** The local late-1700s house profile explores hemlock, white pine, hard pine, oak and chestnut. It displays hypotheses only. `--auto-material` currently returns inconclusive because none of the groups has independent field calibration. Use a verified group if available.
 
-```bash
-dendro date beam-end.measurements.csv \
-  --reference data/reference \
-  --orientation auto \
-  --era-start 1750 \
-  --era-end 1850 \
-  --top 5 \
-  --json
+```sh
+dendro infer-materials tests/fixtures/walpole/bp7s_measurements.csv \
+  --town Walpole --state NH --built-year-range 1760:1800 --member-type frame --json
+dendro date tests/fixtures/walpole/bp7s_measurements.csv \
+  --material-group hemlock --era-start 1735 --era-end 1825 --json
 ```
 
-Key options:
-- `--orientation auto|oldest_to_newest|bark_to_pith`
-- `--species PIST,TSCA,...`
-- `--states NH,VT,...`
-- `--bark-edge/--no-bark-edge`
-- `--output report.json`
-- `--json`
+With Walpole context and no explicit era, Dendro extends the construction range by 25 years on each side. Inference intersects explicit bounds with that window and restricts reference states to the supported Northeast network.
 
-When you know the timber species, pass `--species`. Species-aware ranking is materially more reliable than unconstrained matching.
+## References and validation
 
-Walpole-specific options:
-- `--material-group hemlock|white_pine|hard_pine|oak|chestnut`
-- `--auto-material`
-- `--town Walpole`
-- `--state NH`
-- `--built-year-range 1760:1800`
-- `--member-type frame|brace|sill|joist|rafter|board|unknown`
-- `--context-profile walpole_nh_late_1700s_house`
+Download [NOAA ITRDB](https://www.ncei.noaa.gov/products/paleoclimatology/tree-ring) references into a separate directory to keep the bundled baseline reproducible. Raw measurements (RWL) and standardized site chronologies (CRN) from the same source can share data.
 
-### `dendro infer-materials`
-
-Ranks likely Walpole material groups from a scan, measurement session, or measurement CSV.
-
-```bash
-dendro infer-materials beam-end.measurements.csv \
-  --reference data/reference \
-  --town Walpole \
-  --state NH \
-  --built-year-range 1760:1800 \
-  --member-type frame \
-  --json
+```sh
+dendro download --states nh,vt,ma --file-types rwl,crn --output data/samples/reference
+dendro info --reference data/samples/reference --json
+dendro parse data/samples/reference/nh/nh001.rwl
 ```
 
-### `dendro parse`
+Downloads report new, cached, failed and unparseable files. Changes to reference bytes and NOAA sidecars invalidate the snapshot. The [CRN validation corpus](docs/crn-validation.md) is separate from production. Its Tennessee chestnut records validate parsing and metadata. Northeastern chestnut dating still needs local evidence.
 
-Summarizes a Tucson file, measurement CSV, or saved measurement session JSON.
-
-```bash
-dendro parse data/reference/nh/nh001.rwl
-```
-
-## Measurement Workflow
-
-1. In path mode, click from bark to pith.
-2. Press `ENTER` to switch into ring review mode.
-3. Add or remove boundaries manually, or press `A` for auto-detect.
-4. Press `ENTER` to export the canonical CSV and session JSON.
-
-The session file stores:
-- image path and DPI,
-- path points,
-- boundary positions,
-- bark-to-pith widths,
-- exported `oldest_to_newest` widths,
-- QC warnings.
-
-## Local Known-Date Scan Intake
-
-The repo now includes a scaffolded workflow for the missing real-world validation corpus.
-
-Create a local suite for known-date scans:
-
-```bash
-dendro init-validation-suite data/local_validation/walpole_firewood \
-  --name "Walpole firewood known-date scans" \
-  --town Walpole \
-  --state NH \
-  --built-year-range 1760:1800
-```
-
-Add a supported case:
-
-```bash
-dendro add-validation-case data/local_validation/walpole_firewood hemlock_round_2026_001 \
-  --species-name "Eastern Hemlock" \
-  --species-code TSCA \
-  --material-group hemlock \
-  --true-outer-ring-year 2026 \
-  --sample-origin firewood \
-  --scan-dpi 1200
-```
-
-Add an unsupported-policy case:
-
-```bash
-dendro add-validation-case data/local_validation/walpole_firewood ash_round_2026_001 \
-  --species-name "White Ash" \
-  --species-code FRAM \
-  --expected-policy-outcome unsupported_inconclusive \
-  --true-outer-ring-year 2026 \
-  --sample-origin firewood \
-  --scale-included
-```
-
-Check readiness:
-
-```bash
-dendro validation-info data/local_validation/walpole_firewood
-```
-
-See [docs/local-scan-validation.md](/Users/egjerde/code/dendrochronology/docs/local-scan-validation.md) for the full intake workflow.
-
-## JSON Report Schema
-
-`dendro date --json` emits:
-
-```json
-{
-  "status": "recommended|ranked|inconclusive",
-  "policy_version": "2026.11-assisted-ranking-v2",
-  "sample": {
-    "name": "sample",
-    "length": 80,
-    "bark_edge": true,
-    "requested_orientation": "auto",
-    "chosen_orientation": "bark_to_pith",
-    "analysis_orientation": "oldest_to_newest"
-  },
-  "best_candidate": {},
-  "candidates": [],
-  "material_inference": null,
-  "diagnostics": {},
-  "warnings": []
-}
-```
-
-## Validation and Quality Gates
-
-The repository ships with:
-- unit and contract tests,
-- real-data validation against included Northeast references,
-- CLI smoke coverage,
-- packaging and install checks in GitHub Actions.
-
-Run the main local gates with:
-
-```bash
-source .venv/bin/activate
-pytest -q
-python scripts/validate_crossdating.py --reference-dir data/reference --suite-file tests/fixtures/validated_northeast_v1.json
-python scripts/validate_crossdating.py --reference-dir data/reference --walpole-suite tests/fixtures/walpole_benchmark_v1.json
-```
-
-GitHub Actions skips the first `validate_crossdating.py` command above. That
-benchmark reads the raw `.rwl` reference files, and those files are not in git.
-Run it locally before a release.
-
-The curated v1 benchmark suite lives at `tests/fixtures/validated_northeast_v1.json`.
-It is intentionally deterministic and represents the Northeast cases that are
-currently validated for release gating. The exploratory sampler remains
-available through `--num-tests` for ad hoc evaluation, but it is not the public
-release gate.
-
-The repo also includes a smoke-test measurement fixture and expected output:
-
-```bash
-python -m dendro.cli.main date tests/fixtures/known_samples/nh001_297031.csv \
-  --reference data/reference \
-  --json \
-  --era-start 1500 \
-  --era-end 2000
-
-python -m dendro.cli.main infer-materials tests/fixtures/walpole/bp7s_measurements.csv \
-  --reference data/reference \
-  --town Walpole \
-  --state NH \
-  --built-year-range 1760:1800 \
-  --member-type frame \
-  --json
-```
-
-## Known Limits
-
-- The validated scope is Northeast-first; broader ITRDB support is future work.
-- Walpole mode is specific to late-1700s Walpole, NH house timbers. It is not a generic species-identification claim.
-- Chestnut is carried as a required-coverage material group. Until the repo ships a real chestnut reference corpus, chestnut recommendations should remain conservative or inconclusive.
-- The curated benchmark suite is intentionally smaller than the full reference
-  corpus. Expanding that suite remains ongoing accuracy work.
-- Imaging is interactive and review-driven, not a fully automated vision pipeline.
-- A `ranked` result is useful for investigation, not a secure date claim.
-- Samples shorter than ~30 rings often end up inconclusive.
-
-## Repository Layout
-
-```text
-src/dendro/
-  cli/           Public CLI contract
-  crossdating/   Detrending, correlation, ranking, policy
-  imaging/       Scan measurement and session export
-  reference/     Downloader, metadata resolution, persisted manifest
-tests/           Unit, contract, and real-data validation
-scripts/         Validation and release-support scripts
-```
+Use [local scan validation](docs/local-scan-validation.md) to register known-date cases, record reference exclusions and run `dendro validate-suite`. Scan replay checks saved human-reviewed boundaries. Testing automatic boundary selection requires independent annotations. The [release checklist](docs/release-checklist.md) lists commands for tests, locked builds, holdouts and full-corpus experiments.

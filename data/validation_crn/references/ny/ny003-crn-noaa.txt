@@ -1,0 +1,389 @@
+# Cook - Mohonk Lake - QUPR - ITRDB NY003
+#----------------------------------------------------
+#                World Data Service for Paleoclimatology, Boulder
+#                                  and
+#                     NOAA Paleoclimatology Program
+#             National Centers for Environmental Information (NCEI)
+#----------------------------------------------------
+# Template Version 4.0
+# Encoding: UTF-8
+# NOTE: Please cite original publication, NOAA Landing Page URL, dataset and publication DOIs (where available), and date accessed when using downloaded data. If there is no publication information, please cite investigator, study title, NOAA Landing Page URL, and date accessed.
+#
+# Description/Documentation lines begin with #
+# Data lines have no #
+#
+# NOAA_Landing_Page: https://www.ncei.noaa.gov/access/paleo-search/study/2999
+#   Landing_Page_Description: NOAA Landing Page of this file's parent study, which includes all study metadata.
+#
+# Study_Level_JSON_Metadata: https://www.ncei.noaa.gov/pub/data/metadata/published/paleo/json/noaa-tree-2999.json
+#   Study_Level_JSON_Description: JSON metadata of this data file's parent study, which includes all study metadata.
+#
+# Data_Type: Tree Ring
+#
+# Dataset_DOI:
+#
+# Science_Keywords: 
+#--------------------
+# Resource_Links
+#
+# Data_Download_Resource: https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/ny003-crn-noaa.txt
+#   Data_Download_Description: Raw Measurements - NOAA Template File; ny003-crn-noaa.txt
+#
+# Related_Online_Resource: https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/ny003.crn
+#   Related_Online_Description: CRN File; Chronology - Tucson Decadal File
+#
+#--------------------
+# Contribution_Date
+#   Date: 2002-04-26
+#--------------------
+# File_Last_Modified_Date
+#   Date: 2002-04-26
+#--------------------
+# Title
+#   Study_Name: Cook - Mohonk Lake - QUPR - ITRDB NY003
+#--------------------
+# Investigators
+#   Investigators: Cook, E.R.(https://orcid.org/0000-0001-7478-4176)
+#--------------------
+# Description_Notes_and_Keywords
+#   Description: NOAA Template Chronology file added 2018-12-20. NOAA Template Raw Measurements file added 2019-02-08.
+#--------------------
+# Publication
+#   Authors: 
+#   Journal_Name: 
+#   Published_Title: 
+#   Published_Date_or_Year: 
+#   Volume: 
+#   Pages: 
+#   Issue: 
+#   Report_Number: 
+#   DOI: 
+#   Full_Citation: 
+#   Abstract: 
+#--------------------
+# Funding_Agency
+#   Funding_Agency_Name:
+#   Grant:
+#--------------------
+# Site_Information
+#   Site_Name: Mohonk Lake
+#   Location: New York
+#   Northernmost_Latitude: 41.77
+#   Southernmost_Latitude: 41.77
+#   Easternmost_Longitude: -74.18
+#   Westernmost_Longitude: -74.18
+#   Elevation_m: 200
+#--------------------
+# Data_Collection
+#   Collection_Name: NY003
+#   First_Year: 1690
+#   Last_Year: 1973
+#   Time_Unit: CE
+#   Core_Length_m:
+#   Parameter_Keywords:  ring width
+#   Notes: None
+#--------------------
+# Species
+#   Species_Name: Quercus prinus L.
+#   Common_Name: chestnut oak
+#   Tree_Species_Code: QUPR
+#--------------------
+# Variables
+#
+# PaST_Thesaurus_Download_Resource: https://www.ncei.noaa.gov/access/paleo-search/skos/past-thesaurus.rdf
+#   PaST_Thesaurus_Download_Description: Paleoenvironmental Standard Terms (PaST) Thesaurus terms, definitions, and relationships in SKOS format.
+#
+# Data variables follow that are preceded by '##' in columns one and two.
+# Variables format: shortname-tab-var components: what, material, error, units, seasonality, data type, detail, method, C or N for Character or Numeric data)
+#
+## age_CE	age,,,year Common Era,,tree ring,,,N,
+## trsgi	tree ring standardized growth index,,,,,tree ring,composited,standard chronology method,N,
+## numsamp	number of samples,,,count,,tree ring,,,N,
+#---------------------
+# Data:
+# Missing_Values: NA
+age_CE	trsgi	numsamp
+1690	0.942	1
+1691	0.952	1
+1692	0.985	1
+1693	1.148	1
+1694	1.33	1
+1695	1.297	2
+1696	1.294	2
+1697	1.377	2
+1698	1.076	2
+1699	1.084	2
+1700	0.871	2
+1701	0.836	2
+1702	1.043	2
+1703	0.975	2
+1704	0.818	2
+1705	1.007	2
+1706	1.064	2
+1707	1.066	2
+1708	1.052	2
+1709	1.016	2
+1710	0.845	2
+1711	1.175	2
+1712	1.025	3
+1713	1.241	3
+1714	0.959	3
+1715	0.702	3
+1716	0.601	3
+1717	0.67	3
+1718	0.805	3
+1719	0.824	3
+1720	0.834	3
+1721	0.845	3
+1722	0.896	5
+1723	0.712	5
+1724	0.927	5
+1725	0.863	5
+1726	1.149	5
+1727	1.138	6
+1728	1.173	7
+1729	1.286	7
+1730	1.234	7
+1731	1.215	7
+1732	1.157	7
+1733	1.012	7
+1734	1.237	7
+1735	1.136	7
+1736	1.024	7
+1737	0.968	7
+1738	1.018	7
+1739	0.951	7
+1740	0.927	8
+1741	0.843	7
+1742	0.755	7
+1743	0.839	7
+1744	0.728	7
+1745	0.776	7
+1746	0.793	7
+1747	0.962	7
+1748	0.878	7
+1749	0.833	7
+1750	1.035	7
+1751	0.899	7
+1752	1.132	7
+1753	1.102	7
+1754	1.544	7
+1755	1.503	7
+1756	1.073	7
+1757	0.849	8
+1758	0.872	8
+1759	0.839	8
+1760	0.871	9
+1761	0.858	9
+1762	0.865	9
+1763	0.908	9
+1764	0.817	9
+1765	0.911	11
+1766	1.061	11
+1767	0.864	11
+1768	0.976	11
+1769	0.839	11
+1770	0.851	11
+1771	0.843	11
+1772	0.745	13
+1773	0.742	13
+1774	0.948	13
+1775	0.924	14
+1776	0.912	14
+1777	1.231	15
+1778	1.212	15
+1779	1.306	15
+1780	1.337	16
+1781	1.782	16
+1782	1.502	18
+1783	1.072	20
+1784	0.976	20
+1785	0.934	20
+1786	1.033	20
+1787	1.039	21
+1788	1.221	21
+1789	1.098	21
+1790	1.183	24
+1791	0.995	24
+1792	0.872	24
+1793	0.927	24
+1794	1.106	24
+1795	0.992	24
+1796	0.987	24
+1797	0.967	25
+1798	0.966	25
+1799	0.747	25
+1800	0.868	26
+1801	1.053	26
+1802	1.176	26
+1803	0.998	26
+1804	1.04	26
+1805	0.962	26
+1806	0.803	27
+1807	0.995	28
+1808	0.994	28
+1809	0.854	28
+1810	0.862	28
+1811	0.813	28
+1812	1.088	28
+1813	1.18	28
+1814	1.224	28
+1815	1.293	28
+1816	0.97	28
+1817	0.875	28
+1818	0.858	28
+1819	0.797	28
+1820	0.83	30
+1821	1.031	31
+1822	0.887	32
+1823	0.788	32
+1824	1.01	32
+1825	1.048	33
+1826	0.755	34
+1827	1.044	34
+1828	1.418	34
+1829	1.159	35
+1830	1.182	36
+1831	1.047	37
+1832	0.992	37
+1833	1.452	37
+1834	1.272	37
+1835	0.949	37
+1836	0.888	37
+1837	0.985	37
+1838	0.841	37
+1839	0.829	37
+1840	0.699	38
+1841	0.884	38
+1842	0.964	38
+1843	0.726	38
+1844	0.86	38
+1845	0.668	39
+1846	1.056	39
+1847	0.902	40
+1848	0.985	40
+1849	0.658	40
+1850	0.795	40
+1851	0.985	41
+1852	0.761	41
+1853	0.923	41
+1854	0.946	41
+1855	1.017	43
+1856	0.93	43
+1857	1.126	43
+1858	0.982	44
+1859	1.151	44
+1860	0.918	45
+1861	0.794	45
+1862	1.006	45
+1863	0.788	45
+1864	0.785	45
+1865	0.728	45
+1866	0.839	45
+1867	0.922	45
+1868	1.164	45
+1869	1.268	45
+1870	0.967	45
+1871	0.914	45
+1872	0.8	45
+1873	0.658	45
+1874	1.059	45
+1875	0.786	45
+1876	1.068	45
+1877	0.999	46
+1878	1.287	46
+1879	1.294	46
+1880	1.198	46
+1881	1.53	46
+1882	1.295	46
+1883	1.295	46
+1884	0.954	46
+1885	1.085	46
+1886	0.906	46
+1887	1.109	46
+1888	0.919	46
+1889	1.749	46
+1890	1.18	46
+1891	0.835	46
+1892	1.252	46
+1893	1.021	46
+1894	0.905	46
+1895	0.864	46
+1896	0.909	46
+1897	0.885	46
+1898	0.838	46
+1899	0.763	46
+1900	0.937	46
+1901	0.995	46
+1902	1.305	46
+1903	1.035	46
+1904	1.251	46
+1905	1.007	46
+1906	1.287	46
+1907	1.052	46
+1908	1.06	46
+1909	0.853	46
+1910	0.806	46
+1911	0.836	46
+1912	0.783	46
+1913	0.854	46
+1914	0.829	46
+1915	0.927	46
+1916	1.144	46
+1917	1.199	46
+1918	0.924	46
+1919	1.048	46
+1920	1.456	46
+1921	1.055	46
+1922	1.318	46
+1923	1	46
+1924	1.108	46
+1925	0.876	46
+1926	0.999	46
+1927	1.092	46
+1928	1.201	46
+1929	0.932	46
+1930	1.253	46
+1931	1.296	46
+1932	1.405	46
+1933	0.857	46
+1934	1.13	46
+1935	1.26	46
+1936	0.888	46
+1937	1.038	46
+1938	1.161	46
+1939	0.958	46
+1940	0.945	46
+1941	0.893	46
+1942	0.787	46
+1943	0.932	46
+1944	0.887	46
+1945	0.889	46
+1946	1.082	46
+1947	1.064	46
+1948	0.909	46
+1949	0.744	46
+1950	1.016	46
+1951	1.074	46
+1952	1.063	46
+1953	1.138	46
+1954	0.997	46
+1955	1.041	46
+1956	1.019	46
+1957	0.959	46
+1958	0.967	46
+1959	0.875	46
+1960	1.076	46
+1961	1.288	46
+1962	0.912	46
+1963	0.895	45
+1964	0.819	45
+1965	0.581	45
+1966	0.542	45
+1967	0.693	45
+1968	0.835	45
+1969	0.916	45
+1970	0.923	45
+1971	0.98	45
+1972	1.488	45
+1973	1.235	45

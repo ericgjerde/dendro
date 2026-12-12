@@ -4,29 +4,29 @@ Corpus-scale benchmark helpers for assisted ranking validation.
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from collections import Counter, defaultdict
-from dataclasses import dataclass, field
-from functools import lru_cache
 import json
 import os
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
-from .matcher import CrossdateMatcher
 from ..materials.catalog import SUPPORTED_MATERIAL_GROUPS, material_group_species, normalize_material_group
-from ..materials.inference import MaterialInferenceContext, MaterialInferenceEngine, parse_built_year_range
+from ..materials.inference import MaterialInferenceContext, parse_built_year_range
 from ..reference.chronology_index import ChronologyIndex
+from ..reference.measurements import load_measurement_values
 from ..reference.tucson_parser import load_measurement_session, load_measurements_csv, parse_rwl_file
-
+from .matcher import CrossdateMatcher
 
 PASS_TOLERANCE_YEARS = 2
 NEAR_MISS_TOLERANCE_YEARS = 5
 DEFAULT_BENCHMARK_SLICES_PATH = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "benchmark_slices_v1.json"
 DEFAULT_WALPOLE_BENCHMARK_PATH = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "walpole_benchmark_v1.json"
-_WORKER_BASE_INDEX: Optional[ChronologyIndex] = None
+DEFAULT_HOLDOUT_BENCHMARK_PATH = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "holdouts_v1.json"
+_WORKER_BASE_INDEX: ChronologyIndex | None = None
 WALPOLE_SUPPORTED_MATERIAL_GROUPS: tuple[str, ...] = tuple(SUPPORTED_MATERIAL_GROUPS)
 
 
@@ -68,15 +68,17 @@ class BenchmarkCaseResult:
     status: str
     reference_count: int
     candidate_count: int
-    top1_outer_ring_year: Optional[int]
-    top1_error: Optional[int]
+    top1_outer_ring_year: int | None
+    top1_error: int | None
+    excluded_reference_count: int = 0
+    excluded_site_family_count: int = 0
     top1_reference_name: str = ""
     top1_reference_state: str = ""
     top1_reference_species: str = ""
-    top1_score: Optional[float] = None
-    top1_correlation: Optional[float] = None
-    top1_t_value: Optional[float] = None
-    correct_year_rank: Optional[int] = None
+    top1_score: float | None = None
+    top1_correlation: float | None = None
+    top1_t_value: float | None = None
+    correct_year_rank: int | None = None
     correct_year_in_top5: bool = False
     correct_year_in_top10: bool = False
     category: str = ""
@@ -87,7 +89,7 @@ class BenchmarkCaseResult:
     primary_slice_matched: bool = False
 
     @property
-    def top1_abs_error(self) -> Optional[int]:
+    def top1_abs_error(self) -> int | None:
         return abs(self.top1_error) if self.top1_error is not None else None
 
     @property
@@ -100,6 +102,8 @@ class BenchmarkCaseResult:
             "status": self.status,
             "reference_count": int(self.reference_count),
             "candidate_count": int(self.candidate_count),
+            "excluded_reference_count": int(self.excluded_reference_count),
+            "excluded_site_family_count": int(self.excluded_site_family_count),
             "top1_outer_ring_year": int(self.top1_outer_ring_year) if self.top1_outer_ring_year is not None else None,
             "top1_error": int(self.top1_error) if self.top1_error is not None else None,
             "top1_reference_name": self.top1_reference_name,
@@ -107,7 +111,7 @@ class BenchmarkCaseResult:
             "top1_reference_species": self.top1_reference_species,
             "top1_score": round(float(self.top1_score), 4) if self.top1_score is not None else None,
             "top1_correlation": round(float(self.top1_correlation), 4) if self.top1_correlation is not None else None,
-            "top1_t_value": round(float(self.top1_t_value), 3) if self.top1_t_value is not None else None,
+            "top1_t_value": round(float(self.top1_t_value), 3) if self.top1_t_value is not None and np.isfinite(self.top1_t_value) else None,
             "correct_year_rank": int(self.correct_year_rank) if self.correct_year_rank is not None else None,
             "correct_year_in_top5": bool(self.correct_year_in_top5),
             "correct_year_in_top10": bool(self.correct_year_in_top10),
@@ -151,13 +155,130 @@ class BenchmarkSliceCatalog:
 
 
 @dataclass(frozen=True)
+class HoldoutBenchmarkCase:
+    """A committed, raw-reference-free dating or abstention holdout."""
+
+    id: str
+    label: str
+    measurement_artifact: str
+    mode: str
+    era_start: int
+    era_end: int
+    species_filter: tuple[str, ...] = ()
+    state_filter: tuple[str, ...] = ()
+    expected_outer_ring_year: int | None = None
+    expected_material: str | None = None
+    expected_state: str | None = None
+    max_abs_error: int = PASS_TOLERANCE_YEARS
+    expected_year_rank_max: int | None = None
+    require_not_recommended: bool = False
+    expect_material_abstention: bool = False
+    source_site_ids: tuple[str, ...] = ()
+    source_site_names: tuple[str, ...] = ()
+    require_family_exclusion: bool = True
+    has_bark_edge: bool = False
+    built_year_range: tuple[int, int] | None = None
+    town: str = "Walpole"
+    state: str = "NH"
+    member_type: str = "unknown"
+    permutation_seed: int | None = None
+    expected_skip: bool = False
+
+
+@dataclass(frozen=True)
+class HoldoutBenchmarkSuite:
+    """Fixed-window holdout suite evaluated against the committed manifest."""
+
+    source_path: str
+    name: str
+    description: str
+    era_start: int
+    era_end: int
+    targets: dict
+    cases: tuple[HoldoutBenchmarkCase, ...]
+
+
+@dataclass
+class HoldoutBenchmarkCaseResult:
+    """Production-pipeline result for one fixed-window holdout."""
+
+    case: HoldoutBenchmarkCase
+    status: str
+    sample_length: int = 0
+    excluded_reference_count: int = 0
+    reference_count: int = 0
+    candidate_count: int = 0
+    correct_year_rank: int | None = None
+    analysis_status: str = ""
+    top1_outer_ring_year: int | None = None
+    top1_error: int | None = None
+    top1_reference_name: str = ""
+    top1_reference_species: str = ""
+    top1_recommended: bool = False
+    recommended_material: str | None = None
+    material_inference_status: str = ""
+    skip_reason: str = ""
+    warning_count: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def abs_error(self) -> int | None:
+        return abs(self.top1_error) if self.top1_error is not None else None
+
+    @property
+    def correct_within_tolerance(self) -> bool:
+        return self.abs_error is not None and self.abs_error <= self.case.max_abs_error
+
+    @property
+    def within_two_years(self) -> bool:
+        return self.abs_error is not None and self.abs_error <= PASS_TOLERANCE_YEARS
+
+    def to_dict(self) -> dict:
+        return {
+            "case": {
+                "id": self.case.id,
+                "label": self.case.label,
+                "mode": self.case.mode,
+                "measurement_artifact": self.case.measurement_artifact,
+                "era_start": int(self.case.era_start),
+                "era_end": int(self.case.era_end),
+                "species_filter": list(self.case.species_filter),
+                "state_filter": list(self.case.state_filter),
+                "expected_outer_ring_year": self.case.expected_outer_ring_year,
+                "max_abs_error": self.case.max_abs_error,
+                "expected_year_rank_max": self.case.expected_year_rank_max,
+                "require_not_recommended": self.case.require_not_recommended,
+                "source_site_ids": list(self.case.source_site_ids),
+                "source_site_names": list(self.case.source_site_names),
+            },
+            "status": self.status,
+            "sample_length": int(self.sample_length),
+            "excluded_reference_count": int(self.excluded_reference_count),
+            "reference_count": int(self.reference_count),
+            "candidate_count": int(self.candidate_count),
+            "correct_year_rank": self.correct_year_rank,
+            "analysis_status": self.analysis_status,
+            "top1_outer_ring_year": self.top1_outer_ring_year,
+            "top1_error": self.top1_error,
+            "top1_reference_name": self.top1_reference_name,
+            "top1_reference_species": self.top1_reference_species,
+            "top1_recommended": bool(self.top1_recommended),
+            "recommended_material": self.recommended_material,
+            "material_inference_status": self.material_inference_status,
+            "skip_reason": self.skip_reason,
+            "warning_count": int(self.warning_count),
+            "warnings": list(self.warnings),
+        }
+
+
+@dataclass(frozen=True)
 class WalpoleBenchmarkTrack:
     """A Walpole benchmark track covering a single input modality."""
 
     id: str
     description: str
     input_kind: str
-    cases: tuple["WalpoleBenchmarkCase", ...]
+    cases: tuple[WalpoleBenchmarkCase, ...]
 
 
 @dataclass(frozen=True)
@@ -195,9 +316,10 @@ class WalpoleBenchmarkCase:
     source_file: str | None = None
     series_id: str | None = None
     expected_outer_ring_year: int | None = None
-    has_bark_edge: bool = True
+    has_bark_edge: bool = False
     skip_if_missing_scan_artifact: bool = True
     skip_if_missing_session_artifact: bool = True
+    expected_skip: bool = False
     species_filter: tuple[str, ...] = ()
     state_filter: tuple[str, ...] = ()
     notes: str = ""
@@ -223,6 +345,7 @@ class WalpoleBenchmarkCase:
             "has_bark_edge": bool(self.has_bark_edge),
             "skip_if_missing_scan_artifact": bool(self.skip_if_missing_scan_artifact),
             "skip_if_missing_session_artifact": bool(self.skip_if_missing_session_artifact),
+            "expected_skip": bool(self.expected_skip),
             "species_filter": list(self.species_filter),
             "state_filter": list(self.state_filter),
             "notes": self.notes,
@@ -237,23 +360,27 @@ class WalpoleBenchmarkCaseResult:
     status: str
     analysis_status: str = ""
     material_inference_status: str = ""
+    auto_analysis_status: str = ""
+    auto_candidate_count: int = 0
     recommended_material: str = ""
     top_material_group: str = ""
-    material_match_rank: Optional[int] = None
+    material_match_rank: int | None = None
     material_match_in_top2: bool = False
     input_artifact_kind: str = ""
     input_artifact_path: str = ""
     reference_count: int = 0
+    excluded_reference_count: int = 0
+    excluded_site_family_count: int = 0
     candidate_count: int = 0
-    top1_outer_ring_year: Optional[int] = None
-    top1_error: Optional[int] = None
+    top1_outer_ring_year: int | None = None
+    top1_error: int | None = None
     top1_reference_name: str = ""
     top1_reference_state: str = ""
     top1_reference_species: str = ""
-    top1_score: Optional[float] = None
-    top1_correlation: Optional[float] = None
-    top1_t_value: Optional[float] = None
-    correct_year_rank: Optional[int] = None
+    top1_score: float | None = None
+    top1_correlation: float | None = None
+    top1_t_value: float | None = None
+    correct_year_rank: int | None = None
     correct_year_in_top5: bool = False
     skip_reason: str = ""
     warning_count: int = 0
@@ -261,7 +388,7 @@ class WalpoleBenchmarkCaseResult:
     notes: str = ""
 
     @property
-    def top1_abs_error(self) -> Optional[int]:
+    def top1_abs_error(self) -> int | None:
         return abs(self.top1_error) if self.top1_error is not None else None
 
     @property
@@ -274,6 +401,8 @@ class WalpoleBenchmarkCaseResult:
             "status": self.status,
             "analysis_status": self.analysis_status,
             "material_inference_status": self.material_inference_status,
+            "auto_analysis_status": self.auto_analysis_status,
+            "auto_candidate_count": int(self.auto_candidate_count),
             "recommended_material": self.recommended_material,
             "top_material_group": self.top_material_group,
             "material_match_rank": int(self.material_match_rank) if self.material_match_rank is not None else None,
@@ -281,6 +410,8 @@ class WalpoleBenchmarkCaseResult:
             "input_artifact_kind": self.input_artifact_kind,
             "input_artifact_path": self.input_artifact_path,
             "reference_count": int(self.reference_count),
+            "excluded_reference_count": int(self.excluded_reference_count),
+            "excluded_site_family_count": int(self.excluded_site_family_count),
             "candidate_count": int(self.candidate_count),
             "top1_outer_ring_year": int(self.top1_outer_ring_year) if self.top1_outer_ring_year is not None else None,
             "top1_error": int(self.top1_error) if self.top1_error is not None else None,
@@ -289,7 +420,7 @@ class WalpoleBenchmarkCaseResult:
             "top1_reference_species": self.top1_reference_species,
             "top1_score": round(float(self.top1_score), 4) if self.top1_score is not None else None,
             "top1_correlation": round(float(self.top1_correlation), 4) if self.top1_correlation is not None else None,
-            "top1_t_value": round(float(self.top1_t_value), 3) if self.top1_t_value is not None else None,
+            "top1_t_value": round(float(self.top1_t_value), 3) if self.top1_t_value is not None and np.isfinite(self.top1_t_value) else None,
             "correct_year_rank": int(self.correct_year_rank) if self.correct_year_rank is not None else None,
             "correct_year_in_top5": bool(self.correct_year_in_top5),
             "skip_reason": self.skip_reason,
@@ -345,7 +476,7 @@ def _load_benchmark_slice_catalog_cached(path_str: str) -> BenchmarkSliceCatalog
     )
 
 
-def load_benchmark_slice_catalog(slice_config_path: Optional[str | Path] = None) -> BenchmarkSliceCatalog:
+def load_benchmark_slice_catalog(slice_config_path: str | Path | None = None) -> BenchmarkSliceCatalog:
     """Load the benchmark slice taxonomy, defaulting to the shipped fixture."""
     if slice_config_path is None:
         slice_config_path = _default_slice_catalog_path()
@@ -416,7 +547,7 @@ def _matches_benchmark_slice(
 def assign_benchmark_slices(
     result: BenchmarkCaseResult,
     *,
-    slice_config_path: Optional[str | Path] = None,
+    slice_config_path: str | Path | None = None,
 ) -> BenchmarkCaseResult:
     """Assign a primary slice and overlays to a benchmark result."""
     catalog = load_benchmark_slice_catalog(slice_config_path)
@@ -463,6 +594,13 @@ def _result_group_summary(grouped_results: list[BenchmarkCaseResult]) -> dict:
     if count == 0:
         return {"count": 0}
 
+    exact = sum(result.top1_error == 0 for result in grouped_results)
+    exact_recommendations = sum(
+        result.top1_error == 0 and result.status == "recommended" for result in grouped_results
+    )
+    gross_errors = sum(
+        result.top1_abs_error is not None and result.top1_abs_error >= 50 for result in grouped_results
+    )
     top1_passes = sum(1 for result in grouped_results if result.passed_top1)
     top5_hits = sum(1 for result in grouped_results if result.correct_year_in_top5)
     recommended = sum(1 for result in grouped_results if result.category == "correct_recommended")
@@ -478,6 +616,13 @@ def _result_group_summary(grouped_results: list[BenchmarkCaseResult]) -> dict:
 
     return {
         "count": count,
+        "top1_exact": exact,
+        "top1_exact_rate": round(exact / count, 4),
+        "top1_errors_at_least_50_years": gross_errors,
+        "recommended_exact": exact_recommendations,
+        "recommended_exact_precision": (
+            round(exact_recommendations / recommended_outputs, 4) if recommended_outputs else None
+        ),
         "top1_within_2_years": top1_passes,
         "top1_within_2_years_rate": round(top1_passes / count, 4),
         "top5_within_2_years": top5_hits,
@@ -554,7 +699,7 @@ def _slice_summary(
     }
 
 
-def load_curated_suite_cases(suite_file: Optional[str | Path]) -> set[tuple[str, str]]:
+def load_curated_suite_cases(suite_file: str | Path | None) -> set[tuple[str, str]]:
     """Load curated suite pairs of (test_file, series_id)."""
     if suite_file is None:
         return set()
@@ -580,7 +725,7 @@ def discover_benchmark_cases(
     max_start_year: int = 1780,
     min_end_year: int = 1800,
     scope: str = "all",
-    curated_suite_file: Optional[str | Path] = None,
+    curated_suite_file: str | Path | None = None,
 ) -> list[BenchmarkCase]:
     """Discover eligible benchmark cases from RWL files."""
     reference_dir = Path(reference_dir)
@@ -633,20 +778,85 @@ def discover_benchmark_cases(
 
 
 def build_subset_index(base_index: ChronologyIndex, excluded_file: str) -> ChronologyIndex:
-    """Clone the cached index while excluding a single source file."""
-    subset = ChronologyIndex()
-    subset.entries = [
-        entry for entry in base_index.entries
-        if Path(entry.filepath).name != excluded_file
-    ]
-    subset._by_species = defaultdict(list)
-    subset._by_state = defaultdict(list)
-    for entry in subset.entries:
-        if entry.species:
-            subset._by_species[entry.species].append(entry)
-        if entry.state:
-            subset._by_state[entry.state].append(entry)
+    """Return a correctly indexed view that excludes the source file."""
+    return base_index.subset_excluding(filepaths=[excluded_file])
+
+
+def build_family_subset_index(base_index: ChronologyIndex, case: BenchmarkCase) -> ChronologyIndex:
+    """Exclude the source file and all manifest entries for its site family."""
+    site_ids, site_names = expand_site_family_selectors(
+        base_index,
+        site_ids=[case.site_id] if case.site_id else (),
+        site_names=[case.site_name] if case.site_name else (),
+    )
+    subset = base_index.subset_excluding(
+        filepaths=[case.test_file],
+        site_ids=site_ids,
+        site_names=site_names,
+    )
+    if any(
+        entry.site_id in site_ids or entry.site_name in site_names
+        or Path(entry.filepath).resolve() == Path(case.test_file).resolve()
+        for entry in subset.entries
+    ):
+        raise RuntimeError(f"Source family still present for {case.test_file}")
     return subset
+
+
+def count_site_family_entries(
+    index: ChronologyIndex,
+    *,
+    site_ids: tuple[str, ...] | list[str] = (),
+    site_names: tuple[str, ...] | list[str] = (),
+) -> int:
+    expanded_ids, expanded_names = expand_site_family_selectors(
+        index,
+        site_ids=site_ids,
+        site_names=site_names,
+    )
+    id_keys = {value.casefold() for value in expanded_ids}
+    name_keys = {_normalized_site_family(value) for value in expanded_names}
+    return sum(
+        entry.site_id.strip().casefold() in id_keys
+        or _normalized_site_family(entry.site_name) in name_keys
+        for entry in index.entries
+    )
+
+
+
+_normalized_site_family = CrossdateMatcher._normalize_reference_family
+
+
+def expand_site_family_selectors(
+    index: ChronologyIndex,
+    *,
+    site_ids: tuple[str, ...] | list[str] = (),
+    site_names: tuple[str, ...] | list[str] = (),
+) -> tuple[set[str], set[str]]:
+    """Expand source selectors to manifest aliases for a complete site family."""
+    id_keys = {value.strip().casefold() for value in site_ids if value.strip()}
+    name_keys = {_normalized_site_family(value) for value in site_names if _normalized_site_family(value)}
+    aliases = [
+        (entry.site_id, entry.site_name, entry.site_id.strip().casefold(), _normalized_site_family(entry.site_name))
+        for entry in index.entries
+    ]
+    # A renamed collection may connect two names through a shared ID. Follow
+    # aliases to closure so manifest order cannot leave a related site behind.
+    expanded_ids: set[str] = set()
+    expanded_names: set[str] = set()
+    previous = None
+    while previous != (len(id_keys), len(name_keys)):
+        previous = (len(id_keys), len(name_keys))
+        for site_id, name, id_key, name_key in aliases:
+            if id_key not in id_keys and name_key not in name_keys:
+                continue
+            if id_key:
+                id_keys.add(id_key)
+                expanded_ids.add(site_id)
+            if name_key:
+                name_keys.add(name_key)
+                expanded_names.add(name)
+    return expanded_ids, expanded_names
 
 
 def classify_case_result(result: BenchmarkCaseResult) -> tuple[str, list[str]]:
@@ -705,15 +915,19 @@ def run_benchmark_case(
     rwl_cache: dict[str, object],
     top_n: int = 20,
     min_overlap: int = 30,
-    slice_config_path: Optional[str | Path] = None,
+    slice_config_path: str | Path | None = None,
+    fixed_era: tuple[int, int] | None = None,
+    family_holdout: bool = False,
+    assume_bark_edge: bool = False,
 ) -> BenchmarkCaseResult:
     """Run a single leave-one-file-out benchmark case."""
     excluded_name = Path(case.test_file).name
-    matcher = matcher_cache.get(excluded_name)
+    matcher_key = f"{case.site_id}:{case.site_name}" if family_holdout else excluded_name
+    matcher = matcher_cache.get(matcher_key)
     if matcher is None:
-        subset_index = build_subset_index(base_index, excluded_name)
+        subset_index = build_family_subset_index(base_index, case) if family_holdout else build_subset_index(base_index, excluded_name)
         matcher = CrossdateMatcher(index=subset_index)
-        matcher_cache[excluded_name] = matcher
+        matcher_cache[matcher_key] = matcher
 
     rwl = rwl_cache.get(case.test_file)
     if rwl is None:
@@ -721,13 +935,16 @@ def run_benchmark_case(
         rwl_cache[case.test_file] = rwl
     series = rwl.series[case.series_id]
 
-    report = matcher.date_sample(
+    from ..analysis import analyze_sample
+
+    report = analyze_sample(
+        matcher,
         values=series.values,
         sample_name=case.series_id,
-        has_bark_edge=True,
+        has_bark_edge=assume_bark_edge,
         species_filter=[case.species] if case.species else None,
-        era_start=case.true_start_year - 50,
-        era_end=case.true_end_year + 50,
+        era_start=fixed_era[0] if fixed_era else case.true_start_year - 50,
+        era_end=fixed_era[1] if fixed_era else case.true_end_year + 50,
         min_overlap=min_overlap,
         top_n=top_n,
     )
@@ -744,6 +961,11 @@ def run_benchmark_case(
         status=report.status,
         reference_count=int(report.diagnostics.get("reference_count", 0)),
         candidate_count=len(report.candidates),
+        excluded_reference_count=len(base_index.entries) - len(matcher.index.entries),
+        excluded_site_family_count=(
+            count_site_family_entries(base_index, site_ids=[case.site_id], site_names=[case.site_name])
+            if family_holdout else 0
+        ),
         top1_outer_ring_year=top1.outer_ring_year if top1 is not None else None,
         top1_error=(top1.outer_ring_year - case.true_end_year) if top1 is not None else None,
         top1_reference_name=top1.reference_name if top1 is not None else "",
@@ -765,12 +987,18 @@ def sweep_corpus(
     reference_dir: str | Path,
     *,
     scope: str = "all",
-    curated_suite_file: Optional[str | Path] = None,
+    curated_suite_file: str | Path | None = None,
     top_n: int = 20,
     min_overlap: int = 30,
     progress_every: int = 0,
     max_workers: int = 1,
-    slice_config_path: Optional[str | Path] = None,
+    slice_config_path: str | Path | None = None,
+    min_length: int = 50,
+    max_start_year: int = 1780,
+    min_end_year: int = 1800,
+    fixed_era: tuple[int, int] | None = None,
+    family_holdout: bool = False,
+    assume_bark_edge: bool = False,
 ) -> list[BenchmarkCaseResult]:
     """Run a leave-one-file-out sweep across the corpus."""
     reference_dir = Path(reference_dir)
@@ -778,6 +1006,9 @@ def sweep_corpus(
         reference_dir,
         scope=scope,
         curated_suite_file=curated_suite_file,
+        min_length=min_length,
+        max_start_year=max_start_year,
+        min_end_year=min_end_year,
     )
 
     if max_workers <= 1:
@@ -796,6 +1027,9 @@ def sweep_corpus(
                     top_n=top_n,
                     min_overlap=min_overlap,
                     slice_config_path=slice_config_path,
+                    fixed_era=fixed_era,
+                    family_holdout=family_holdout,
+                    assume_bark_edge=assume_bark_edge,
                 )
             )
             if progress_every and index % progress_every == 0:
@@ -819,13 +1053,15 @@ def sweep_corpus(
         futures = [
             executor.submit(
                 _run_file_cases,
-                file_path,
                 file_cases,
                 top_n=top_n,
                 min_overlap=min_overlap,
                 slice_config_path=str(slice_config_path) if slice_config_path is not None else None,
+                fixed_era=fixed_era,
+                family_holdout=family_holdout,
+                assume_bark_edge=assume_bark_edge,
             )
-            for file_path, file_cases in grouped_cases.items()
+            for file_cases in grouped_cases.values()
         ]
         for future in as_completed(futures):
             file_results = future.result()
@@ -841,7 +1077,7 @@ def sweep_corpus(
 def summarize_corpus_results(
     results: list[BenchmarkCaseResult],
     *,
-    slice_config_path: Optional[str | Path] = None,
+    slice_config_path: str | Path | None = None,
 ) -> dict:
     """Aggregate corpus sweep results into actionable buckets."""
     category_counts = Counter(result.category for result in results)
@@ -960,7 +1196,7 @@ def summarize_corpus_results(
         },
         "representative_failures": representative_failures,
     }
-def _resolve_artifact_path(raw_path: str | Path | None, suite_path: Path) -> Optional[str]:
+def _resolve_artifact_path(raw_path: str | Path | None, suite_path: Path) -> str | None:
     if raw_path in {None, ""}:
         return None
     path = Path(raw_path)
@@ -1023,16 +1259,347 @@ def _load_walpole_case(
         source_file=_resolve_artifact_path(raw_case.get("source_file"), suite_path) or raw_case.get("source_file"),
         series_id=str(raw_case.get("series_id")) if raw_case.get("series_id") is not None else None,
         expected_outer_ring_year=int(raw_case["expected_outer_ring_year"]) if raw_case.get("expected_outer_ring_year") is not None else None,
-        has_bark_edge=bool(raw_case.get("has_bark_edge", True)),
+        has_bark_edge=bool(raw_case.get("has_bark_edge", False)),
         skip_if_missing_scan_artifact=bool(raw_case.get("skip_if_missing_scan_artifact", True)),
         skip_if_missing_session_artifact=bool(raw_case.get("skip_if_missing_session_artifact", True)),
+        expected_skip=bool(raw_case.get("expected_skip", False)),
         species_filter=species_filter,
         state_filter=state_filter,
         notes=str(raw_case.get("notes", "")),
     )
 
 
-def load_walpole_benchmark_suite(suite_file: Optional[str | Path] = None) -> WalpoleBenchmarkSuite:
+def load_holdout_benchmark_suite(
+    suite_file: str | Path | None = None,
+) -> HoldoutBenchmarkSuite:
+    """Load a committed holdout suite whose samples do not depend on raw RWLs."""
+    suite_path = Path(suite_file or DEFAULT_HOLDOUT_BENCHMARK_PATH).resolve()
+    payload = json.loads(suite_path.read_text())
+    raw_era = payload.get("era", [1500, 2050])
+    if isinstance(raw_era, dict):
+        default_era = (int(raw_era["start"]), int(raw_era["end"]))
+    else:
+        default_era = (int(raw_era[0]), int(raw_era[1]))
+    if default_era[0] > default_era[1]:
+        raise ValueError("Holdout suite era must be in chronological order")
+
+    cases: list[HoldoutBenchmarkCase] = []
+    seen_ids: set[str] = set()
+    for raw_case in payload.get("cases", []):
+        case_id = str(raw_case.get("id", "")).strip()
+        if not case_id or case_id in seen_ids:
+            raise ValueError(f"Holdout case id is missing or duplicated: {case_id!r}")
+        seen_ids.add(case_id)
+        mode = str(raw_case.get("mode", "date")).strip().lower()
+        if mode not in {"date", "auto_material_abstention"}:
+            raise ValueError(f"Unsupported holdout mode {mode!r} for {case_id}")
+        raw_case_era = raw_case.get("era", default_era)
+        if isinstance(raw_case_era, dict):
+            era = (int(raw_case_era["start"]), int(raw_case_era["end"]))
+        else:
+            era = (int(raw_case_era[0]), int(raw_case_era[1]))
+        if era[0] > era[1]:
+            raise ValueError(f"Holdout era is invalid for {case_id}")
+        built_range = raw_case.get("built_year_range")
+        if built_range is not None:
+            if isinstance(built_range, dict):
+                built_range = (int(built_range["start"]), int(built_range["end"]))
+            else:
+                built_range = (int(built_range[0]), int(built_range[1]))
+        artifact = _resolve_artifact_path(raw_case.get("measurement_artifact"), suite_path)
+        if not artifact:
+            raise ValueError(f"Holdout case {case_id} has no measurement artifact")
+        cases.append(
+            HoldoutBenchmarkCase(
+                id=case_id,
+                label=str(raw_case.get("label", case_id)),
+                measurement_artifact=artifact,
+                mode=mode,
+                era_start=era[0],
+                era_end=era[1],
+                species_filter=tuple(str(item).upper() for item in raw_case.get("species_filter", [])),
+                state_filter=tuple(str(item).upper() for item in raw_case.get("state_filter", [])),
+                expected_outer_ring_year=(
+                    int(raw_case["expected_outer_ring_year"])
+                    if raw_case.get("expected_outer_ring_year") is not None
+                    else None
+                ),
+                expected_material=(str(raw_case["expected_material"]) if raw_case.get("expected_material") else None),
+                expected_state=(str(raw_case["expected_state"]).upper() if raw_case.get("expected_state") else None),
+                max_abs_error=int(raw_case.get("max_abs_error", PASS_TOLERANCE_YEARS)),
+                expected_year_rank_max=(int(raw_case["expected_year_rank_max"]) if raw_case.get("expected_year_rank_max") is not None else None),
+                require_not_recommended=bool(raw_case.get("require_not_recommended", False)),
+                expect_material_abstention=bool(raw_case.get("expect_material_abstention", mode == "auto_material_abstention")),
+                source_site_ids=tuple(str(item) for item in raw_case.get("source_site_ids", [])),
+                source_site_names=tuple(str(item) for item in raw_case.get("source_site_names", [])),
+                require_family_exclusion=bool(raw_case.get("require_family_exclusion", True)),
+                has_bark_edge=bool(raw_case.get("has_bark_edge", False)),
+                built_year_range=built_range,
+                town=str(raw_case.get("town", "Walpole")),
+                state=str(raw_case.get("state", "NH")).upper(),
+                member_type=str(raw_case.get("member_type", "unknown")).lower(),
+                permutation_seed=(int(raw_case["permutation_seed"]) if raw_case.get("permutation_seed") is not None else None),
+                expected_skip=bool(raw_case.get("expected_skip", False)),
+            )
+        )
+    if not cases:
+        raise ValueError("Holdout suite must contain at least one case")
+    return HoldoutBenchmarkSuite(
+        source_path=str(suite_path),
+        name=str(payload.get("name", suite_path.stem)),
+        description=str(payload.get("description", "")),
+        era_start=default_era[0],
+        era_end=default_era[1],
+        targets=dict(payload.get("targets", {})),
+        cases=tuple(cases),
+    )
+
+
+def run_holdout_benchmark_case(
+    case: HoldoutBenchmarkCase,
+    *,
+    base_index: ChronologyIndex,
+    top_n: int = 10,
+    min_overlap: int = 30,
+) -> HoldoutBenchmarkCaseResult:
+    """Run one holdout through the same analysis API used by the CLI."""
+    from ..analysis import analyze_sample
+
+    try:
+        values = load_measurement_values(case.measurement_artifact)
+    except (FileNotFoundError, OSError, ValueError, KeyError) as exc:
+        return HoldoutBenchmarkCaseResult(
+            case=case,
+            status="skipped",
+            skip_reason=f"Could not load measurement artifact: {exc}",
+        )
+
+    family_ids, family_names = expand_site_family_selectors(
+        base_index,
+        site_ids=case.source_site_ids,
+        site_names=case.source_site_names,
+    )
+    subset = base_index.subset_excluding(site_ids=family_ids, site_names=family_names)
+    excluded_count = len(base_index.entries) - len(subset.entries)
+    result = HoldoutBenchmarkCaseResult(
+        case=case,
+        status="failed",
+        sample_length=len(values),
+        excluded_reference_count=excluded_count,
+        reference_count=len(subset.entries),
+    )
+    if case.require_family_exclusion and excluded_count == 0:
+        result.warnings.append("Required source site family was not found in the manifest.")
+        result.warning_count = len(result.warnings)
+        return result
+
+    matcher = CrossdateMatcher(index=subset)
+    context = MaterialInferenceContext(
+        town=case.town,
+        state=case.state,
+        built_year_range=case.built_year_range,
+        member_type=case.member_type,
+    )
+    try:
+        report = analyze_sample(
+            matcher,
+            values,
+            sample_name=case.id,
+            has_bark_edge=case.has_bark_edge,
+            orientation="auto",
+            species_filter=list(case.species_filter) or None,
+            state_filter=list(case.state_filter) or None,
+            era_start=case.era_start,
+            era_end=case.era_end,
+            auto_material=case.mode == "auto_material_abstention",
+            context=context if case.mode == "auto_material_abstention" else None,
+            min_overlap=min_overlap,
+            top_n=top_n,
+        )
+    except (ValueError, OSError) as exc:
+        result.warnings.append(f"Analysis failed: {exc}")
+        result.warning_count = len(result.warnings)
+        return result
+
+    result.candidate_count = len(report.candidates)
+    result.analysis_status = report.status
+    result.material_inference_status = str((report.material_inference or {}).get("status", ""))
+    result.recommended_material = (report.material_inference or {}).get("recommended_material")
+    result.warning_count = len(report.warnings)
+    result.warnings.extend(report.warnings)
+    top1 = report.best_candidate
+    if top1 is not None:
+        result.top1_outer_ring_year = top1.outer_ring_year
+        result.top1_reference_name = top1.reference_name
+        result.top1_reference_species = top1.reference_species
+        result.top1_recommended = bool(top1.is_recommended)
+        if case.expected_outer_ring_year is not None:
+            result.top1_error = top1.outer_ring_year - case.expected_outer_ring_year
+    if case.expected_outer_ring_year is not None:
+        for rank, candidate in enumerate(report.candidates, start=1):
+            if abs(candidate.outer_ring_year - case.expected_outer_ring_year) <= PASS_TOLERANCE_YEARS:
+                result.correct_year_rank = rank
+                break
+
+    if case.mode == "auto_material_abstention":
+        abstained = (
+            result.recommended_material is None
+            and report.status == "inconclusive"
+            and report.best_candidate is None
+        )
+        result.status = "passed" if case.expect_material_abstention and abstained else "failed"
+        if not abstained:
+            result.warnings.append("Automatic material mode did not follow the configured abstention policy.")
+    else:
+        rank_passed = (
+            case.expected_year_rank_max is None
+            or (result.correct_year_rank is not None and result.correct_year_rank <= case.expected_year_rank_max)
+        )
+        recommendation_passed = not case.require_not_recommended or not result.top1_recommended
+        result.status = "passed" if result.correct_within_tolerance and rank_passed and recommendation_passed else "failed"
+        if case.expected_outer_ring_year is None:
+            result.status = "failed"
+            result.warnings.append("Date holdout is missing expected_outer_ring_year.")
+        if not rank_passed:
+            result.warnings.append("Expected-year candidate fell outside the configured rank bound.")
+        if not recommendation_passed:
+            result.warnings.append("A constrained ranked-regression case was unexpectedly recommended.")
+    result.warning_count = len(result.warnings)
+    return result
+
+
+def summarize_holdout_benchmark_results(
+    results: list[HoldoutBenchmarkCaseResult],
+    *,
+    suite: HoldoutBenchmarkSuite,
+) -> dict:
+    """Report accuracy, coverage, precision, and policy gates separately."""
+    executed = [item for item in results if item.status != "skipped"]
+    dated = [item for item in executed if item.candidate_count > 0 and item.case.mode == "date"]
+    date_cases = [item for item in executed if item.case.mode == "date"]
+    exact = sum(item.top1_error == 0 for item in date_cases)
+    within_2 = sum(item.within_two_years for item in date_cases)
+    top5_hits = sum(item.correct_year_rank is not None and item.correct_year_rank <= 5 for item in date_cases)
+    recommendations = [item for item in dated if item.top1_recommended]
+    correct_recommendations = sum(item.within_two_years for item in recommendations)
+    coverage = len(dated) / len(date_cases) if date_cases else None
+    within2_rate = within_2 / len(date_cases) if date_cases else None
+    exact_rate = exact / len(date_cases) if date_cases else None
+    recommendation_precision = (
+        correct_recommendations / len(recommendations) if recommendations else None
+    )
+    covered_exact = sum(item.top1_error == 0 for item in dated)
+    covered_within_2 = sum(item.within_two_years for item in dated)
+    unexpected_skips = [item.case.id for item in results if item.status == "skipped" and not item.case.expected_skip]
+    missing_expected_skips = [item.case.id for item in results if item.case.expected_skip and item.status != "skipped"]
+    family_exclusion_cases = [item for item in results if item.case.require_family_exclusion]
+    family_exclusion_passed = sum(item.excluded_reference_count > 0 for item in family_exclusion_cases)
+    abstention_cases = [item for item in executed if item.case.mode == "auto_material_abstention"]
+    abstention_passed = sum(item.status == "passed" for item in abstention_cases)
+    ranked_regressions = [item for item in executed if item.case.require_not_recommended]
+    by_species: dict[str, list[HoldoutBenchmarkCaseResult]] = defaultdict(list)
+    for item in date_cases:
+        key = "+".join(item.case.species_filter) if item.case.species_filter else "UNFILTERED"
+        by_species[key].append(item)
+    species_summaries = {}
+    for species, items in sorted(by_species.items()):
+        species_covered = [item for item in items if item.candidate_count > 0]
+        species_recommended = [item for item in species_covered if item.top1_recommended]
+        species_summaries[species] = {
+            "count": len(items),
+            "covered": len(species_covered),
+            "coverage": len(species_covered) / len(items),
+            "exact_accuracy": sum(item.top1_error == 0 for item in items) / len(items),
+            "within_2_years_accuracy": sum(item.within_two_years for item in items) / len(items),
+            "top5_recall": sum(item.correct_year_rank is not None and item.correct_year_rank <= 5 for item in items) / len(items),
+            "recommendation_count": len(species_recommended),
+            "recommendation_precision": (
+                sum(item.within_two_years for item in species_recommended) / len(species_recommended)
+                if species_recommended else None
+            ),
+        }
+    targets = {
+        "minimum_coverage": 0.95,
+        "minimum_within_2_years": 0.75,
+        "minimum_top5_recall": 0.75,
+        **suite.targets,
+    }
+    target_checks = {
+        "coverage": coverage is not None and coverage >= float(targets["minimum_coverage"]),
+        "within_2_years": within2_rate is not None and within2_rate >= float(targets["minimum_within_2_years"]),
+        "top5_recall": (top5_hits / len(date_cases) if date_cases else 0) >= float(targets["minimum_top5_recall"]),
+        "site_family_exclusion": len(family_exclusion_cases) > 0 and family_exclusion_passed == len(family_exclusion_cases),
+        "expected_skips": not unexpected_skips and not missing_expected_skips,
+        "cases_passed": all(item.status == "passed" for item in executed),
+        "auto_material_abstention": all(item.status == "passed" for item in abstention_cases),
+    }
+    return {
+        "suite": {"name": suite.name, "description": suite.description, "source_path": suite.source_path},
+        "overall": {
+            "case_count": len(results),
+            "executed": len(executed),
+            "skipped": sum(item.status == "skipped" for item in results),
+            "passed": sum(item.status == "passed" for item in executed),
+            "failed": sum(item.status == "failed" for item in executed),
+            "candidate_coverage": len(dated),
+            "coverage": coverage,
+            "date_case_count": len(date_cases),
+            "exact_matches": exact,
+            "exact_accuracy": exact_rate,
+            "exact_accuracy_of_covered": covered_exact / len(dated) if dated else None,
+            "within_2_years": within_2,
+            "within_2_years_accuracy": within2_rate,
+            "within_2_years_accuracy_of_covered": covered_within_2 / len(dated) if dated else None,
+            "top5_recall": top5_hits / len(date_cases) if date_cases else None,
+            "recommendation_count": len(recommendations),
+            "recommendation_coverage": len(recommendations) / len(date_cases) if date_cases else None,
+            "recommendation_precision": recommendation_precision,
+            "family_exclusion_cases": len(family_exclusion_cases),
+            "family_exclusion_passed": family_exclusion_passed,
+            "auto_material_abstention_cases": len(abstention_cases),
+            "auto_material_abstention_passed": abstention_passed,
+            "ranked_regression_cases": len(ranked_regressions),
+            "ranked_regression_passed": sum(item.status == "passed" for item in ranked_regressions),
+            "unexpected_skips": unexpected_skips,
+            "missing_expected_skips": missing_expected_skips,
+        },
+        "targets": targets,
+        "target_checks": target_checks,
+        "species_summary": species_summaries,
+        "gate": {"passed": all(target_checks.values()), "failed_checks": [key for key, value in target_checks.items() if not value]},
+        "results": [item.to_dict() for item in results],
+    }
+
+
+def run_holdout_benchmark_suite(
+    reference_dir: str | Path,
+    suite_file: str | Path | None = None,
+    *,
+    top_n: int = 10,
+    min_overlap: int = 30,
+) -> dict:
+    """Run fixed-window, source-family-excluded holdouts from committed inputs."""
+    suite = load_holdout_benchmark_suite(suite_file)
+    base_index = ChronologyIndex(reference_dir)
+    results = [
+        run_holdout_benchmark_case(
+            case,
+            base_index=base_index,
+            top_n=top_n,
+            min_overlap=min_overlap,
+        )
+        for case in suite.cases
+    ]
+    payload = {
+        "reference_dir": str(Path(reference_dir).resolve()),
+        "manifest_only": True,
+        "reference_fingerprint": base_index.fingerprint,
+    }
+    payload.update(summarize_holdout_benchmark_results(results, suite=suite))
+    return payload
+
+
+def load_walpole_benchmark_suite(suite_file: str | Path | None = None) -> WalpoleBenchmarkSuite:
     """Load a Walpole-specific benchmark suite."""
     if suite_file is None:
         suite_file = DEFAULT_WALPOLE_BENCHMARK_PATH
@@ -1123,9 +1690,9 @@ def run_walpole_benchmark_case(
     case: WalpoleBenchmarkCase,
     *,
     reference_dir: str | Path,
-    base_index: Optional[ChronologyIndex] = None,
-    matcher_cache: Optional[dict[str, CrossdateMatcher]] = None,
-    artifact_cache: Optional[dict[str, np.ndarray]] = None,
+    base_index: ChronologyIndex | None = None,
+    matcher_cache: dict[str, CrossdateMatcher] | None = None,
+    artifact_cache: dict[str, np.ndarray] | None = None,
     top_n: int = 10,
     min_overlap: int = 30,
 ) -> WalpoleBenchmarkCaseResult:
@@ -1139,12 +1706,36 @@ def run_walpole_benchmark_case(
     matcher = matcher_cache.get(source_name)
     if matcher is None:
         if source_name:
-            subset = build_subset_index(base_index, source_name)
+            source_entries = [
+                entry for entry in base_index.entries
+                if Path(entry.filepath).name.casefold() == source_name.casefold()
+            ]
+            family_ids, family_names = expand_site_family_selectors(
+                base_index,
+                site_ids=[entry.site_id for entry in source_entries],
+                site_names=[entry.site_name for entry in source_entries],
+            )
+            subset = base_index.subset_excluding(
+                filepaths=[case.source_file],
+                site_ids=family_ids,
+                site_names=family_names,
+            )
         else:
             subset = base_index
         matcher = CrossdateMatcher(index=subset)
         matcher_cache[source_name] = matcher
-    inference_engine = MaterialInferenceEngine(matcher=matcher)
+    if source_name:
+        source_entries = [
+            entry for entry in base_index.entries
+            if Path(entry.filepath).name.casefold() == source_name.casefold()
+        ]
+        excluded_family_count = count_site_family_entries(
+            base_index,
+            site_ids=[entry.site_id for entry in source_entries],
+            site_names=[entry.site_name for entry in source_entries],
+        )
+    else:
+        excluded_family_count = 0
 
     skip_reason = ""
     try:
@@ -1167,44 +1758,49 @@ def run_walpole_benchmark_case(
     state_filter = list(case.state_filter)
     era_start = case.built_year_start - 25
     era_end = case.built_year_end + 25
+    from ..analysis import analyze_sample
 
-    inference = inference_engine.infer(
-        values=values,
+    context = MaterialInferenceContext(
+        town=case.town,
+        state=case.state,
+        built_year_range=(case.built_year_start, case.built_year_end),
+        member_type=case.member_type,
+        profile_id="walpole_nh_late_1700s_house",
+    )
+    auto_report = analyze_sample(
+        matcher,
+        values,
         sample_name=case.series_id or case.id,
-        context=MaterialInferenceContext(
-            town=case.town,
-            state=case.state,
-            built_year_range=(case.built_year_start, case.built_year_end),
-            member_type=case.member_type,
-            profile_id="walpole_nh_late_1700s_house",
-        ),
         has_bark_edge=case.has_bark_edge,
         orientation="auto",
-        era_start=era_start,
-        era_end=era_end,
-        min_overlap=min_overlap,
-        top_n=top_n,
-    )
-
-    material_match_rank = None
-    for rank, candidate in enumerate(inference.candidates, start=1):
-        if candidate.material_group == case.material_group:
-            material_match_rank = rank
-            break
-
-    selected_material_group = inference.recommended_material
-    if selected_material_group is None and inference.candidates:
-        selected_material_group = inference.candidates[0].material_group
-    species_filter = list(material_group_species(selected_material_group)) if selected_material_group else list(case.species_filter)
-
-    report = matcher.date_sample(
-        values=values,
-        sample_name=case.series_id or case.id,
-        has_bark_edge=case.has_bark_edge,
-        species_filter=species_filter or None,
         state_filter=state_filter or None,
         era_start=era_start,
         era_end=era_end,
+        auto_material=True,
+        context=context,
+        min_overlap=min_overlap,
+        top_n=top_n,
+    )
+    inference = auto_report.material_inference or {}
+    inference_candidates = inference.get("material_candidates", [])
+
+    material_match_rank = None
+    for rank, candidate in enumerate(inference_candidates, start=1):
+        if candidate.get("material_group") == case.material_group:
+            material_match_rank = rank
+            break
+
+    # Validate the known manual material separately from automatic inference.
+    report = analyze_sample(
+        matcher,
+        values,
+        sample_name=case.series_id or case.id,
+        has_bark_edge=case.has_bark_edge,
+        orientation="auto",
+        state_filter=state_filter or None,
+        era_start=era_start,
+        era_end=era_end,
+        material_group=case.material_group,
         min_overlap=min_overlap,
         top_n=top_n,
     )
@@ -1217,28 +1813,34 @@ def run_walpole_benchmark_case(
                 correct_year_rank = rank
                 break
 
-    benchmark_status = "failed"
-    if case.expected_outer_ring_year is None:
-        benchmark_status = "passed" if report.best_candidate is not None and material_match_rank == 1 else "failed"
-    elif (
+    abstained_as_required = (
+        inference.get("recommended_material") is None
+        and auto_report.status == "inconclusive"
+        and auto_report.best_candidate is None
+    )
+    date_correct = (
         top1 is not None
+        and case.expected_outer_ring_year is not None
         and abs(top1.outer_ring_year - case.expected_outer_ring_year) <= PASS_TOLERANCE_YEARS
-        and material_match_rank == 1
-    ):
-        benchmark_status = "passed"
+    )
+    benchmark_status = "passed" if date_correct and abstained_as_required else "failed"
 
     result = WalpoleBenchmarkCaseResult(
         case=case,
         status=benchmark_status,
         analysis_status=report.status,
-        material_inference_status=inference.status,
-        recommended_material=inference.recommended_material or "",
-        top_material_group=inference.candidates[0].material_group if inference.candidates else "",
+        material_inference_status=str(inference.get("status", "")),
+        auto_analysis_status=auto_report.status,
+        auto_candidate_count=len(auto_report.candidates),
+        recommended_material=inference.get("recommended_material") or "",
+        top_material_group=inference_candidates[0].get("material_group", "") if inference_candidates else "",
         material_match_rank=material_match_rank,
         material_match_in_top2=material_match_rank is not None and material_match_rank <= 2,
         input_artifact_kind=case.input_kind,
         input_artifact_path=artifact_path,
         reference_count=int(report.diagnostics.get("reference_count", 0)),
+        excluded_reference_count=len(base_index.entries) - len(matcher.index.entries),
+        excluded_site_family_count=excluded_family_count,
         candidate_count=len(report.candidates),
         top1_outer_ring_year=top1.outer_ring_year if top1 is not None else None,
         top1_error=(top1.outer_ring_year - case.expected_outer_ring_year) if top1 is not None and case.expected_outer_ring_year is not None else None,
@@ -1250,19 +1852,18 @@ def run_walpole_benchmark_case(
         top1_t_value=top1.t_value if top1 is not None else None,
         correct_year_rank=correct_year_rank,
         correct_year_in_top5=correct_year_rank is not None and correct_year_rank <= 5,
-        warning_count=len(report.warnings) + len(inference.warnings),
-        warnings=list(inference.warnings) + list(report.warnings),
+        warning_count=len(report.warnings) + len(inference.get("warnings", [])),
+        warnings=list(inference.get("warnings", [])) + list(report.warnings),
     )
-    if benchmark_status == "passed" and case.expected_outer_ring_year is not None and result.top1_abs_error is not None and result.top1_abs_error <= PASS_TOLERANCE_YEARS:
-        result.notes = "Material inference ranked the expected group first and the holdout recovered within tolerance."
-    elif benchmark_status == "failed" and case.expected_outer_ring_year is not None:
-        result.notes = "Inference and dating did not both clear the Walpole benchmark policy."
+    if benchmark_status == "passed":
+        result.notes = "Automatic material selection abstained; the known manual material recovered within tolerance."
+    else:
+        result.notes = "Automatic material abstention and known-material dating did not both pass."
     return result
 
 
-def summarize_walpole_benchmark_results(results: list[WalpoleBenchmarkCaseResult], *, suite: Optional[WalpoleBenchmarkSuite] = None) -> dict:
+def summarize_walpole_benchmark_results(results: list[WalpoleBenchmarkCaseResult], *, suite: WalpoleBenchmarkSuite | None = None) -> dict:
     """Aggregate Walpole benchmark results into track and material summaries."""
-    overall_count = len(results)
     executed = [result for result in results if result.status != "skipped"]
     skipped = [result for result in results if result.status == "skipped"]
 
@@ -1291,6 +1892,7 @@ def summarize_walpole_benchmark_results(results: list[WalpoleBenchmarkCaseResult
         passed = sum(1 for result in grouped_results if result.status == "passed")
         failed = sum(1 for result in grouped_results if result.status == "failed")
         skipped_count = sum(1 for result in grouped_results if result.status == "skipped")
+        evaluable_count = count - skipped_count
         material_top1 = sum(1 for result in grouped_results if result.material_match_rank == 1)
         material_top2 = sum(1 for result in grouped_results if result.material_match_in_top2)
         recommended_materials = [result for result in grouped_results if result.recommended_material]
@@ -1302,22 +1904,26 @@ def summarize_walpole_benchmark_results(results: list[WalpoleBenchmarkCaseResult
             "passed": passed,
             "failed": failed,
             "skipped": skipped_count,
-            "pass_rate": round(passed / count, 4),
+            "evaluable": evaluable_count,
+            "pass_rate": round(passed / evaluable_count, 4) if evaluable_count else None,
             "material_top1": material_top1,
-            "material_top1_rate": round(material_top1 / count, 4),
+            "material_top1_rate": round(material_top1 / evaluable_count, 4) if evaluable_count else None,
             "material_top2": material_top2,
-            "material_top2_rate": round(material_top2 / count, 4),
+            "material_top2_rate": round(material_top2 / evaluable_count, 4) if evaluable_count else None,
             "material_recommended_precision": (
                 round(recommended_material_correct / len(recommended_materials), 4)
                 if recommended_materials
                 else None
             ),
             "top1_within_2_years": top1_passes,
-            "top1_within_2_years_rate": round(top1_passes / count, 4),
+            "top1_within_2_years_rate": round(top1_passes / evaluable_count, 4) if evaluable_count else None,
             "top5_within_2_years": top5_hits,
-            "top5_within_2_years_rate": round(top5_hits / count, 4),
+            "top5_within_2_years_rate": round(top5_hits / evaluable_count, 4) if evaluable_count else None,
             "recommended": sum(1 for result in grouped_results if result.analysis_status == "recommended"),
-            "recommended_rate": round(sum(1 for result in grouped_results if result.analysis_status == "recommended") / count, 4),
+            "recommended_rate": (
+                round(sum(1 for result in grouped_results if result.analysis_status == "recommended") / evaluable_count, 4)
+                if evaluable_count else None
+            ),
         }
 
     by_track: dict[str, list[WalpoleBenchmarkCaseResult]] = defaultdict(list)
@@ -1332,6 +1938,19 @@ def summarize_walpole_benchmark_results(results: list[WalpoleBenchmarkCaseResult
         if result.status == "skipped" and result.skip_reason:
             by_skip_reason[result.skip_reason] += 1
 
+    unexpected_skips = [result.case.id for result in results if result.status == "skipped" and not result.case.expected_skip]
+    missing_expected_skips = [result.case.id for result in results if result.case.expected_skip and result.status != "skipped"]
+    required_cases_passed = all(result.status == "passed" for result in results if result.status != "skipped")
+    source_families_excluded = all(
+        result.excluded_site_family_count > 0
+        for result in results
+        if result.status != "skipped"
+    )
+    gate_checks = {
+        "required_cases_passed": required_cases_passed and bool(executed),
+        "source_site_families_excluded": source_families_excluded and bool(executed),
+        "expected_skips": not unexpected_skips and not missing_expected_skips,
+    }
     return {
         "suite": {
             "name": suite.name if suite is not None else None,
@@ -1358,6 +1977,12 @@ def summarize_walpole_benchmark_results(results: list[WalpoleBenchmarkCaseResult
             for key, value in sorted(by_input_kind.items())
         },
         "skip_reasons": dict(by_skip_reason),
+        "gate": {
+            "passed": all(gate_checks.values()),
+            "checks": gate_checks,
+            "unexpected_skips": unexpected_skips,
+            "missing_expected_skips": missing_expected_skips,
+        },
     }
 
 
@@ -1395,6 +2020,7 @@ def run_walpole_benchmark_suite(
         "results": [result.to_dict() for result in results],
         "summary": summarize_walpole_benchmark_results(results, suite=suite),
     }
+    payload["gate"] = payload["summary"]["gate"]
     return payload
 
 
@@ -1404,61 +2030,33 @@ def _init_worker(reference_dir: str):
 
 
 def _run_file_cases(
-    file_path: str,
     file_cases: list[BenchmarkCase],
     *,
     top_n: int,
     min_overlap: int,
-    slice_config_path: Optional[str | Path] = None,
+    slice_config_path: str | Path | None = None,
+    fixed_era: tuple[int, int] | None = None,
+    family_holdout: bool = False,
+    assume_bark_edge: bool = False,
 ) -> list[BenchmarkCaseResult]:
     global _WORKER_BASE_INDEX
     if _WORKER_BASE_INDEX is None:
         raise RuntimeError("Worker index was not initialized")
 
-    subset_index = build_subset_index(_WORKER_BASE_INDEX, Path(file_path).name)
-    matcher = CrossdateMatcher(index=subset_index)
-    rwl = parse_rwl_file(file_path)
-    results: list[BenchmarkCaseResult] = []
-
-    for case in file_cases:
-        series = rwl.series[case.series_id]
-        report = matcher.date_sample(
-            values=series.values,
-            sample_name=case.series_id,
-            has_bark_edge=True,
-            species_filter=[case.species] if case.species else None,
-            era_start=case.true_start_year - 50,
-            era_end=case.true_end_year + 50,
-            min_overlap=min_overlap,
+    matcher_cache: dict[str, CrossdateMatcher] = {}
+    rwl_cache: dict[str, object] = {}
+    return [
+        run_benchmark_case(
+            case,
+            base_index=_WORKER_BASE_INDEX,
+            matcher_cache=matcher_cache,
+            rwl_cache=rwl_cache,
             top_n=top_n,
+            min_overlap=min_overlap,
+            slice_config_path=slice_config_path,
+            fixed_era=fixed_era,
+            family_holdout=family_holdout,
+            assume_bark_edge=assume_bark_edge,
         )
-
-        top1 = report.best_candidate
-        correct_year_rank = None
-        for rank, candidate in enumerate(report.candidates, start=1):
-            if abs(candidate.outer_ring_year - case.true_end_year) <= PASS_TOLERANCE_YEARS:
-                correct_year_rank = rank
-                break
-
-        result = BenchmarkCaseResult(
-            case=case,
-            status=report.status,
-            reference_count=int(report.diagnostics.get("reference_count", 0)),
-            candidate_count=len(report.candidates),
-            top1_outer_ring_year=top1.outer_ring_year if top1 is not None else None,
-            top1_error=(top1.outer_ring_year - case.true_end_year) if top1 is not None else None,
-            top1_reference_name=top1.reference_name if top1 is not None else "",
-            top1_reference_state=top1.reference_state if top1 is not None else "",
-            top1_reference_species=top1.reference_species if top1 is not None else "",
-            top1_score=top1.composite_score if top1 is not None else None,
-            top1_correlation=top1.correlation if top1 is not None else None,
-            top1_t_value=top1.t_value if top1 is not None else None,
-            correct_year_rank=correct_year_rank,
-            correct_year_in_top5=(correct_year_rank is not None and correct_year_rank <= 5),
-            correct_year_in_top10=(correct_year_rank is not None and correct_year_rank <= 10),
-            warning_count=len(report.warnings),
-        )
-        result.category, result.likely_causes = classify_case_result(result)
-        results.append(assign_benchmark_slices(result, slice_config_path=slice_config_path))
-
-    return results
+        for case in file_cases
+    ]

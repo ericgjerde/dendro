@@ -7,7 +7,6 @@ from dendro.crossdating.benchmark import (
     summarize_corpus_results,
 )
 
-
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "benchmark_slices_v1.json"
 
 
@@ -142,3 +141,18 @@ def test_corpus_summary_exposes_slice_targets():
     assert primary_summaries["sparse_coverage_fallback"]["target_checks"]["recommended_precision"]["passed"] is False
     assert overlay_summaries["short_series"]["count"] == 1
     assert overlay_summaries["thin_search_space"]["count"] == 1
+
+
+def test_exact_and_large_errors_are_independent_of_tolerance_and_ranking_category():
+    cases = [
+        _result(top1_t_value=float("inf")),
+        _result(top1_error=1),
+        _result(status="ranked", top1_error=-50, category="ranking_miss"),
+    ]
+    summary = summarize_corpus_results(cases)["overall"]
+    assert summary["top1_exact"] == 1
+    assert summary["top1_within_2_years"] == 2
+    assert summary["top1_errors_at_least_50_years"] == 1
+    assert summary["recommended_exact_precision"] == 0.5
+    assert cases[0].to_dict()["top1_t_value"] is None
+    assert summarize_corpus_results(cases[2:])["overall"]["recommended_exact_precision"] is None

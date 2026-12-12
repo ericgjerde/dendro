@@ -1,5 +1,7 @@
 # Dendro codebase assessment
 
+The [implementation plan](platform-plan.md) and [validation results](validation-results.md) describe the changes made after this assessment.
+
 Reviewed 11 December 2026 at `2a827e7` on `codex/shippable-v1-remediation`. The checkout contained 165 raw Northeast RWL files and the same reference manifest as the Git snapshot. The assessment covers the CLI, reference ingestion, crossdating, Walpole inference, imaging, plots, validation, packaging and CI.
 
 I would use the matcher for supervised investigation of clean, correctly ordered measurements. **I would delay a public release** until the tool preserves missing rings, requires explicit evidence for felling claims, and can abstain reliably on material identification. Keep the numerical core and prioritize input validation and reporting.

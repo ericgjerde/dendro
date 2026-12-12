@@ -173,3 +173,96 @@ def test_older_manifest_is_still_served_when_no_raw_files_are_present(tmp_path: 
 
     assert len(ChronologyIndex(offline_dir)) == 1
     assert offline_manifest.read_text() == before
+
+
+def test_local_sidecar_edits_refresh_metadata_and_source_fingerprint(tmp_path: Path):
+    state_dir = tmp_path / "nh"
+    state_dir.mkdir()
+    rwl_path = state_dir / "nh999.rwl"
+    sidecar_path = state_dir / "nh999-rwl-noaa.txt"
+    _write_rwl(rwl_path)
+    sidecar_path.write_text(
+        "# Fritts - First Pond - TSCA - ITRDB NH999\n"
+        "# NOAA_Landing_Page: https://example.invalid/first\n"
+    )
+
+    first = ChronologyIndex(tmp_path)
+    first_entry = first.entries[0]
+    first_fingerprint = first.fingerprint
+    assert isinstance(first_fingerprint, str) and len(first_fingerprint) == 64
+    assert first_entry.site_name == "First Pond"
+    assert first_entry.species == "TSCA"
+    assert first_entry.provenance_url == "https://example.invalid/first"
+    assert first_entry.metadata_source == "sidecar"
+    manifest = json.loads(first.manifest_path.read_text())
+    assert "nh/nh999-rwl-noaa.txt" in manifest["source_fingerprints"]
+    assert manifest["fingerprint"] == first_fingerprint
+
+    before_stat = sidecar_path.stat()
+    sidecar_path.write_text(
+        "# Fritts - Second Pond - PIST - ITRDB NH999\n"
+        "# NOAA_Landing_Page: https://example.invalid/second\n"
+    )
+    # Byte hashing must notice an edit even when a caller preserves timestamps.
+    os.utime(sidecar_path, ns=(before_stat.st_atime_ns, before_stat.st_mtime_ns))
+
+    refreshed = ChronologyIndex(tmp_path)
+    refreshed_entry = refreshed.entries[0]
+    assert refreshed.fingerprint != first_fingerprint
+    assert refreshed_entry.site_name == "Second Pond"
+    assert refreshed_entry.species == "PIST"
+    assert refreshed_entry.provenance_url == "https://example.invalid/second"
+    assert refreshed_entry.material_group == "white_pine"
+
+    sidecar_path.unlink()
+    removed = ChronologyIndex(tmp_path).entries[0]
+    assert removed.site_name == "nh999"
+    assert removed.species == ""
+    assert removed.provenance_url == ""
+
+
+def test_skipped_files_are_exposed_and_subset_rebuilds_lookups_and_fingerprint(tmp_path: Path):
+    state_dir = tmp_path / "nh"
+    state_dir.mkdir()
+    first_path = state_dir / "nh001.rwl"
+    second_path = state_dir / "nh002.rwl"
+    _write_rwl(first_path)
+    _write_rwl(second_path)
+    (state_dir / "nh001-rwl-noaa.txt").write_text(
+        "# Fritts - First Pond - TSCA - ITRDB NH001\n"
+    )
+    (state_dir / "nh002-rwl-noaa.txt").write_text(
+        "# Fritts - Second Pond - PIST - ITRDB NH002\n"
+    )
+    (state_dir / "broken.rwl").write_text("# incomplete\n")
+
+    index = ChronologyIndex(tmp_path)
+    assert index.skipped_files == ("nh/broken.rwl",)
+
+    by_id = index.subset_excluding(site_ids=["nh001"])
+    assert [entry.site_id for entry in by_id.entries] == ["NH002"]
+    assert by_id.get_species() == ["PIST"]
+    assert by_id.fingerprint != index.fingerprint
+    assert by_id.fingerprint == index.subset_excluding(site_ids=["NH001"]).fingerprint
+    assert "nh/nh001.rwl" not in by_id._source_fingerprints
+    assert "nh/nh002.rwl" in by_id._source_fingerprints
+
+    by_name = index.subset_excluding(site_names=["second pond"])
+    assert [entry.site_id for entry in by_name.entries] == ["NH001"]
+    by_path = index.subset_excluding(filepaths=["nh002.rwl"])
+    assert [entry.site_id for entry in by_path.entries] == ["NH001"]
+
+
+def test_offline_manifest_detects_altered_master(tmp_path):
+    import pytest
+    raw_path = tmp_path / "nh999.rwl"
+    _write_rwl(raw_path)
+    manifest = ChronologyIndex(tmp_path).manifest_path
+    original = json.loads(manifest.read_text())
+    original["entries"][0]["master"]["values"][0] = 1234
+    manifest.write_text(json.dumps(original))
+    raw_path.unlink()
+    with pytest.raises(ValueError, match="fingerprint mismatch"):
+        ChronologyIndex(tmp_path)
+    _write_rwl(raw_path)
+    assert ChronologyIndex(tmp_path).entries[0].master_values[0] != 1234

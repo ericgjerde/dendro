@@ -1,21 +1,21 @@
 # Walpole Open Data Sources
 
-This note tracks the extra open-source material downloaded for the Walpole late-1700s material groups without silently mixing it into [data/reference](/Users/egjerde/code/dendrochronology/data/reference).
+This note tracks the extra open-source material downloaded for the Walpole late-1700s material groups without silently mixing it into [data/reference](../data/reference).
 
 ## What Was Added
 
-The new files live under [data/walpole_open_sources/noaa](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa). The machine-readable inventory is [manifest.json](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/manifest.json).
+The new files live under [data/walpole_open_sources/noaa](../data/walpole_open_sources/noaa). The machine-readable inventory is [manifest.json](../data/walpole_open_sources/manifest.json).
 
 These are the highest-value additions from NOAA/NCEI:
 
 | Material group | File | Why it matters |
 | --- | --- | --- |
-| `hemlock` | [vt013.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/vt013.rwl) | Green River House historical hemlock in Vermont. This is the closest open Northeast historical-building analog found in this pass. |
-| `oak` | [ma009.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/ma009.rwl) | First Parish Church, Groton. Late-colonial New England structural oak series. |
-| `oak` | [ny016.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/ny016.rwl), [ny036.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/ny036.rwl) | White-oak and red-oak regional references that expand the oak lane beyond a single church dataset. |
-| `white_pine` | [ma022.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/ma022.rwl), [me048.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/me048.rwl), [ny043.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/ny043.rwl) | Massachusetts, Maine, and New York white-pine references for exploratory species expansion. |
-| `hard_pine` | [me037.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/me037.rwl) | Open pitch-pine reference for the hard-pine caution lane. |
-| `chestnut` | [tn012.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/tn012.rwl), [tn013.rwl](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/tn013.rwl), [tn012.crn](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/tn012.crn), [tn013.crn](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa/tn013.crn) | Open American-chestnut reference material. These are outside New England, but they are better than shipping chestnut as a purely empty placeholder. |
+| `hemlock` | [vt013.rwl](../data/walpole_open_sources/noaa/vt013.rwl) | Green River House historical hemlock in Vermont. This is the closest open Northeast historical-building analog found in this pass. |
+| `oak` | [ma009.rwl](../data/walpole_open_sources/noaa/ma009.rwl) | First Parish Church, Groton. Late-colonial New England structural oak series. |
+| `oak` | [ny016.rwl](../data/walpole_open_sources/noaa/ny016.rwl), [ny036.rwl](../data/walpole_open_sources/noaa/ny036.rwl) | White-oak and red-oak regional references that expand the oak lane beyond a single church dataset. |
+| `white_pine` | [ma022.rwl](../data/walpole_open_sources/noaa/ma022.rwl), [me048.rwl](../data/walpole_open_sources/noaa/me048.rwl), [ny043.rwl](../data/walpole_open_sources/noaa/ny043.rwl) | Massachusetts, Maine, and New York white-pine references for exploratory species expansion. |
+| `hard_pine` | [me037.rwl](../data/walpole_open_sources/noaa/me037.rwl) | Open pitch-pine reference for the hard-pine caution lane. |
+| `chestnut` | [tn012.rwl](../data/walpole_open_sources/noaa/tn012.rwl), [tn013.rwl](../data/walpole_open_sources/noaa/tn013.rwl), [tn012.crn](../data/walpole_open_sources/noaa/tn012.crn), [tn013.crn](../data/walpole_open_sources/noaa/tn013.crn) | Open American-chestnut reference material. These are outside New England, but they are better than shipping chestnut as a purely empty placeholder. |
 
 ## Important Distinction
 
@@ -25,7 +25,7 @@ That matters because the next Walpole benchmark we actually need is:
 
 `scan -> measure -> infer-materials -> date`
 
-The files in [data/walpole_open_sources/noaa](/Users/egjerde/code/dendrochronology/data/walpole_open_sources/noaa) help with reference expansion and species/material coverage, but they do not by themselves validate the imaging pipeline.
+The files in [data/walpole_open_sources/noaa](../data/walpole_open_sources/noaa) help with reference expansion and species/material coverage, but they do not by themselves validate the imaging pipeline.
 
 ## Supplemental Material Info
 

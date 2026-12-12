@@ -7,7 +7,6 @@ import pytest
 
 from dendro.crossdating.matcher import CrossdateMatcher, DatingCandidate
 
-
 REF_DIR = Path(__file__).parent.parent / "data" / "reference"
 SKIP_IF_NO_DATA = pytest.mark.skipif(
     not REF_DIR.exists() or not any(REF_DIR.rglob("*.rwl")),

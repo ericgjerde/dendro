@@ -4,11 +4,12 @@ Persisted reference manifest and master chronology index.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+import hashlib
 import json
 import os
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -20,16 +21,15 @@ from ..crossdating.detrend import (
     standardize,
 )
 from ..materials.catalog import infer_material_group_from_species
-from .metadata import resolve_reference_metadata
 from .curated import CuratedChronology, parse_curated_chronology_file
+from .metadata import local_sidecar_path, resolve_reference_metadata
 from .tucson_parser import Chronology, RWLFile, parse_crn_file, parse_rwl_file
-
 
 MANIFEST_FILENAME = ".dendro-reference-manifest.json"
 # Bump when the parser or the master-chronology conditioning changes what a
 # manifest entry contains. A manifest with a different version is rebuilt from
 # the raw files when they are present.
-MANIFEST_FORMAT_VERSION = 2
+MANIFEST_FORMAT_VERSION = 3
 
 
 @dataclass
@@ -103,14 +103,14 @@ class ReferenceManifestEntry:
     num_series: int
     file_type: str
     material_group: str = ""
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    elevation: Optional[float] = None
+    latitude: float | None = None
+    longitude: float | None = None
+    elevation: float | None = None
     provenance_url: str = ""
     study_metadata_url: str = ""
     metadata_source: str = ""
     parser_warnings: list[str] = field(default_factory=list)
-    master: Optional[MasterChronology] = None
+    master: MasterChronology | None = None
 
     def covers_period(self, start: int, end: int) -> bool:
         return self.start_year <= start and self.end_year >= end
@@ -168,7 +168,7 @@ class ChronologyIndex:
 
     def __init__(
         self,
-        data_dir: Optional[str | Path] = None,
+        data_dir: str | Path | None = None,
         *,
         allow_remote_metadata: bool = False,
         manifest_name: str = MANIFEST_FILENAME,
@@ -179,25 +179,32 @@ class ChronologyIndex:
         self._by_material_group: dict[str, list[ReferenceManifestEntry]] = {}
         # Reference files that yielded no entry (for example a truncated download).
         self._skipped_files: list[str] = []
-        self.data_dir: Optional[Path] = Path(data_dir).resolve() if data_dir is not None else None
+        self._source_fingerprints: dict[str, str] = {}
+        self._fingerprint_parent: str | None = None
+        self.data_dir: Path | None = Path(data_dir).resolve() if data_dir is not None else None
         self.manifest_name = manifest_name
+        self.fingerprint: str = self._compute_fingerprint()
 
         if self.data_dir is not None:
             self.load_or_build(self.data_dir, allow_remote_metadata=allow_remote_metadata)
 
     @property
-    def manifest_path(self) -> Optional[Path]:
+    def manifest_path(self) -> Path | None:
         if self.data_dir is None:
             return None
         return self.data_dir / self.manifest_name
+
+    @property
+    def skipped_files(self) -> tuple[str, ...]:
+        """Relative paths of reference files that could not be indexed."""
+        return tuple(self._skipped_files)
 
     def load_or_build(self, data_dir: str | Path, *, allow_remote_metadata: bool = False) -> int:
         data_dir = Path(data_dir).resolve()
         self.data_dir = data_dir
 
         manifest_path = self.manifest_path
-        if manifest_path and manifest_path.exists() and not self._manifest_stale(manifest_path, data_dir):
-            self.load_manifest(manifest_path)
+        if manifest_path and manifest_path.exists() and self._load_cached_manifest(manifest_path, data_dir):
             if allow_remote_metadata and self.enrich_missing_metadata():
                 self.save_manifest(manifest_path)
             return len(self.entries)
@@ -214,7 +221,7 @@ class ChronologyIndex:
             self.save_manifest(manifest_path)
         return count
 
-    def _read_prior_metadata(self, manifest_path: Optional[Path], data_dir: Path) -> dict[str, dict]:
+    def _read_prior_metadata(self, manifest_path: Path | None, data_dir: Path) -> dict[str, dict]:
         """Return the existing manifest's entries keyed by path relative to ``data_dir``."""
         if manifest_path is None or not manifest_path.exists():
             return {}
@@ -237,9 +244,17 @@ class ChronologyIndex:
             prior[str(path)] = raw_entry
         return prior
 
-    def _carry_forward_metadata(self, entry: ReferenceManifestEntry, prior: Optional[dict]) -> None:
+    def _carry_forward_metadata(self, entry: ReferenceManifestEntry, prior: dict | None) -> None:
         """Fill metadata this scan could not resolve from the previous manifest entry."""
         if not prior or entry.file_type not in {"rwl", "crn"}:
+            return
+        # A changed local sidecar is authoritative. Carrying old remote fields
+        # forward here would make removal or correction of a field ineffective.
+        current_sidecar = local_sidecar_path(entry.filepath, entry.file_type)
+        prior_sources = set(str(prior.get("metadata_source", "")).split(","))
+        if "sidecar" in entry.metadata_source.split(",") or (
+            "sidecar" in prior_sources and not current_sidecar.is_file()
+        ):
             return
 
         carried = False
@@ -258,37 +273,97 @@ class ChronologyIndex:
         if carried and prior.get("metadata_source"):
             entry.metadata_source = prior["metadata_source"]
 
-    def _manifest_stale(self, manifest_path: Path, data_dir: Path) -> bool:
+    def _load_cached_manifest(self, manifest_path: Path, data_dir: Path) -> bool:
+        """Verify and hydrate one snapshot without decoding its master arrays twice."""
         disk_files = self._reference_files(data_dir)
-        if not disk_files:
-            # Offline committed-manifest mode (e.g. CI without raw RWL downloads).
-            return False
-
-        manifest_mtime = manifest_path.stat().st_mtime
-        for filepath in disk_files:
-            if filepath.stat().st_mtime > manifest_mtime:
-                return True
-
         try:
-            raw = json.loads(manifest_path.read_text())
-            if raw.get("format_version") != MANIFEST_FORMAT_VERSION:
-                # Written by code with a different parser or conditioning.
-                return True
-            manifest_relpaths = {
-                str(Path(entry["filepath"]))
-                for entry in raw.get("entries", [])
-                if "filepath" in entry
-            }
-            # Files already known to yield no entry count as seen; without this an
-            # unparseable file would make the manifest stale on every load.
-            manifest_relpaths |= {str(Path(relpath)) for relpath in raw.get("skipped", [])}
-            disk_relpaths = {str(filepath.relative_to(data_dir)) for filepath in disk_files}
-            if manifest_relpaths != disk_relpaths:
-                return True
-        except Exception:
-            return True
+            raw = json.loads(manifest_path.read_bytes())
+            if disk_files:
+                if raw.get("format_version") != MANIFEST_FORMAT_VERSION:
+                    return False
+                indexed_paths = {entry["filepath"] for entry in raw["entries"]}
+                indexed_paths.update(raw.get("skipped", []))
+                if indexed_paths != {str(path.relative_to(data_dir)) for path in disk_files}:
+                    return False
+                if raw.get("source_fingerprints") != self._fingerprint_sources(data_dir):
+                    return False
+            self._restore_manifest(raw)
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            if not disk_files:
+                raise ValueError(f"Invalid offline reference manifest {manifest_path}: {exc}") from exc
+            return False
+        return True
 
-        return False
+    def _source_files(self, data_dir: Path) -> list[Path]:
+        """Reference files and local sidecars used to resolve their metadata."""
+        files = self._reference_files(data_dir)
+        for filepath in tuple(files):
+            if filepath.name.lower().endswith((".curated.json", ".chronology.json")):
+                continue
+            file_type = "crn" if filepath.suffix.lower() == ".crn" else "rwl"
+            sidecar = local_sidecar_path(filepath, file_type)
+            if sidecar.is_file():
+                files.append(sidecar)
+        return sorted(set(files))
+
+    def _fingerprint_sources(self, data_dir: Path) -> dict[str, str]:
+        """Hash input bytes so same-mtime edits and sidecar changes invalidate the index."""
+        fingerprints: dict[str, str] = {}
+        for filepath in self._source_files(data_dir):
+            digest = hashlib.sha256()
+            with filepath.open("rb") as source:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            fingerprints[str(filepath.relative_to(data_dir))] = digest.hexdigest()
+        return fingerprints
+
+    def _compute_fingerprint(
+        self,
+        *,
+        entries: list[dict] | None = None,
+        skipped: list[str] | None = None,
+        source_fingerprints: dict[str, str] | None = None,
+        data_dir: Path | None = None,
+    ) -> str:
+        """Return a stable identifier for indexed entries and their source files."""
+        root = data_dir or self.data_dir
+        if entries is None:
+            normalized_entries = []
+            for entry in self.entries:
+                payload = asdict(entry)
+                if root is not None:
+                    payload["filepath"] = self._relative_or_original_path(entry.filepath, root)
+                normalized_entries.append(payload)
+        else:
+            normalized_entries = []
+            for raw_entry in entries:
+                payload = dict(raw_entry)
+                raw_path = payload.get("filepath")
+                if raw_path and root is not None:
+                    payload["filepath"] = self._relative_or_original_path(raw_path, root)
+                normalized_entries.append(payload)
+
+        source_data = source_fingerprints
+        if source_data is None:
+            source_data = self._source_fingerprints
+        payload = {
+            "format_version": MANIFEST_FORMAT_VERSION,
+            "entries": normalized_entries,
+            "skipped": sorted(self._skipped_files if skipped is None else skipped),
+            "source_fingerprints": dict(sorted(source_data.items())),
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    @staticmethod
+    def _relative_or_original_path(filepath: str | Path, root: Path) -> str:
+        path = Path(filepath)
+        if not path.is_absolute():
+            return str(path)
+        try:
+            return str(path.relative_to(root))
+        except ValueError:
+            return str(path)
 
     def _reference_files(self, data_dir: Path) -> list[Path]:
         files: list[Path] = []
@@ -309,7 +384,7 @@ class ChronologyIndex:
         data_dir: str | Path,
         *,
         allow_remote_metadata: bool = False,
-        prior_metadata: Optional[dict[str, dict]] = None,
+        prior_metadata: dict[str, dict] | None = None,
     ) -> int:
         data_dir = Path(data_dir).resolve()
         self.data_dir = data_dir
@@ -333,6 +408,8 @@ class ChronologyIndex:
             self._add_entry(entry)
             count += 1
 
+        self._source_fingerprints = self._fingerprint_sources(data_dir)
+        self.fingerprint = self._compute_fingerprint()
         return count
 
     def _index_file(
@@ -340,7 +417,7 @@ class ChronologyIndex:
         filepath: Path,
         *,
         allow_remote_metadata: bool = False,
-    ) -> Optional[ReferenceManifestEntry]:
+    ) -> ReferenceManifestEntry | None:
         name = filepath.name.lower()
         if name.endswith(".curated.json") or name.endswith(".chronology.json"):
             curated = parse_curated_chronology_file(filepath)
@@ -383,7 +460,7 @@ class ChronologyIndex:
         resolved = resolve_reference_metadata(filepath, file_type, allow_remote=allow_remote_metadata)
 
         warnings = list(resolved.warnings)
-        master: Optional[MasterChronology] = None
+        master: MasterChronology | None = None
         start_year = 0
         end_year = 0
         num_years = 0
@@ -434,7 +511,7 @@ class ChronologyIndex:
             master=master,
         )
 
-    def _build_crn_master(self, chronology: Chronology) -> Optional[MasterChronology]:
+    def _build_crn_master(self, chronology: Chronology) -> MasterChronology | None:
         values = np.asarray(chronology.values, dtype=np.float64)
         depth = np.asarray(chronology.sample_depth, dtype=np.int32)
         if len(values) == 0:
@@ -458,7 +535,7 @@ class ChronologyIndex:
     def _build_rwl_entry(
         self,
         rwl: RWLFile,
-    ) -> tuple[int, int, int, int, Optional[MasterChronology], list[str]]:
+    ) -> tuple[int, int, int, int, MasterChronology | None, list[str]]:
         warnings: list[str] = []
         series_list: list[np.ndarray] = []
         years_list: list[np.ndarray] = []
@@ -528,15 +605,111 @@ class ChronologyIndex:
         if entry.material_group:
             self._by_material_group.setdefault(entry.material_group, []).append(entry)
 
+    def subset(self, entries: Iterable[ReferenceManifestEntry]) -> ChronologyIndex:
+        """Create an indexed view over entries from this reference snapshot."""
+        selected_entries = list(entries)
+        subset = ChronologyIndex()
+        subset.data_dir = self.data_dir
+        subset.manifest_name = self.manifest_name
+        subset.entries = selected_entries
+        subset._skipped_files = list(self._skipped_files)
+        subset._source_fingerprints = self._fingerprints_for_entries(selected_entries)
+        subset._fingerprint_parent = self._fingerprint_parent or self.fingerprint
+        subset._rebuild_lookup_indices()
+        subset.fingerprint = subset._compute_subset_fingerprint()
+        return subset
+
+    def _compute_subset_fingerprint(self) -> str:
+        """Identify a filtered view without serializing each cached master array."""
+        root = self.data_dir
+        paths = [
+            self._relative_or_original_path(entry.filepath, root) if root else entry.filepath
+            for entry in self.entries
+        ]
+        payload = {
+            "format_version": MANIFEST_FORMAT_VERSION,
+            "parent_fingerprint": self._fingerprint_parent,
+            "entries": sorted(paths),
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    def _fingerprints_for_entries(self, entries: Iterable[ReferenceManifestEntry]) -> dict[str, str]:
+        """Select source hashes that contribute to this indexed view."""
+        selected_paths: set[str] = set(self._skipped_files)
+        for entry in entries:
+            path = self._relative_or_original_path(entry.filepath, self.data_dir) if self.data_dir else entry.filepath
+            selected_paths.add(path)
+            if entry.file_type in {"rwl", "crn"}:
+                sidecar = local_sidecar_path(path, entry.file_type)
+                selected_paths.add(str(sidecar))
+        return {
+            path: digest
+            for path, digest in self._source_fingerprints.items()
+            if path in selected_paths
+        }
+
+    def subset_excluding(
+        self,
+        *,
+        filepaths: Iterable[str | Path] = (),
+        site_ids: Iterable[str] = (),
+        site_names: Iterable[str] = (),
+    ) -> ChronologyIndex:
+        """Create an index without selected files or reference site families.
+
+        A bare filename in filepaths matches by basename for compatibility
+        with NOAA site-file identifiers. Absolute and directory-relative paths
+        match the precise path. Site names are case-insensitive exact matches.
+        """
+        exact_paths: set[str] = set()
+        basename_paths: set[str] = set()
+        for raw_path in filepaths:
+            path = Path(raw_path)
+            if path.is_absolute():
+                exact_paths.add(str(path.resolve()))
+            elif len(path.parts) > 1:
+                resolved = (self.data_dir / path).resolve() if self.data_dir else path.resolve()
+                exact_paths.add(str(resolved))
+            else:
+                basename_paths.add(path.name.casefold())
+
+        excluded_ids = {str(site_id).strip().casefold() for site_id in site_ids}
+        excluded_names = {str(site_name).strip().casefold() for site_name in site_names}
+
+        def should_keep(entry: ReferenceManifestEntry) -> bool:
+            path = Path(entry.filepath)
+            if str(path.resolve()) in exact_paths or path.name.casefold() in basename_paths:
+                return False
+            if entry.site_id.strip().casefold() in excluded_ids:
+                return False
+            if entry.site_name.strip().casefold() in excluded_names:
+                return False
+            return True
+
+        return self.subset(entry for entry in self.entries if should_keep(entry))
+
+    def _rebuild_lookup_indices(self) -> None:
+        self._by_species = {}
+        self._by_state = {}
+        self._by_material_group = {}
+        for entry in self.entries:
+            if entry.species:
+                self._by_species.setdefault(entry.species, []).append(entry)
+            if entry.state:
+                self._by_state.setdefault(entry.state, []).append(entry)
+            if entry.material_group:
+                self._by_material_group.setdefault(entry.material_group, []).append(entry)
+
     def search(
         self,
-        species: Optional[list[str]] = None,
-        states: Optional[list[str]] = None,
-        material_groups: Optional[list[str]] = None,
-        min_year: Optional[int] = None,
-        max_year: Optional[int] = None,
+        species: list[str] | None = None,
+        states: list[str] | None = None,
+        material_groups: list[str] | None = None,
+        min_year: int | None = None,
+        max_year: int | None = None,
         min_overlap: int = 30,
-        file_type: Optional[str] = None,
+        file_type: str | None = None,
     ) -> list[ReferenceManifestEntry]:
         results: list[ReferenceManifestEntry] = []
         candidates = self.entries
@@ -597,9 +770,12 @@ class ChronologyIndex:
 
     def save_manifest(self, filepath: str | Path):
         filepath = Path(filepath)
+        self.fingerprint = self._compute_fingerprint()
         payload: dict = {
             "format_version": MANIFEST_FORMAT_VERSION,
             "entries": [self._entry_to_dict(entry) for entry in self.entries],
+            "source_fingerprints": dict(sorted(self._source_fingerprints.items())),
+            "fingerprint": self.fingerprint,
         }
         if self._skipped_files:
             payload["skipped"] = sorted(self._skipped_files)
@@ -615,17 +791,27 @@ class ChronologyIndex:
             raise
 
     def load_manifest(self, filepath: str | Path):
-        filepath = Path(filepath)
-        data = json.loads(filepath.read_text())
+        self._restore_manifest(json.loads(Path(filepath).read_bytes()))
+
+    def _restore_manifest(self, data: dict) -> None:
+        fingerprint = self._compute_fingerprint(
+            entries=data["entries"],
+            skipped=data.get("skipped", []),
+            source_fingerprints=data.get("source_fingerprints", {}),
+        )
+        if data.get("format_version") == MANIFEST_FORMAT_VERSION and data.get("fingerprint") != fingerprint:
+            raise ValueError("Reference fingerprint mismatch. Restore the snapshot or rebuild from its sources.")
+        entries = [self._entry_from_dict(raw) for raw in data["entries"]]
         self.entries = []
         self._by_species = {}
         self._by_state = {}
         self._by_material_group = {}
         self._skipped_files = [str(relpath) for relpath in data.get("skipped", [])]
+        self._source_fingerprints = dict(data.get("source_fingerprints", {}))
 
-        for raw_entry in data.get("entries", []):
-            entry = self._entry_from_dict(raw_entry)
+        for entry in entries:
             self._add_entry(entry)
+        self.fingerprint = fingerprint
 
     def enrich_missing_metadata(self) -> int:
         """

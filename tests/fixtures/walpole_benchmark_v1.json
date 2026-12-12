@@ -63,6 +63,7 @@
           "series_id": "BP7S",
           "expected_outer_ring_year": 1779,
           "skip_if_missing_scan_artifact": true,
+          "expected_skip": true,
           "notes": "Schema-only case to verify that scan/session inputs can be skipped when the scan artifact is absent."
         },
         {
@@ -78,6 +79,7 @@
           "series_id": "BP7S",
           "expected_outer_ring_year": 1779,
           "skip_if_missing_scan_artifact": true,
+          "expected_skip": true,
           "notes": "Schema-only case for hard pine coverage."
         },
         {
@@ -93,6 +95,7 @@
           "series_id": "BP7S",
           "expected_outer_ring_year": 1779,
           "skip_if_missing_scan_artifact": true,
+          "expected_skip": true,
           "notes": "Schema-only case for oak coverage."
         },
         {
@@ -108,6 +111,7 @@
           "series_id": "BP7S",
           "expected_outer_ring_year": 1779,
           "skip_if_missing_scan_artifact": true,
+          "expected_skip": true,
           "notes": "Schema-only case for chestnut coverage."
         }
       ]

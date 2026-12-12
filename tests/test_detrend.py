@@ -4,13 +4,13 @@ import numpy as np
 import pytest
 
 from dendro.crossdating.detrend import (
+    DetrendMethod,
+    build_chronology,
     cook_peters_spline,
     crossdate_transform,
     detrend_series,
-    standardize,
     prewhiten,
-    build_chronology,
-    DetrendMethod,
+    standardize,
 )
 
 

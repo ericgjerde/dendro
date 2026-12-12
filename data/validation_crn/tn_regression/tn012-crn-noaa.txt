@@ -1,0 +1,330 @@
+# Stahle - Porter's Creek - CADN - ITRDB TN012
+#----------------------------------------------------
+#                World Data Service for Paleoclimatology, Boulder
+#                                  and
+#                     NOAA Paleoclimatology Program
+#             National Centers for Environmental Information (NCEI)
+#----------------------------------------------------
+# Template Version 4.0
+# Encoding: UTF-8
+# NOTE: Please cite original publication, NOAA Landing Page URL, dataset and publication DOIs (where available), and date accessed when using downloaded data. If there is no publication information, please cite investigator, study title, NOAA Landing Page URL, and date accessed.
+#
+# Description/Documentation lines begin with #
+# Data lines have no #
+#
+# NOAA_Landing_Page: https://www.ncei.noaa.gov/access/paleo-search/study/4924
+#   Landing_Page_Description: NOAA Landing Page of this file's parent study, which includes all study metadata.
+#
+# Study_Level_JSON_Metadata: https://www.ncei.noaa.gov/pub/data/metadata/published/paleo/json/noaa-tree-4924.json
+#   Study_Level_JSON_Description: JSON metadata of this data file's parent study, which includes all study metadata.
+#
+# Data_Type: Tree Ring
+#
+# Dataset_DOI:
+#
+# Science_Keywords: 
+#--------------------
+# Resource_Links
+#
+# Data_Download_Resource: https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/tn012-crn-noaa.txt
+#   Data_Download_Description: Raw Measurements - NOAA Template File; tn012-crn-noaa.txt
+#
+# Related_Online_Resource: https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/tn012.crn
+#   Related_Online_Description: CRN File; Chronology - Tucson Decadal File
+#
+#--------------------
+# Contribution_Date
+#   Date: 2002-04-26
+#--------------------
+# File_Last_Modified_Date
+#   Date: 2002-04-26
+#--------------------
+# Title
+#   Study_Name: Stahle - Porter's Creek - CADN - ITRDB TN012
+#--------------------
+# Investigators
+#   Investigators: Stahle, D.W.; Therrell, M.D.
+#--------------------
+# Description_Notes_and_Keywords
+#   Description: NOAA Template Chronology file added 2018-12-20. NOAA Template Raw Measurements file added 2019-02-08.
+#--------------------
+# Publication
+#   Authors: 
+#   Journal_Name: 
+#   Published_Title: 
+#   Published_Date_or_Year: 
+#   Volume: 
+#   Pages: 
+#   Issue: 
+#   Report_Number: 
+#   DOI: 
+#   Full_Citation: 
+#   Abstract: 
+#--------------------
+# Funding_Agency
+#   Funding_Agency_Name:
+#   Grant:
+#--------------------
+# Site_Information
+#   Site_Name: Porter's Creek
+#   Location: Tennessee
+#   Northernmost_Latitude: 35.67
+#   Southernmost_Latitude: 35.67
+#   Easternmost_Longitude: -82.38
+#   Westernmost_Longitude: -82.38
+#   Elevation_m: 1005
+#--------------------
+# Data_Collection
+#   Collection_Name: TN012
+#   First_Year: 1700
+#   Last_Year: 1924
+#   Time_Unit: CE
+#   Core_Length_m:
+#   Parameter_Keywords:  ring width
+#   Notes: None
+#--------------------
+# Species
+#   Species_Name: Castanea dentata (Marsh.) Borkh.
+#   Common_Name: American Chestnut
+#   Tree_Species_Code: CADN
+#--------------------
+# Variables
+#
+# PaST_Thesaurus_Download_Resource: https://www.ncei.noaa.gov/access/paleo-search/skos/past-thesaurus.rdf
+#   PaST_Thesaurus_Download_Description: Paleoenvironmental Standard Terms (PaST) Thesaurus terms, definitions, and relationships in SKOS format.
+#
+# Data variables follow that are preceded by '##' in columns one and two.
+# Variables format: shortname-tab-var components: what, material, error, units, seasonality, data type, detail, method, C or N for Character or Numeric data)
+#
+## age_CE	age,,,year Common Era,,tree ring,,,N,
+## trsgi	tree ring standardized growth index,,,,,tree ring,composited,standard chronology method,N,
+## numsamp	number of samples,,,count,,tree ring,,,N,
+#---------------------
+# Data:
+# Missing_Values: NA
+age_CE	trsgi	numsamp
+1700	1.133	1
+1701	1.138	1
+1702	1.124	1
+1703	0.949	2
+1704	1.145	2
+1705	0.868	2
+1706	0.939	2
+1707	0.892	2
+1708	0.923	2
+1709	0.914	2
+1710	0.917	2
+1711	0.954	2
+1712	0.92	2
+1713	0.847	2
+1714	1.014	2
+1715	0.967	2
+1716	1.056	2
+1717	0.965	2
+1718	0.99	2
+1719	0.816	2
+1720	1.066	2
+1721	0.947	2
+1722	1.148	2
+1723	1.19	2
+1724	1.095	2
+1725	1.2	2
+1726	1.063	2
+1727	1.052	2
+1728	0.923	2
+1729	0.99	2
+1730	1.001	2
+1731	1.052	2
+1732	0.894	2
+1733	1.116	2
+1734	0.968	2
+1735	0.982	2
+1736	1.018	2
+1737	1.163	2
+1738	0.854	2
+1739	0.924	2
+1740	0.943	3
+1741	0.977	3
+1742	0.904	3
+1743	0.982	3
+1744	0.883	3
+1745	0.988	3
+1746	1.071	3
+1747	1.019	3
+1748	1.017	3
+1749	0.838	3
+1750	0.999	3
+1751	1.117	3
+1752	1.212	3
+1753	1.029	3
+1754	0.861	3
+1755	0.941	3
+1756	0.966	4
+1757	0.923	4
+1758	0.943	4
+1759	1.036	5
+1760	1.187	5
+1761	0.905	6
+1762	0.884	6
+1763	0.956	6
+1764	1.059	6
+1765	1.113	6
+1766	1.072	6
+1767	0.936	7
+1768	1.233	7
+1769	1.155	7
+1770	1.11	8
+1771	1.2	9
+1772	1.111	11
+1773	1.166	11
+1774	0.597	11
+1775	0.861	11
+1776	1.152	11
+1777	1.006	11
+1778	0.977	11
+1779	0.903	11
+1780	0.91	11
+1781	0.86	11
+1782	1.097	11
+1783	0.837	11
+1784	0.711	11
+1785	0.947	11
+1786	1.153	11
+1787	1.152	12
+1788	0.989	12
+1789	1.036	12
+1790	0.951	12
+1791	0.998	13
+1792	0.925	13
+1793	1.041	13
+1794	1.024	13
+1795	0.91	13
+1796	0.988	13
+1797	1.052	13
+1798	0.996	13
+1799	0.967	14
+1800	1.095	14
+1801	0.708	14
+1802	0.993	14
+1803	1.115	14
+1804	1.16	14
+1805	1.184	14
+1806	0.95	14
+1807	0.879	14
+1808	0.966	14
+1809	1.041	14
+1810	1.206	14
+1811	1.254	14
+1812	0.948	14
+1813	1	14
+1814	0.982	14
+1815	1.056	15
+1816	1.095	15
+1817	1.003	16
+1818	0.998	17
+1819	0.89	17
+1820	0.851	17
+1821	0.836	17
+1822	0.915	17
+1823	0.942	17
+1824	1.073	17
+1825	1.064	17
+1826	0.984	18
+1827	1.07	18
+1828	1.107	18
+1829	1.028	18
+1830	1.096	18
+1831	1.012	18
+1832	1.104	18
+1833	1.071	18
+1834	0.9	19
+1835	0.959	19
+1836	1.117	19
+1837	0.968	19
+1838	0.951	19
+1839	0.941	19
+1840	1.11	19
+1841	1.06	19
+1842	1.062	18
+1843	0.992	19
+1844	0.97	19
+1845	0.829	19
+1846	1.035	19
+1847	1.16	19
+1848	1.103	19
+1849	1.198	18
+1850	1.042	18
+1851	1.078	18
+1852	0.991	18
+1853	1.018	18
+1854	0.853	18
+1855	0.928	18
+1856	0.871	17
+1857	1.144	17
+1858	1.009	17
+1859	0.987	18
+1860	0.902	17
+1861	0.867	17
+1862	0.832	17
+1863	0.859	17
+1864	0.972	17
+1865	0.905	18
+1866	0.954	18
+1867	0.787	17
+1868	0.868	17
+1869	1.089	17
+1870	1.094	16
+1871	0.95	16
+1872	0.898	16
+1873	0.935	15
+1874	0.851	15
+1875	0.961	15
+1876	1.076	15
+1877	1.205	15
+1878	1.192	15
+1879	0.956	15
+1880	1.064	15
+1881	1	15
+1882	1.235	15
+1883	0.825	15
+1884	1.152	15
+1885	0.979	13
+1886	1.054	13
+1887	1.012	13
+1888	1.062	13
+1889	1.069	13
+1890	0.936	12
+1891	0.885	12
+1892	1.027	12
+1893	0.975	11
+1894	0.778	11
+1895	0.929	11
+1896	1.086	10
+1897	1.115	10
+1898	0.943	10
+1899	0.981	10
+1900	1.07	10
+1901	1.032	10
+1902	1.158	10
+1903	1.112	10
+1904	1.114	9
+1905	1.197	9
+1906	1.119	9
+1907	0.891	7
+1908	0.897	7
+1909	0.942	7
+1910	1.125	7
+1911	0.839	7
+1912	1.033	7
+1913	0.945	7
+1914	0.846	7
+1915	1.002	7
+1916	0.926	6
+1917	1.125	5
+1918	0.875	5
+1919	0.939	5
+1920	0.972	5
+1921	0.839	5
+1922	1.012	4
+1923	0.997	3
+1924	0.892	2

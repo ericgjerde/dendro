@@ -7,7 +7,6 @@ from dendro.crossdating.matcher import CrossdateMatcher
 from dendro.reference.chronology_index import ChronologyIndex, MasterChronology, ReferenceManifestEntry
 from dendro.reference.tucson_parser import parse_rwl_file
 
-
 REF_DIR = Path(__file__).parent.parent / "data" / "reference"
 SKIP_IF_NO_DATA = pytest.mark.skipif(
     not REF_DIR.exists() or not any(REF_DIR.rglob("*.rwl")),

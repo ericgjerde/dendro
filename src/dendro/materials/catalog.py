@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from .walpole import load_walpole_profile
 
 
@@ -77,7 +75,7 @@ def species_codes_for_material_groups(material_groups: list[str] | tuple[str, ..
     return codes
 
 
-def best_material_group_for_species_list(species_codes: list[str] | tuple[str, ...]) -> Optional[str]:
+def best_material_group_for_species_list(species_codes: list[str] | tuple[str, ...]) -> str | None:
     counts: dict[str, int] = {}
     for code in species_codes:
         material_group = infer_material_group_from_species(code)

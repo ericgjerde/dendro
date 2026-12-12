@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -25,14 +24,27 @@ class SamplePath:
     pith_end: int = -1  # Index of pith end (usually -1)
 
     @classmethod
-    def from_points(cls, points: list[tuple[int, int]]) -> "SamplePath":
+    def from_points(cls, points: list[tuple[int, int]]) -> SamplePath:
         """Create path from list of (x, y) points."""
         pts = np.array(points, dtype=np.float64)
+        if pts.ndim != 2 or pts.shape[1] != 2 or len(pts) < 2:
+            raise ValueError("Path must contain at least two (x, y) points")
+        if not np.all(np.isfinite(pts)):
+            raise ValueError("Path coordinates must be finite")
+
+        # Ignore repeated consecutive clicks. They do not add path distance and
+        # create duplicate interpolation coordinates.
+        keep = np.concatenate(([True], np.any(np.diff(pts, axis=0) != 0.0, axis=1)))
+        pts = pts[keep]
+        if len(pts) < 2:
+            raise ValueError("Path must have a non-zero length")
 
         # Calculate total length
         diffs = np.diff(pts, axis=0)
         lengths = np.sqrt(np.sum(diffs**2, axis=1))
         total_length = np.sum(lengths)
+        if not np.isfinite(total_length) or total_length <= 0:
+            raise ValueError("Path must have a finite, non-zero length")
 
         return cls(
             points=pts,
@@ -48,6 +60,9 @@ class SamplePath:
         Returns:
             Nx2 array of (x, y) coordinates.
         """
+        if n_samples < 2:
+            raise ValueError("At least two samples are required to interpolate a path")
+
         # Calculate cumulative distance
         diffs = np.diff(self.points, axis=0)
         segment_lengths = np.sqrt(np.sum(diffs**2, axis=1))
@@ -75,7 +90,7 @@ class ProfileSample:
     """Intensity profile sampled along a path."""
 
     intensities: np.ndarray  # 1D array of intensity values
-    positions_px: np.ndarray  # Pixel positions along path
+    positions_px: np.ndarray  # Cumulative pixel distance along path
     positions_mm: np.ndarray  # Millimeter positions along path
     path: SamplePath
     dpi: int
@@ -99,41 +114,71 @@ def sample_along_path(
     Returns:
         ProfileSample with intensity values and position info.
     """
+    if not np.isfinite(dpi) or dpi <= 0:
+        raise ValueError("DPI must be finite and positive")
+    if (
+        not isinstance(sample_width, (int, np.integer))
+        or isinstance(sample_width, bool)
+        or sample_width < 1
+    ):
+        raise ValueError("Sampling width must be at least one pixel")
+
     # Convert to SamplePath if needed
     if isinstance(path, list):
         path = SamplePath.from_points(path)
 
-    # Number of samples (1 per pixel along path)
-    n_samples = int(path.total_length_px)
+    image = np.asarray(image)
+    if image.ndim != 2:
+        raise ValueError("Path sampling requires a grayscale image")
+    if image.size == 0:
+        raise ValueError("Cannot sample an empty image")
+    if not np.issubdtype(image.dtype, np.number):
+        raise ValueError("Image values must be numeric")
+
+    height, width = image.shape[:2]
+    if np.any(path.points[:, 0] < 0) or np.any(path.points[:, 0] >= width):
+        raise ValueError("Path x-coordinates must fall within the image")
+    if np.any(path.points[:, 1] < 0) or np.any(path.points[:, 1] >= height):
+        raise ValueError("Path y-coordinates must fall within the image")
+
+    # Use no more than one pixel between samples and include both endpoints.
+    # This preserves the true path length when it is not an integer number of
+    # pixels, which matters when converting reviewed boundaries to millimeters.
+    n_samples = max(2, int(np.ceil(path.total_length_px)) + 1)
     if n_samples < 10:
         raise ValueError("Path too short for sampling")
 
     # Get interpolated sample positions
     sample_points = path.interpolate(n_samples)
 
-    # Sample intensity at each point
-    intensities = np.zeros(n_samples)
-    height, width = image.shape[:2]
+    # Average each local box in NumPy chunks. This keeps scan-size memory use
+    # bounded and avoids a Python iteration for every path sample, which is
+    # especially costly on long 2400+ DPI scans.
+    centers = np.trunc(sample_points).astype(np.intp)
+    offsets = np.arange(-(sample_width // 2), sample_width // 2 + 1, dtype=np.intp)
+    window_size = len(offsets)
+    intensities = np.empty(n_samples, dtype=np.float64)
+    for start in range(0, n_samples, 16_384):
+        stop = min(start + 16_384, n_samples)
+        chunk_centers = centers[start:stop]
+        xs = chunk_centers[:, 0, None] + offsets[None, :]
+        ys = chunk_centers[:, 1, None] + offsets[None, :]
+        sample_x = np.broadcast_to(xs[:, None, :], (len(xs), window_size, window_size))
+        sample_y = np.broadcast_to(ys[:, :, None], (len(ys), window_size, window_size))
+        valid = (
+            (sample_x >= 0)
+            & (sample_x < width)
+            & (sample_y >= 0)
+            & (sample_y < height)
+        )
+        values = image[np.clip(sample_y, 0, height - 1), np.clip(sample_x, 0, width - 1)]
+        sums = np.sum(np.where(valid, values, 0), axis=(1, 2), dtype=np.float64)
+        counts = np.sum(valid, axis=(1, 2))
+        intensities[start:stop] = sums / counts
 
-    for i, (x, y) in enumerate(sample_points):
-        x_int, y_int = int(x), int(y)
-
-        # Clamp to image bounds
-        x_int = max(0, min(x_int, width - 1))
-        y_int = max(0, min(y_int, height - 1))
-
-        # Average over perpendicular band
-        half_width = sample_width // 2
-        y1 = max(0, y_int - half_width)
-        y2 = min(height, y_int + half_width + 1)
-        x1 = max(0, x_int - half_width)
-        x2 = min(width, x_int + half_width + 1)
-
-        intensities[i] = np.mean(image[y1:y2, x1:x2])
-
-    # Calculate positions
+    # Calculate positions using the actual endpoint-to-endpoint spacing.
     mm_per_pixel = 25.4 / dpi
-    positions_px = np.arange(n_samples)
+    positions_px = np.linspace(0.0, path.total_length_px, n_samples, dtype=np.float64)
     positions_mm = positions_px * mm_per_pixel
 
     return ProfileSample(
@@ -169,7 +214,10 @@ def profile_to_ring_positions(
     if grad_max <= 0.0:
         return np.array([]), np.array([])
 
-    min_distance_px = max(3, int(round(min_width_mm / (25.4 / profile.dpi))))
+    sample_spacing_mm = float(np.median(np.diff(profile.positions_mm)))
+    if not np.isfinite(sample_spacing_mm) or sample_spacing_mm <= 0:
+        raise ValueError("Profile positions must increase by a positive distance")
+    min_distance_px = max(3, int(round(min_width_mm / sample_spacing_mm)))
     sens = float(np.clip(sensitivity, 0.05, 0.99))
     height_cutoff = ((1.0 - sens) * 0.5 + 0.05) * grad_max
 
@@ -180,8 +228,7 @@ def profile_to_ring_positions(
         distance=min_distance_px,
     )
 
-    mm_per_pixel = 25.4 / profile.dpi
-    boundaries_mm = np.asarray(boundaries_px, dtype=np.float64) * mm_per_pixel
+    boundaries_mm = np.asarray(profile.positions_mm[boundaries_px], dtype=np.float64)
 
     if len(boundaries_mm) >= 2:
         widths_mm = np.diff(boundaries_mm)
@@ -262,7 +309,7 @@ def widths_to_tucson(
     series_id: str,
     end_year: int,
     orientation: str = "oldest_to_newest",
-    output_path: Optional[str | Path] = None,
+    output_path: str | Path | None = None,
 ) -> str:
     """
     Convert ring widths to Tucson format for export.
@@ -336,9 +383,9 @@ def widths_to_tucson(
 
 def widths_to_csv(
     widths_mm: np.ndarray,
-    end_year: Optional[int] = None,
+    end_year: int | None = None,
     orientation: str = "oldest_to_newest",
-    output_path: Optional[str | Path] = None,
+    output_path: str | Path | None = None,
 ) -> str:
     """
     Export ring widths to CSV format.

@@ -16,19 +16,19 @@ from pathlib import Path
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-import numpy as np
-from dendro.reference.tucson_parser import parse_rwl_file
-from dendro.reference.chronology_index import ChronologyIndex
-from dendro.reference.metadata import resolve_reference_metadata
-from dendro.crossdating.matcher import CrossdateMatcher
+from dendro.analysis import analyze_sample
 from dendro.crossdating.benchmark import (
     DEFAULT_BENCHMARK_SLICES_PATH,
     load_walpole_benchmark_suite,
-    sweep_corpus,
-    summarize_corpus_results,
+    run_holdout_benchmark_suite,
     run_walpole_benchmark_suite,
+    summarize_corpus_results,
+    sweep_corpus,
 )
-from dendro.crossdating.detrend import DetrendMethod
+from dendro.crossdating.matcher import POLICY_VERSION, CrossdateMatcher
+from dendro.reference.chronology_index import ChronologyIndex
+from dendro.reference.metadata import resolve_reference_metadata
+from dendro.reference.tucson_parser import parse_rwl_file
 
 
 def validate_with_known_sample(
@@ -37,6 +37,7 @@ def validate_with_known_sample(
     reference_dir: str,
     exclude_file: bool = True,
     expected_outer_ring_year: int | None = None,
+    has_bark_edge: bool = False,
 ):
     """
     Validate cross-dating by testing a known-date sample.
@@ -47,9 +48,9 @@ def validate_with_known_sample(
         reference_dir: Directory containing reference chronologies
         exclude_file: If True, exclude the source file from references
     """
-    print(f"=" * 60)
+    print("=" * 60)
     print("CROSS-DATING VALIDATION TEST")
-    print(f"=" * 60)
+    print("=" * 60)
 
     # Load the test series
     print(f"\nLoading test sample from: {test_file}")
@@ -69,7 +70,7 @@ def validate_with_known_sample(
     print(f"TRUE DATE: {true_start} - {true_end} ({test_series.length} years)")
     if expected_outer_ring_year is not None and expected_outer_ring_year != true_end:
         print(f"Expected outer-ring year override: {expected_outer_ring_year}")
-    print(f"\nNow 'forgetting' the date and attempting to recover it...")
+    print("\nNow 'forgetting' the date and attempting to recover it...")
 
     # Get the ring width values (this is all we'd have from an unknown sample)
     values = test_series.values
@@ -78,25 +79,14 @@ def validate_with_known_sample(
     print(f"\nBuilding reference index from: {reference_dir}")
     index = ChronologyIndex(reference_dir)
 
+    test_filename = Path(test_file).name
+    source_entry = next((entry for entry in index.entries if Path(entry.filepath).name == test_filename), None)
     if exclude_file:
-        # Remove entries from the same file to make this a fair test
-        test_filename = Path(test_file).name
         original_count = len(index.entries)
-        index.entries = [e for e in index.entries if Path(e.filepath).name != test_filename]
-        index._by_species = {}
-        index._by_state = {}
-        for entry in index.entries:
-            if entry.species:
-                if entry.species not in index._by_species:
-                    index._by_species[entry.species] = []
-                index._by_species[entry.species].append(entry)
-            if entry.state:
-                if entry.state not in index._by_state:
-                    index._by_state[entry.state] = []
-                index._by_state[entry.state].append(entry)
+        index = index.subset_excluding(filepaths=[test_filename])
         print(f"Excluded source file. Using {len(index.entries)}/{original_count} reference files.")
 
-    metadata = resolve_reference_metadata(test_file, "rwl", allow_remote=True)
+    metadata = source_entry or resolve_reference_metadata(test_file, "rwl", allow_remote=False)
     species_filter = [metadata.species] if metadata.species else None
 
     # Run cross-dating
@@ -111,10 +101,11 @@ def validate_with_known_sample(
         print(f"Using species filter: {species_filter[0]}")
     print()
 
-    report = matcher.date_sample(
+    report = analyze_sample(
+        matcher,
         values=values,
         sample_name=series_id,
-        has_bark_edge=True,
+        has_bark_edge=has_bark_edge,
         species_filter=species_filter,
         era_start=search_start,
         era_end=search_end,
@@ -131,8 +122,7 @@ def validate_with_known_sample(
         return False
 
     best_match = report.matches[0]
-    recovered_end = best_match.felling_year
-    recovered_start = best_match.proposed_start_year
+    recovered_end = best_match.outer_ring_year
 
     error = recovered_end - target_end
 
@@ -149,17 +139,17 @@ def validate_with_known_sample(
     print(f"Composite score: {best_match.composite_score:.3f}")
 
     if report.warnings:
-        print(f"\nWarnings:")
+        print("\nWarnings:")
         for w in report.warnings:
             print(f"  - {w}")
 
     # Show top 5 matches
-    print(f"\nTop 5 matches:")
+    print("\nTop 5 matches:")
     print("-" * 60)
     for i, m in enumerate(report.matches[:5], 1):
-        match_error = m.felling_year - target_end
+        match_error = m.outer_ring_year - target_end
         marker = "<<<" if match_error == 0 else ""
-        print(f"{i}. {m.reference_name}: {m.felling_year} (error: {match_error:+d}) "
+        print(f"{i}. {m.reference_name}: {m.outer_ring_year} (error: {match_error:+d}) "
               f"r={m.correlation:.3f} t={m.t_value:.1f} {marker}")
 
     # Verdict
@@ -218,6 +208,7 @@ def run_benchmark_suite(reference_dir: str, suite_file: str):
             reference_dir=reference_dir,
             exclude_file=case.get("exclude_file", True),
             expected_outer_ring_year=expected_outer_ring_year,
+            has_bark_edge=bool(case.get("has_bark_edge", False)),
         )
         results.append((label, expected_outer_ring_year, success))
 
@@ -314,6 +305,11 @@ def run_corpus_analysis(
     top_n: int,
     workers: int,
     benchmark_slices: str | None,
+    min_series_length: int = 50,
+    max_start_year: int = 1780,
+    min_end_year: int = 1800,
+    fixed_era_family_holdout: bool = False,
+    assume_bark_edge: bool = False,
 ):
     """Run a structured sweep across the bundled corpus."""
     results = sweep_corpus(
@@ -324,23 +320,73 @@ def run_corpus_analysis(
         progress_every=50 if scope == "all" else 0,
         max_workers=workers,
         slice_config_path=benchmark_slices,
+        min_length=min_series_length,
+        max_start_year=max_start_year,
+        min_end_year=min_end_year,
+        fixed_era=(1500, 2050) if fixed_era_family_holdout else None,
+        family_holdout=fixed_era_family_holdout,
+        assume_bark_edge=assume_bark_edge,
     )
     payload = {
         "reference_dir": str(Path(reference_dir).resolve()),
+        "reference_fingerprint": ChronologyIndex(reference_dir).fingerprint,
+        "policy_version": POLICY_VERSION,
         "scope": scope,
         "top_n": int(top_n),
+        "eligibility": {
+            "minimum_series_length": int(min_series_length),
+            "maximum_start_year": int(max_start_year),
+            "minimum_end_year": int(min_end_year),
+        },
+        "validation_protocol": (
+            {
+                "mode": "fixed_era_site_family_holdout",
+                "era_start": 1500,
+                "era_end": 2050,
+                "bark_edge_assumed": bool(assume_bark_edge),
+            }
+            if fixed_era_family_holdout
+            else {
+                "mode": "legacy_leave_one_file_out_era_around_true_date",
+                "bark_edge_assumed": bool(assume_bark_edge),
+            }
+        ),
         "results": [result.to_dict() for result in results],
         "summary": summarize_corpus_results(results, slice_config_path=benchmark_slices),
     }
+    if fixed_era_family_holdout:
+        excluded = [result.excluded_site_family_count > 0 for result in results]
+        payload["gate"] = {
+            "passed": bool(results) and all(excluded),
+            "checks": {
+                "eligible_cases_found": bool(results),
+                "every_source_site_family_excluded": bool(results) and all(excluded),
+            },
+            "excluded_family_cases": sum(excluded),
+            "case_count": len(results),
+        }
+    else:
+        payload["gate"] = {
+            "passed": bool(results),
+            "checks": {"eligible_cases_found": bool(results)},
+            "case_count": len(results),
+        }
 
     if output_json:
-        Path(output_json).write_text(json.dumps(payload, indent=2))
+        Path(output_json).write_text(json.dumps(payload, indent=2, allow_nan=False))
+
+    if not results:
+        print("No eligible corpus cases found.")
+        return payload
 
     overall = payload["summary"]["overall"]
     print("\n" + "=" * 60)
     print("CORPUS SWEEP SUMMARY")
     print("=" * 60)
     print(f"Cases: {overall['count']}")
+    if fixed_era_family_holdout:
+        print("Protocol: fixed 1500–2050 era with source site-family exclusion")
+        print(f"Source families excluded: {payload['gate']['excluded_family_cases']}/{len(results)}")
     print(
         "Top-1 within ±2 years: "
         f"{overall['top1_within_2_years']}/{overall['count']} "
@@ -435,7 +481,7 @@ def run_walpole_analysis(
     }
 
     if output_json:
-        Path(output_json).write_text(json.dumps(payload, indent=2))
+        Path(output_json).write_text(json.dumps(payload, indent=2, allow_nan=False))
 
     overall = payload["summary"]["overall"]
     print("\n" + "=" * 60)
@@ -444,26 +490,29 @@ def run_walpole_analysis(
     print(f"Suite: {suite.name}")
     print(f"Cases: {overall['count']}")
     if overall["count"]:
-        print(f"Passed: {overall['passed']}/{overall['count']} ({overall['pass_rate']:.1%})")
+        denominator = overall["evaluable"]
+        print(f"Passed: {overall['passed']}/{denominator} evaluable ({overall['pass_rate']:.1%})")
         if overall.get("material_top1_rate") is not None:
             print(
-                f"Material top-1: {overall['material_top1']}/{overall['count']} "
+                f"Material top-1: {overall['material_top1']}/{denominator} "
                 f"({overall['material_top1_rate']:.1%})"
             )
         if overall.get("material_top2_rate") is not None:
             print(
-                f"Material top-2: {overall['material_top2']}/{overall['count']} "
+                f"Material top-2: {overall['material_top2']}/{denominator} "
                 f"({overall['material_top2_rate']:.1%})"
             )
         print(
-            f"Top-1 within ±2 years: {overall['top1_within_2_years']}/{overall['count']} "
+            f"Top-1 within ±2 years: {overall['top1_within_2_years']}/{denominator} "
             f"({overall['top1_within_2_years_rate']:.1%})"
         )
         print(
-            f"Top-5 contains correct year: {overall['top5_within_2_years']}/{overall['count']} "
+            f"Top-5 contains correct year: {overall['top5_within_2_years']}/{denominator} "
             f"({overall['top5_within_2_years_rate']:.1%})"
         )
-        print(f"Recommended: {overall['recommended']}/{overall['count']} ({overall['recommended_rate']:.1%})")
+        print(f"Date recommendations: {overall['recommended']}/{denominator} ({overall['recommended_rate']:.1%})")
+        precision = overall["material_recommended_precision"]
+        print(f"Material recommendation precision: {precision if precision is not None else 'undefined (no recommendations)'}")
     else:
         print("Passed: 0/0")
         print("Top-1 within ±2 years: 0/0")
@@ -492,6 +541,39 @@ def run_walpole_analysis(
     return payload
 
 
+def run_holdout_analysis(
+    reference_dir: str,
+    *,
+    suite_file: str | None,
+    output_json: str | None,
+    top_n: int,
+    min_overlap: int,
+) -> dict:
+    """Run fixed-era holdouts and emit the release-gate result."""
+    payload = run_holdout_benchmark_suite(
+        reference_dir=reference_dir,
+        suite_file=suite_file,
+        top_n=top_n,
+        min_overlap=min_overlap,
+    )
+    if output_json:
+        Path(output_json).write_text(json.dumps(payload, indent=2, allow_nan=False))
+    overall = payload["overall"]
+    print("HOLDOUT BENCHMARK SUMMARY")
+    print(f"Suite: {payload['suite']['name']}")
+    print(f"Date cases: {overall['date_case_count']}")
+    print(f"Coverage: {overall['candidate_coverage']}/{overall['date_case_count']} candidates")
+    print(f"Exact accuracy: {overall['exact_accuracy']}")
+    print(f"Within ±2 years: {overall['within_2_years_accuracy']}")
+    print(f"Top-5 recall: {overall['top5_recall']}")
+    precision = overall["recommendation_precision"]
+    print(f"Recommendation precision: {precision if precision is not None else 'undefined (no recommendations)'}")
+    print(f"Gate: {'PASS' if payload['gate']['passed'] else 'FAIL'}")
+    for check in payload["gate"]["failed_checks"]:
+        print(f"  failed: {check}")
+    return payload
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -514,6 +596,10 @@ if __name__ == "__main__":
         help="Run the Walpole benchmark suite JSON file",
     )
     parser.add_argument(
+        "--holdout-suite",
+        help="Run a raw-reference-free fixed-era site-family holdout suite",
+    )
+    parser.add_argument(
         "--scope",
         default="representative",
         choices=["representative", "all"],
@@ -528,6 +614,19 @@ if __name__ == "__main__":
         default=str(DEFAULT_BENCHMARK_SLICES_PATH),
         help="Benchmark slice taxonomy JSON file",
     )
+    parser.add_argument(
+        "--fixed-era-family-holdout",
+        action="store_true",
+        help="Use fixed 1500–2050 search bounds and exclude each complete source site family in corpus-sweep mode",
+    )
+    parser.add_argument(
+        "--assume-bark-edge",
+        action="store_true",
+        help="Explicitly reproduce older benchmark runs that treated every sample end as bark edge",
+    )
+    parser.add_argument("--min-series-length", type=int, default=50, help="Minimum eligible rings for corpus discovery")
+    parser.add_argument("--max-start-year", type=int, default=1780, help="Latest eligible sample start year")
+    parser.add_argument("--min-end-year", type=int, default=1800, help="Earliest eligible sample end year")
     parser.add_argument(
         "--top-n",
         type=int,
@@ -544,8 +643,19 @@ if __name__ == "__main__":
                        help="Number of exploratory discovery-mode validation tests to run")
 
     args = parser.parse_args()
+    if args.fixed_era_family_holdout and not args.corpus_sweep:
+        parser.error("--fixed-era-family-holdout requires --corpus-sweep")
 
-    if args.test_file and args.series_id:
+    if args.holdout_suite:
+        payload = run_holdout_analysis(
+            reference_dir=args.reference_dir,
+            suite_file=args.holdout_suite,
+            output_json=args.output_json,
+            top_n=args.top_n,
+            min_overlap=30,
+        )
+        success = bool(payload["gate"]["passed"])
+    elif args.test_file and args.series_id:
         # Test specific series
         success = validate_with_known_sample(
             test_file=args.test_file,
@@ -553,7 +663,7 @@ if __name__ == "__main__":
             reference_dir=args.reference_dir,
         )
     elif args.corpus_sweep:
-        run_corpus_analysis(
+        payload = run_corpus_analysis(
             reference_dir=args.reference_dir,
             scope=args.scope,
             curated_suite_file=args.suite_file,
@@ -561,17 +671,22 @@ if __name__ == "__main__":
             top_n=args.top_n,
             workers=args.workers,
             benchmark_slices=args.benchmark_slices,
+            min_series_length=args.min_series_length,
+            max_start_year=args.max_start_year,
+            min_end_year=args.min_end_year,
+            fixed_era_family_holdout=args.fixed_era_family_holdout,
+            assume_bark_edge=args.assume_bark_edge,
         )
-        success = True
+        success = bool(payload["gate"]["passed"])
     elif args.walpole_suite:
-        run_walpole_analysis(
+        payload = run_walpole_analysis(
             reference_dir=args.reference_dir,
             suite_file=args.walpole_suite,
             output_json=args.output_json,
             top_n=args.top_n,
             min_overlap=30,
         )
-        success = True
+        success = bool(payload.get("gate", {}).get("passed", False))
     elif args.suite_file:
         success = run_benchmark_suite(
             reference_dir=args.reference_dir,

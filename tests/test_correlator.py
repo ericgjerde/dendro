@@ -2,18 +2,17 @@
 
 import numpy as np
 import pytest
-
 from scipy import stats
 
 from dendro.crossdating import correlator as correlator_module
 from dendro.crossdating.correlator import (
-    sliding_correlation,
-    calculate_tvalue,
+    CorrelationResult,
     calculate_gleichlauf,
+    calculate_tvalue,
+    dating_confidence,
     find_best_match,
     segment_correlation,
-    dating_confidence,
-    CorrelationResult,
+    sliding_correlation,
 )
 
 

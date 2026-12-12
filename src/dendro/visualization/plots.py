@@ -6,15 +6,13 @@ in results through multiple lines of evidence.
 """
 
 from pathlib import Path
-from typing import Optional
 
-import numpy as np
-import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+import numpy as np
 
-from ..crossdating.matcher import RECOMMEND_MIN_T_VALUE, CrossdateReport, MatchResult
-from ..crossdating.correlator import sliding_correlation, CorrelationResult
-
+from ..crossdating.correlator import CorrelationResult
+from ..crossdating.matcher import RECOMMEND_MIN_T_VALUE, CrossdateReport
 
 # Segment quality classes as (minimum t, label, colour, fill pattern). Colours come
 # from the Okabe-Ito colourblind-safe palette and every class also has its own fill
@@ -55,8 +53,8 @@ def plot_sample_reference_overlay(
     reference_name: str = "Reference",
     correlation: float = 0.0,
     t_value: float = 0.0,
-    ax: Optional[plt.Axes] = None,
-    marker_years: Optional[dict[int, str]] = None,
+    ax: plt.Axes | None = None,
+    marker_years: dict[int, str] | None = None,
 ) -> plt.Axes:
     """
     Plot sample and reference series overlaid at the matched position.
@@ -130,7 +128,7 @@ def plot_correlation_profile(
     correlations: list[CorrelationResult],
     best_position: int,
     reference_name: str = "Reference",
-    ax: Optional[plt.Axes] = None,
+    ax: plt.Axes | None = None,
 ) -> plt.Axes:
     """
     Plot sliding correlation values across all tested positions.
@@ -185,7 +183,7 @@ def plot_correlation_profile(
 def plot_segment_analysis(
     segment_correlations: list[tuple[int, float, float]],
     sample_start_year: int,
-    ax: Optional[plt.Axes] = None,
+    ax: plt.Axes | None = None,
 ) -> plt.Axes:
     """
     Plot per-segment correlations (COFECHA-style analysis).
@@ -255,7 +253,7 @@ def plot_crossdate_results(
     sample: np.ndarray,
     reference: np.ndarray,
     reference_start_year: int,
-    all_correlations: Optional[list[CorrelationResult]] = None,
+    all_correlations: list[CorrelationResult] | None = None,
     figsize: tuple[float, float] = (14, 12),
 ) -> plt.Figure:
     """
@@ -381,7 +379,7 @@ def save_diagnostic_plots(
     reference: np.ndarray,
     reference_start_year: int,
     output_path: str | Path,
-    all_correlations: Optional[list[CorrelationResult]] = None,
+    all_correlations: list[CorrelationResult] | None = None,
     format: str = "png",
     dpi: int = 150,
 ) -> Path:

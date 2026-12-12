@@ -1,3 +1,7 @@
 
 # Use bd merge for beads JSONL files
 .beads/issues.jsonl merge=beads
+
+# Preserve NOAA bytes, including CRLF and padding in fixed-width records.
+data/validation_crn/**/*.crn -text -whitespace
+data/validation_crn/**/*-crn-noaa.txt -text -whitespace

@@ -1,7 +1,7 @@
 """Cross-dating package exports."""
 
-from .detrend import build_chronology, detrend_series, standardize
 from .correlator import calculate_tvalue, sliding_correlation
+from .detrend import build_chronology, detrend_series, standardize
 
 __all__ = [
     "build_chronology",

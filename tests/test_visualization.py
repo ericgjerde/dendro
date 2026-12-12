@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 
 from dendro.visualization.plots import (
+    MARKER_YEARS,
     detect_marker_years,
     identify_known_markers,
-    MARKER_YEARS,
 )
 
 
@@ -93,10 +93,10 @@ class TestPlotFunctions:
     def test_import_plot_functions(self):
         """All plot functions should be importable."""
         from dendro.visualization.plots import (
-            plot_crossdate_results,
             plot_correlation_profile,
-            plot_segment_analysis,
+            plot_crossdate_results,
             plot_sample_reference_overlay,
+            plot_segment_analysis,
             save_diagnostic_plots,
         )
 
@@ -115,7 +115,11 @@ class TestDiagnosticPlotInputs:
         import dendro.visualization.plots as plots
         from dendro.cli.main import _generate_plots
         from dendro.crossdating.matcher import CrossdateMatcher
-        from dendro.reference.chronology_index import ChronologyIndex, MasterChronology, ReferenceManifestEntry
+        from dendro.reference.chronology_index import (
+            ChronologyIndex,
+            MasterChronology,
+            ReferenceManifestEntry,
+        )
 
         rng = np.random.default_rng(11)
         years = np.arange(200)
@@ -176,6 +180,11 @@ class TestDiagnosticPlotInputs:
         _generate_plots(report, matcher, measurements, tmp_path / "diagnostic.png")
 
         assert captured["reference_start_year"] == 1700
+        assert captured["all_correlations"]
+        assert any(
+            candidate.position == best.proposed_start_year
+            for candidate in captured["all_correlations"]
+        )
         offset = best.proposed_start_year - captured["reference_start_year"]
         plotted_sample = np.asarray(captured["sample"])
         plotted_reference = np.asarray(captured["reference"])[offset:offset + len(plotted_sample)]
@@ -193,6 +202,7 @@ class TestSegmentPlotIsReadableWithoutRedGreenVision:
         matplotlib.use("Agg", force=True)
         import matplotlib.pyplot as plt
         from matplotlib.colors import to_hex
+
         from dendro.visualization.plots import plot_segment_analysis
 
         fig, ax = plt.subplots()

@@ -4,25 +4,27 @@ Benchmark-driven assisted ranking for cross-dating.
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
-from typing import Optional
 
 import numpy as np
 import pandas as pd
 
 from ..materials.catalog import infer_material_group_from_species
+from ..reference.chronology_index import ChronologyIndex, ReferenceManifestEntry
 from .correlator import (
     CorrelationResult,
     _compute_sliding_stats,
+    _prepare_series_stats,
+    _SeriesStats,
+    calculate_pvalue,
     segment_correlation,
 )
 from .detrend import DetrendMethod, crossdate_transform, detrend_series, standardize
-from ..reference.chronology_index import ChronologyIndex, ReferenceManifestEntry
 
-
-POLICY_VERSION = "2026.11-assisted-ranking-v2"
+POLICY_VERSION = "2026.12-assisted-ranking-v3"
 # Recommendation gate. The search compares a sample against every lag of every
 # reference (about 1e5 alignments by default), so the best chance alignment of
 # signal-free input reaches t of about 6. In leave-one-file-out runs over every
@@ -31,6 +33,9 @@ POLICY_VERSION = "2026.11-assisted-ranking-v2"
 # benchmark. A reference that covers under half of the sample leaves most of it
 # uncompared, so such alignments stay ranked-only.
 RECOMMEND_MIN_T_VALUE = 7.0
+# A search across taxa must have a second, same-taxon site family at the
+# exact winning year. This is a corroboration check, never a standalone gate.
+CORROBORATION_MIN_T_VALUE = 5.0
 RECOMMEND_MIN_CORRELATION = 0.40
 RECOMMEND_MIN_OVERLAP = 50
 RECOMMEND_MIN_OVERLAP_FRACTION = 0.5
@@ -50,7 +55,46 @@ NON_FINITE_T_CAP = 15.0
 
 def _finite_t(t_values):
     """Map +inf to the cap and -inf (or NaN) to its negative; finite values pass through."""
+    # Most references produce finite t-values. Avoid allocating and copying a new
+    # array for every reference in that common case.
+    if np.isfinite(t_values).all():
+        return t_values
     return np.nan_to_num(t_values, nan=-NON_FINITE_T_CAP, posinf=NON_FINITE_T_CAP, neginf=-NON_FINITE_T_CAP)
+
+
+def _finite_median_inplace(values: np.ndarray) -> float:
+    """Median of a nonempty finite 1-D scratch vector, without NaN/axis dispatch."""
+    middle = values.size // 2
+    if values.size % 2:
+        values.partition(middle)
+        return float(values[middle])
+    values.partition((middle - 1, middle))
+    return 0.5 * (float(values[middle - 1]) + float(values[middle]))
+
+
+def _finite_t_scalar(t_value: float) -> float:
+    """Map non-finite scalar t-values without allocating a NumPy array."""
+    if math.isfinite(t_value):
+        return t_value
+    return NON_FINITE_T_CAP if t_value > 0.0 else -NON_FINITE_T_CAP
+
+
+def _json_safe(value):
+    """Normalize report values to strict JSON-compatible built-in types."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(subvalue) for key, subvalue in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return _json_safe(value.tolist())
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, (np.floating, float)):
+        number = float(value)
+        return number if math.isfinite(number) else None
+    if isinstance(value, np.bool_):
+        return bool(value)
+    return value
 
 
 def condition_sample(values: np.ndarray, detrend_method: DetrendMethod = DetrendMethod.SPLINE) -> np.ndarray:
@@ -78,7 +122,7 @@ class SearchLane:
     name: str
     entries: list[ReferenceManifestEntry]
     lane_penalty: float = 0.0
-    species_filter: Optional[list[str]] = None
+    species_filter: list[str] | None = None
     rationale: str = ""
     fallback: bool = False
 
@@ -123,6 +167,7 @@ class DatingCandidate:
     search_lane_penalty: float = 0.0
     is_recommended: bool = False
     rationale: list[str] = field(default_factory=list)
+    corroborating_families: int | None = None
 
     @property
     def outer_ring_year(self) -> int:
@@ -143,7 +188,7 @@ class DatingCandidate:
         return "WEAK"
 
     def to_dict(self) -> dict:
-        return {
+        return _json_safe({
             "reference_id": self.reference_id,
             "reference_name": self.reference_name,
             "reference_species": self.reference_species,
@@ -162,6 +207,7 @@ class DatingCandidate:
             "score_gap_to_next": float(round(self.score_gap_to_next, 4)),
             "year_cluster_support": int(self.year_cluster_support),
             "year_cluster_unique_families": int(self.year_cluster_unique_families),
+            "corroborating_families": self.corroborating_families,
             "year_cluster_bonus": float(round(self.year_cluster_bonus, 4)),
             "search_lane": self.search_lane,
             "search_lane_penalty": float(round(self.search_lane_penalty, 4)),
@@ -175,7 +221,7 @@ class DatingCandidate:
                 }
                 for start, corr, t_val in self.segment_correlations
             ],
-        }
+        })
 
 
 @dataclass
@@ -191,12 +237,12 @@ class DatingReport:
     status: str
     policy_version: str
     candidates: list[DatingCandidate]
-    material_inference: Optional[dict] = None
+    material_inference: dict | None = None
     warnings: list[str] = field(default_factory=list)
     diagnostics: dict = field(default_factory=dict)
 
     @property
-    def best_candidate(self) -> Optional[DatingCandidate]:
+    def best_candidate(self) -> DatingCandidate | None:
         return self.candidates[0] if self.candidates else None
 
     @property
@@ -208,7 +254,7 @@ class DatingReport:
         return self.bark_edge
 
     @property
-    def consensus_year(self) -> Optional[int]:
+    def consensus_year(self) -> int | None:
         if self.status == "recommended" and self.best_candidate is not None:
             return self.best_candidate.outer_ring_year
         return None
@@ -222,7 +268,7 @@ class DatingReport:
         return str(self.diagnostics.get("detrend_method", "spline"))
 
     def to_dict(self) -> dict:
-        return {
+        return _json_safe({
             "status": self.status,
             "policy_version": self.policy_version,
             "sample": {
@@ -235,21 +281,14 @@ class DatingReport:
             },
             "best_candidate": self.best_candidate.to_dict() if self.best_candidate else None,
             "candidates": [candidate.to_dict() for candidate in self.candidates],
-            "material_inference": self._normalize_scalars(self.material_inference),
-            "diagnostics": self._normalize_scalars(self.diagnostics),
+            "material_inference": self.material_inference,
+            "diagnostics": self.diagnostics,
             "warnings": list(self.warnings),
-        }
+        })
 
     def _normalize_scalars(self, value):
-        if isinstance(value, dict):
-            return {str(key): self._normalize_scalars(subvalue) for key, subvalue in value.items()}
-        if isinstance(value, list):
-            return [self._normalize_scalars(item) for item in value]
-        if isinstance(value, np.integer):
-            return int(value)
-        if isinstance(value, np.floating):
-            return float(value)
-        return value
+        # Kept as a compatibility hook for older callers.
+        return _json_safe(value)
 
 
 # Backwards-compatible aliases for older imports/tests.
@@ -262,8 +301,8 @@ class CrossdateMatcher:
 
     def __init__(
         self,
-        index: Optional[ChronologyIndex] = None,
-        reference_dir: Optional[str | Path] = None,
+        index: ChronologyIndex | None = None,
+        reference_dir: str | Path | None = None,
         *,
         allow_remote_metadata: bool = False,
     ):
@@ -274,14 +313,43 @@ class CrossdateMatcher:
         else:
             self.index = ChronologyIndex(allow_remote_metadata=allow_remote_metadata)
 
+        # Indexed masters are immutable. Keep their moments across searches,
+        # including repeated controls, without ever retaining a user's sample.
+        self._reference_stats: dict[int, _SeriesStats] = {}
+
+    def search_plan(
+        self,
+        *,
+        sample_length: int,
+        species_filter: list[str] | None = None,
+        state_filter: list[str] | None = None,
+        era_start: int = 1600,
+        era_end: int = 1900,
+        min_overlap: int = 30,
+        max_references: int = 250,
+        allow_sparse_fallback: bool = True,
+    ) -> SearchPlan:
+        """Resolve the same reference lanes that ``date_sample`` would search."""
+        requested_species = [code.upper() for code in species_filter] if species_filter else None
+        requested_states = [code.upper() for code in state_filter] if state_filter else None
+        return self._build_search_plan(
+            species_filter=requested_species,
+            state_filter=requested_states,
+            min_year=era_start - sample_length,
+            max_year=era_end,
+            min_overlap=min_overlap,
+            max_references=max_references,
+            allow_sparse_fallback=allow_sparse_fallback,
+        )
+
     def date_sample(
         self,
         values: np.ndarray,
         sample_name: str = "sample",
-        has_bark_edge: bool = True,
+        has_bark_edge: bool = False,
         orientation: str = "auto",
-        species_filter: Optional[list[str]] = None,
-        state_filter: Optional[list[str]] = None,
+        species_filter: list[str] | None = None,
+        state_filter: list[str] | None = None,
         era_start: int = 1600,
         era_end: int = 1900,
         detrend_method: DetrendMethod = DetrendMethod.SPLINE,
@@ -311,14 +379,16 @@ class CrossdateMatcher:
                     "detrend_method": detrend_method.value,
                     "reference_count": 0,
                     "min_overlap": min_overlap,
+                    "failed_recommendation_criteria": ["no_candidate_alignment"],
                 },
             )
 
-        search_plan = self._build_search_plan(
+        search_plan = self.search_plan(
+            sample_length=len(values),
             species_filter=requested_species,
             state_filter=requested_states,
-            min_year=era_start - len(values),
-            max_year=era_end,
+            era_start=era_start,
+            era_end=era_end,
             min_overlap=min_overlap,
             max_references=max_references,
             allow_sparse_fallback=allow_sparse_fallback,
@@ -341,12 +411,16 @@ class CrossdateMatcher:
                     "reference_count": int(search_plan.reference_count),
                     "combined_reference_count": int(search_plan.combined_reference_count),
                     "min_overlap": min_overlap,
+                    "failed_recommendation_criteria": ["no_candidate_alignment"],
                     **search_plan.diagnostics,
                 },
             )
 
         orientation_runs = self._resolve_orientations(values, orientation)
-        best_run: Optional[tuple[str, list[DatingCandidate], np.ndarray]] = None
+        best_run: tuple[str, list[DatingCandidate], np.ndarray] | None = None
+        if len(self._reference_stats) > 2 * len(self.index):
+            self._reference_stats.clear()
+        reference_stats_cache = self._reference_stats
 
         for assumed_orientation, normalized_values in orientation_runs:
             try:
@@ -366,6 +440,7 @@ class CrossdateMatcher:
                 species_filter=requested_species,
                 state_filter=requested_states,
                 detrend_method=detrend_method,
+                reference_stats_cache=reference_stats_cache,
             )
 
             if best_run is None:
@@ -393,6 +468,7 @@ class CrossdateMatcher:
                     "reference_count": int(search_plan.reference_count),
                     "combined_reference_count": int(search_plan.combined_reference_count),
                     "min_overlap": min_overlap,
+                    "failed_recommendation_criteria": ["no_candidate_alignment"],
                     **search_plan.diagnostics,
                 },
             )
@@ -408,8 +484,20 @@ class CrossdateMatcher:
                 top_n=top_n,
                 is_recommended=ranked_candidates[0].is_recommended,
             )
+            recommendation_failures = self._recommendation_failures(
+                ranked_candidates[0],
+                recommendation_blocked=search_plan.recommendation_blocked,
+            )
+        else:
+            recommendation_failures = ["no_candidate_alignment"]
         status = self._determine_status(ranked_candidates, warnings)
 
+        if "no_exact_year_same_taxon_corroboration" in recommendation_failures:
+            warnings.append(
+                "Unrestricted searches require a second same-taxon site family "
+                f"supporting the exact year with t >= {CORROBORATION_MIN_T_VALUE:g} "
+                f"and at least {RECOMMEND_MIN_OVERLAP} paired rings."
+            )
         if status == "ranked" and ranked_candidates:
             warnings.append(
                 "Candidates were ranked, but no alignment cleared the recommendation policy. "
@@ -435,6 +523,7 @@ class CrossdateMatcher:
                 "top_score": float(ranked_candidates[0].composite_score) if ranked_candidates else None,
                 "top_correlation": float(ranked_candidates[0].correlation) if ranked_candidates else None,
                 "top_t_value": float(ranked_candidates[0].t_value) if ranked_candidates else None,
+                "failed_recommendation_criteria": recommendation_failures,
                 **search_plan.diagnostics,
             },
         )
@@ -456,8 +545,8 @@ class CrossdateMatcher:
     def _build_search_plan(
         self,
         *,
-        species_filter: Optional[list[str]],
-        state_filter: Optional[list[str]],
+        species_filter: list[str] | None,
+        state_filter: list[str] | None,
         min_year: int,
         max_year: int,
         min_overlap: int,
@@ -630,12 +719,12 @@ class CrossdateMatcher:
         self,
         *,
         species_filter: list[str],
-        state_filter: Optional[list[str]],
+        state_filter: list[str] | None,
         min_year: int,
         max_year: int,
         min_overlap: int,
         max_references: int,
-    ) -> Optional[SearchLane]:
+    ) -> SearchLane | None:
         genera = {self._species_genus_code(code) for code in species_filter if self._species_genus_code(code)}
         if len(genera) != 1:
             return None
@@ -675,13 +764,13 @@ class CrossdateMatcher:
     def _build_broad_fallback_lane(
         self,
         *,
-        state_filter: Optional[list[str]],
+        state_filter: list[str] | None,
         min_year: int,
         max_year: int,
         min_overlap: int,
         max_references: int,
         exclude_species: list[str],
-    ) -> Optional[SearchLane]:
+    ) -> SearchLane | None:
         entries = self.index.search(
             states=state_filter,
             min_year=min_year,
@@ -717,11 +806,15 @@ class CrossdateMatcher:
         era_end: int,
         min_overlap: int,
         top_n: int,
-        species_filter: Optional[list[str]],
-        state_filter: Optional[list[str]],
+        species_filter: list[str] | None,
+        state_filter: list[str] | None,
         detrend_method: DetrendMethod = DetrendMethod.SPLINE,
+        reference_stats_cache: dict[int, _SeriesStats] | None = None,
     ) -> list[DatingCandidate]:
         n_sample = len(sample_std)
+        sample_stats = _prepare_series_stats(sample_std)
+        if reference_stats_cache is None:
+            reference_stats_cache = {}
         min_position = int(era_start) - n_sample + 1
         max_position = int(era_end) - n_sample + 1
 
@@ -754,6 +847,12 @@ class CrossdateMatcher:
                 reference = scored_reference(entry, detrend_method)
                 if len(reference) < min_overlap:
                     continue
+                reference_key = id(reference)
+                reference_stats = reference_stats_cache.get(reference_key)
+                if reference_stats is None:
+                    reference_stats = _prepare_series_stats(reference)
+                    if not reference.flags.writeable:
+                        reference_stats_cache[reference_key] = reference_stats
 
                 positions, corrs, t_vals, p_vals, overlaps, glks = _compute_sliding_stats(
                     sample_std,
@@ -762,7 +861,13 @@ class CrossdateMatcher:
                     min_overlap=min_overlap,
                     min_position=min_position,
                     max_position=max_position,
+                    # p-values affect only selected peaks, not the calendar-year
+                    # evidence grid. GLK is calculated across the lag vector once;
+                    # this is cheaper than running NumPy on each selected peak.
                     compute_glk=True,
+                    compute_p=False,
+                    sample_stats=sample_stats,
+                    reference_stats=reference_stats,
                 )
                 usable = ~np.isnan(t_vals)
                 if not usable.all():
@@ -774,8 +879,11 @@ class CrossdateMatcher:
                     continue
 
                 t_finite = _finite_t(t_vals)
-                t_med = float(np.median(t_finite))
-                t_mad = float(np.median(np.abs(t_finite - t_med))) * 1.4826
+                # Reuse disposable working arrays so median selection does not make
+                # another full copy for each of the two order statistics.
+                t_med = _finite_median_inplace(t_finite.copy())
+                t_deviations = np.abs(t_finite - t_med)
+                t_mad = _finite_median_inplace(t_deviations) * 1.4826
                 t_z_arr = (t_finite - t_med) / max(t_mad, 0.5)
 
                 k = min(TOP_PEAKS_PER_REFERENCE, len(t_vals))
@@ -793,7 +901,7 @@ class CrossdateMatcher:
                         position=int(positions[idx]),
                         correlation=rf,
                         t_value=float(t_vals[idx]),
-                        p_value=float(p_vals[idx]),
+                        p_value=math.nan,  # Computed only for finalists in pass 3.
                         overlap=int(overlaps[idx]),
                         gleichlauf=float(glks[idx]),
                     )
@@ -823,26 +931,40 @@ class CrossdateMatcher:
         # alignment per reference site.
         best_per_ref: dict[str, tuple[float, SearchLane, ReferenceManifestEntry, np.ndarray, CorrelationResult, float, int, int, float]] = {}
 
+        consensus_by_year: dict[int, tuple[int, int, float]] = {}
         for lane, entry, reference, result, tz in raw_peaks:
             end_yr = int(result.position + n_sample - 1)
 
-            # Aggregate cluster support within +/- YEAR_CONSENSUS_WINDOW,
-            # weighting exact-year evidence highest.
-            cluster_refs: set[str] = set()
-            cluster_families: set[str] = set()
-            exact_ev = year_evidence.get(end_yr, 0.0)
-            neighbor_ev = 0.0
-            for delta in range(-YEAR_CONSENSUS_WINDOW, YEAR_CONSENSUS_WINDOW + 1):
-                yr_d = end_yr + delta
-                if yr_d in year_support_refs:
-                    cluster_refs.update(year_support_refs[yr_d])
-                    cluster_families.update(year_support_families[yr_d])
-                if delta != 0 and yr_d in year_evidence:
-                    neighbor_ev += year_evidence[yr_d] * (0.25 if abs(delta) == 1 else 0.1)
+            # All peaks in a given year share the same evidence neighborhood.
+            if end_yr not in consensus_by_year:
+                # Aggregate cluster support within +/- YEAR_CONSENSUS_WINDOW,
+                # weighting exact-year evidence highest.
+                cluster_refs: set[str] = set()
+                cluster_families: set[str] = set()
+                exact_ev = year_evidence.get(end_yr, 0.0)
+                neighbor_ev = 0.0
+                for delta in range(-YEAR_CONSENSUS_WINDOW, YEAR_CONSENSUS_WINDOW + 1):
+                    yr_d = end_yr + delta
+                    if yr_d in year_support_refs:
+                        cluster_refs.update(year_support_refs[yr_d])
+                        cluster_families.update(year_support_families[yr_d])
+                    if delta != 0 and yr_d in year_evidence:
+                        neighbor_ev += year_evidence[yr_d] * (0.25 if abs(delta) == 1 else 0.1)
 
-            support = max(1, len(cluster_refs))
-            unique_families = max(1, len(cluster_families))
-            ev_ratio = ((exact_ev + neighbor_ev) / max_year_ev) if max_year_ev > 0.0 else 0.0
+                support = max(1, len(cluster_refs))
+                unique_families = max(1, len(cluster_families))
+                ev_ratio = ((exact_ev + neighbor_ev) / max_year_ev) if max_year_ev > 0.0 else 0.0
+
+                # Consensus bonus rewards multi-site agreement and normalized year-grid dominance.
+                cluster_bonus = self._compute_consensus_bonus(
+                    support=support,
+                    unique_families=unique_families,
+                    ev_ratio=ev_ratio,
+                    exact_ev=exact_ev,
+                    max_year_ev=max_year_ev,
+                )
+                consensus_by_year[end_yr] = (support, unique_families, cluster_bonus)
+            support, unique_families, cluster_bonus = consensus_by_year[end_yr]
 
             # Fast pre-score (without segment_correlation yet) to select best peak per reference.
             base_fast = self._score_candidate(
@@ -855,14 +977,6 @@ class CrossdateMatcher:
                 peak_z=tz,
             ) - lane.lane_penalty
 
-            # Consensus bonus rewards multi-site agreement and normalized year-grid dominance.
-            cluster_bonus = self._compute_consensus_bonus(
-                support=support,
-                unique_families=unique_families,
-                ev_ratio=ev_ratio,
-                exact_ev=exact_ev,
-                max_year_ev=max_year_ev,
-            )
             prelim_score = base_fast + cluster_bonus
 
             # Keep the strongest peak per (reference, year_bucket) so a strong
@@ -955,7 +1069,7 @@ class CrossdateMatcher:
                     proposed_end_year=proposed_end,
                     correlation=float(best.correlation),
                     t_value=float(best.t_value),
-                    p_value=float(best.p_value),
+                    p_value=calculate_pvalue(best.t_value, best.overlap),
                     overlap=int(best.overlap),
                     gleichlauf=float(best.gleichlauf),
                     segment_correlations=seg_corrs,
@@ -992,6 +1106,23 @@ class CrossdateMatcher:
                     break
             candidate.score_gap_to_next = float(candidate.composite_score - next_distinct_score)
 
+        if ranked and not species_filter:
+            # Count only other families in the same orientation. The broad
+            # +/-2 consensus also includes other taxa and related site updates.
+            winner = ranked[0]
+            family = self._normalize_reference_family(winner.reference_name)
+            other_families = {
+                self._normalize_reference_family(entry.site_name)
+                for _, entry, _, peak, _ in raw_peaks
+                if peak.position == winner.proposed_start_year
+                and peak.t_value >= CORROBORATION_MIN_T_VALUE
+                and peak.overlap >= RECOMMEND_MIN_OVERLAP
+                and entry.site_id != winner.reference_id
+                and entry.species == winner.reference_species
+                and entry.species
+            }
+            winner.corroborating_families = len(other_families - {"", family}) if family else 0
+
         return ranked
 
     def _compute_consensus_bonus(
@@ -1011,7 +1142,8 @@ class CrossdateMatcher:
         evidence_bonus = 0.28 * min(1.0, ev_ratio) + 0.10 * min(1.0, exact_ratio)
         return family_bonus + evidence_bonus
 
-    def _normalize_reference_family(self, reference_name: str) -> str:
+    @staticmethod
+    def _normalize_reference_family(reference_name: str) -> str:
         normalized = re.sub(r"[^a-z0-9]+", " ", reference_name.lower()).strip()
         tokens = [
             token
@@ -1025,7 +1157,7 @@ class CrossdateMatcher:
         sample: np.ndarray,
         reference: np.ndarray,
         offset: int,
-    ) -> tuple[Optional[np.ndarray], Optional[np.ndarray], int]:
+    ) -> tuple[np.ndarray | None, np.ndarray | None, int]:
         """
         Return aligned overlapping slices of (sample, reference), supporting partial overlaps.
 
@@ -1053,13 +1185,13 @@ class CrossdateMatcher:
         result: CorrelationResult,
         segment_consistency: float,
         entry: ReferenceManifestEntry,
-        species_filter: Optional[list[str]],
-        state_filter: Optional[list[str]],
-        sample_length: Optional[int] = None,
+        species_filter: list[str] | None,
+        state_filter: list[str] | None,
+        sample_length: int | None = None,
         peak_z: float = 0.0,
     ) -> float:
         corr_score = max(0.0, min(result.correlation, 1.0))
-        t_val = float(_finite_t(result.t_value))
+        t_val = _finite_t_scalar(float(result.t_value))
         t_score = max(0.0, min(t_val / 8.0, 1.0))
         abs_overlap_score = max(0.0, min(result.overlap / 100.0, 1.0))
         if sample_length and sample_length > 0:
@@ -1079,9 +1211,9 @@ class CrossdateMatcher:
             meta_score -= 0.05
         if not entry.state:
             meta_score -= 0.03
-        if species_filter and entry.species in [code.upper() for code in species_filter]:
+        if species_filter and entry.species in species_filter:
             meta_score += 0.02
-        if state_filter and entry.state in [code.upper() for code in state_filter]:
+        if state_filter and entry.state in state_filter:
             meta_score += 0.02
 
         composite = (
@@ -1093,6 +1225,35 @@ class CrossdateMatcher:
             + prominence_score * 0.08
         ) * edge_factor * max(0.0, meta_score)
         return composite
+
+    def _recommendation_failures(
+        self,
+        candidate: DatingCandidate,
+        *,
+        recommendation_blocked: bool = False,
+    ) -> list[str]:
+        """List the date policy checks that prevent recommending this peak."""
+        failed: list[str] = []
+        if recommendation_blocked:
+            failed.append("sparse_reference_coverage")
+        if candidate.search_lane == "all_references" and not candidate.corroborating_families:
+            failed.append("no_exact_year_same_taxon_corroboration")
+        sample_length = candidate.proposed_end_year - candidate.proposed_start_year + 1
+        checks = (
+            (candidate.composite_score >= 0.62, "composite_score_below_threshold"),
+            (candidate.correlation >= RECOMMEND_MIN_CORRELATION, "correlation_below_threshold"),
+            (candidate.t_value >= RECOMMEND_MIN_T_VALUE, "t_value_below_threshold"),
+            (candidate.overlap >= RECOMMEND_MIN_OVERLAP, "overlap_below_threshold"),
+            (
+                candidate.overlap >= RECOMMEND_MIN_OVERLAP_FRACTION * sample_length,
+                "overlap_fraction_below_threshold",
+            ),
+            (candidate.segment_consistency >= 0.5, "segment_consistency_below_threshold"),
+            (candidate.year_cluster_support >= 2, "year_consensus_support_below_threshold"),
+            (candidate.score_gap_to_next >= 0.05, "score_gap_below_threshold"),
+        )
+        failed.extend(name for passed, name in checks if not passed)
+        return failed
 
     def _candidate_rationale(
         self,
@@ -1197,18 +1358,9 @@ class CrossdateMatcher:
         return selected[:top_n]
 
     def _is_recommended(self, candidate: DatingCandidate, *, recommendation_blocked: bool = False) -> bool:
-        if recommendation_blocked:
-            return False
-        sample_length = candidate.proposed_end_year - candidate.proposed_start_year + 1
-        return bool(
-            candidate.composite_score >= 0.62
-            and candidate.correlation >= RECOMMEND_MIN_CORRELATION
-            and candidate.t_value >= RECOMMEND_MIN_T_VALUE
-            and candidate.overlap >= RECOMMEND_MIN_OVERLAP
-            and candidate.overlap >= RECOMMEND_MIN_OVERLAP_FRACTION * sample_length
-            and candidate.segment_consistency >= 0.5
-            and candidate.year_cluster_support >= 2
-            and candidate.score_gap_to_next >= 0.05
+        return not self._recommendation_failures(
+            candidate,
+            recommendation_blocked=recommendation_blocked,
         )
 
     def _determine_status(self, candidates: list[DatingCandidate], warnings: list[str]) -> str:
@@ -1237,7 +1389,7 @@ class CrossdateMatcher:
         candidates: list[DatingCandidate],
         warnings: list[str],
         diagnostics: dict,
-        material_inference: Optional[dict] = None,
+        material_inference: dict | None = None,
     ) -> DatingReport:
         return DatingReport(
             sample_name=sample_name,
@@ -1259,25 +1411,24 @@ def date_measurements(
     measurements: np.ndarray | pd.DataFrame,
     reference_dir: str | Path,
     sample_name: str = "sample",
-    has_bark_edge: bool = True,
+    has_bark_edge: bool = False,
     orientation: str = "auto",
-    species: Optional[list[str]] = None,
-    states: Optional[list[str]] = None,
+    species: list[str] | None = None,
+    states: list[str] | None = None,
     era_start: int = 1600,
     era_end: int = 1900,
 ) -> DatingReport:
+    from ..analysis import analyze_sample
+    from ..reference.tucson_parser import validate_measurement_frame
+
     if isinstance(measurements, pd.DataFrame):
-        for preferred in ("width_mm", "width"):
-            if preferred in measurements.columns:
-                values = measurements[preferred].values
-                break
-        else:
-            values = measurements.select_dtypes(include=[np.number]).iloc[:, -1].values
+        values = validate_measurement_frame(measurements)["width"].to_numpy()
     else:
         values = np.asarray(measurements)
 
     matcher = CrossdateMatcher(reference_dir=reference_dir)
-    return matcher.date_sample(
+    return analyze_sample(
+        matcher,
         values=values,
         sample_name=sample_name,
         has_bark_edge=has_bark_edge,

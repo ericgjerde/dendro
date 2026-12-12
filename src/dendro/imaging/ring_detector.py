@@ -20,11 +20,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
-from .path_sampler import _directional_gradient, _smooth_profile
+from .path_sampler import SamplePath, _directional_gradient, _smooth_profile, sample_along_path
 
 try:
     import cv2
@@ -39,7 +38,7 @@ class RingBoundary:
     position: float  # Position along the measurement path (0-1 normalized)
     pixel_position: int  # Pixel position along path
     confidence: float  # Detection confidence (0-1)
-    width_before: Optional[float] = None  # Width of ring before this boundary (mm)
+    width_before: float | None = None  # Width of ring before this boundary (mm)
 
 
 @dataclass
@@ -82,24 +81,24 @@ def detect_rings(
         raise ImportError("OpenCV (cv2) required for image processing. "
                          "Install with: pip install opencv-python")
 
-    image_path = Path(image_path)
+    if not np.isfinite(dpi) or dpi <= 0:
+        raise ValueError("DPI must be finite and positive")
+    if (
+        not np.isfinite(min_ring_width_mm)
+        or not np.isfinite(max_ring_width_mm)
+        or min_ring_width_mm <= 0
+        or max_ring_width_mm <= min_ring_width_mm
+    ):
+        raise ValueError("Ring widths must be positive and max width must exceed min width")
 
-    # Load image
-    img = cv2.imread(str(image_path), cv2.IMREAD_UNCHANGED)
-    if img is None:
-        raise ValueError(f"Could not load image: {image_path}")
-
-    # Convert to grayscale if needed
-    if len(img.shape) == 3:
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = img
-
-    # Enhance contrast
-    gray = _enhance_contrast(gray)
-
-    # Sample intensity along the path
-    profile, path_length_px = _sample_path(gray, path_points)
+    img = load_image(image_path)
+    # Analyze the native grayscale values. Scaling a 16-bit scan to 8 bits
+    # would discard precision and can change subtle ring contrast.
+    gray = preprocess_for_rings(img, enhance_contrast=False, denoise=False)
+    path = SamplePath.from_points(path_points)
+    sampled = sample_along_path(gray, path, dpi=dpi)
+    profile = sampled.intensities
+    path_length_px = sampled.path.total_length_px
 
     # Calculate path length in mm
     mm_per_pixel = 25.4 / dpi
@@ -109,8 +108,9 @@ def detect_rings(
     gradient = _calculate_gradient(profile)
 
     # Find ring boundaries (peaks in directional gradient)
-    min_ring_px = max(2, int(round(min_ring_width_mm / mm_per_pixel)))
-    max_ring_px = max(min_ring_px + 1, int(round(max_ring_width_mm / mm_per_pixel)))
+    sample_spacing_mm = float(sampled.positions_mm[1] - sampled.positions_mm[0])
+    min_ring_px = max(2, int(round(min_ring_width_mm / sample_spacing_mm)))
+    max_ring_px = max(min_ring_px + 1, int(round(max_ring_width_mm / sample_spacing_mm)))
 
     boundary_positions = _find_boundaries(
         gradient,
@@ -121,15 +121,18 @@ def detect_rings(
 
     # Convert to RingBoundary objects
     boundaries = []
-    for i, pos in enumerate(boundary_positions):
+    for pos in boundary_positions:
         boundaries.append(RingBoundary(
-            position=pos / len(profile),
+            position=float(sampled.positions_px[pos] / path_length_px),
             pixel_position=pos,
             confidence=_boundary_confidence(gradient, pos),
         ))
 
-    # Calculate ring widths
-    ring_widths = _calculate_widths(boundary_positions, mm_per_pixel)
+    # Convert boundary sample indices through the actual sampled path positions.
+    # The path may have a fractional pixel length, so index * mm_per_pixel alone
+    # would accumulate a small measurement error along long paths.
+    boundary_positions_mm = sampled.positions_mm[boundary_positions]
+    ring_widths = np.diff(boundary_positions_mm)
 
     # Assign widths to boundaries
     for i, boundary in enumerate(boundaries[:-1]):
@@ -158,28 +161,62 @@ def detect_rings(
 
 
 def _to_uint8(gray: np.ndarray) -> np.ndarray:
-    """Safely convert 8-bit, 16-bit, or floating-point grayscale arrays to uint8.
+    """Normalize numeric image values to uint8 for display or CLAHE.
 
-    uint8 input is returned unchanged. 16-bit input is stretched by the range it
-    actually uses (0.5th to 99.5th percentile, so a few hot or dead pixels do not
-    set the scale): scanners often store 10/12/14-bit data in a 16-bit file, and
-    dropping the low byte would leave only a handful of gray levels. Float input
-    is stretched by its min/max.
+    uint8 input is returned unchanged. Other numeric input is stretched by its
+    finite 0.5th to 99.5th percentiles, so a few hot or dead pixels do not set
+    the scale. Analytical ring profiles retain the source bit depth; this helper
+    is used only for rendering and the optional CLAHE preprocessing.
     """
+    gray = np.asarray(gray)
     if gray.dtype == np.uint8:
         return gray
     g = np.asarray(gray, dtype=np.float64)
-    if gray.dtype == np.uint16:
-        g_min, g_max = (float(v) for v in np.percentile(gray, (0.5, 99.5)))
-        if g_max <= g_min:
-            g_min, g_max = float(gray.min()), float(gray.max())
-    else:
-        g_min = float(np.nanmin(g))
-        g_max = float(np.nanmax(g))
+    finite = np.isfinite(g)
+    if not np.any(finite):
+        return np.zeros(g.shape, dtype=np.uint8)
+    g_min, g_max = (float(v) for v in np.percentile(g[finite], (0.5, 99.5)))
+    if g_max <= g_min:
+        g_min, g_max = float(np.min(g[finite])), float(np.max(g[finite]))
     if g_max <= g_min:
         return np.zeros(g.shape, dtype=np.uint8)
-    scaled = (g - g_min) / (g_max - g_min) * 255.0
-    return np.clip(np.rint(scaled), 0, 255).astype(np.uint8)
+    scaled = np.clip((g - g_min) / (g_max - g_min), 0.0, 1.0) * 255.0
+    scaled[~finite] = 0.0
+    return np.rint(scaled).astype(np.uint8)
+
+
+def to_grayscale(image: np.ndarray) -> np.ndarray:
+    """Convert an OpenCV BGR/BGRA or grayscale image without changing bit depth."""
+    if cv2 is None:
+        raise ImportError("OpenCV required")
+    image = np.asarray(image)
+    if image.ndim == 2:
+        return image
+    if image.ndim != 3:
+        raise ValueError("Expected a grayscale or color image array")
+    if image.shape[2] == 3:
+        return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    if image.shape[2] == 4:
+        return cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
+    raise ValueError(f"Unsupported image channel count: {image.shape[2]}")
+
+
+def to_display_image(image: np.ndarray) -> np.ndarray:
+    """Create an 8-bit image for the viewer while retaining the original scan separately."""
+    image = np.asarray(image)
+    if image.ndim == 2:
+        return _to_uint8(image)
+    if cv2 is None:
+        raise ImportError("OpenCV required")
+    if image.ndim != 3:
+        raise ValueError("Expected a grayscale or color image array")
+    if image.shape[2] == 3:
+        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    elif image.shape[2] == 4:
+        rgb = cv2.cvtColor(image, cv2.COLOR_BGRA2RGBA)
+    else:
+        raise ValueError(f"Unsupported image channel count: {image.shape[2]}")
+    return _to_uint8(rgb)
 
 
 def _enhance_contrast(gray: np.ndarray) -> np.ndarray:
@@ -209,51 +246,8 @@ def _sample_path(
     Returns:
         Tuple of (intensity profile, path length in pixels).
     """
-    if len(path_points) < 2:
-        raise ValueError("Path must have at least 2 points")
-
-    # Interpolate path to get dense sampling
-    points = np.array(path_points, dtype=np.float64)
-
-    # Calculate cumulative distance along path
-    diffs = np.diff(points, axis=0)
-    segment_lengths = np.sqrt(np.sum(diffs**2, axis=1))
-    total_length = np.sum(segment_lengths)
-
-    if total_length < 10:
-        raise ValueError("Path too short for meaningful analysis")
-
-    # Resample path at regular intervals (1 pixel spacing)
-    n_samples = int(total_length)
-    t_values = np.linspace(0, 1, n_samples)
-
-    # Cumulative distance normalized
-    cum_dist = np.concatenate([[0], np.cumsum(segment_lengths)]) / total_length
-
-    # Interpolate x and y coordinates
-    x_interp = np.interp(t_values, cum_dist, points[:, 0])
-    y_interp = np.interp(t_values, cum_dist, points[:, 1])
-
-    # Sample intensity at each point (with perpendicular averaging)
-    profile = np.zeros(n_samples)
-    height, width = image.shape[:2]
-
-    for i in range(n_samples):
-        x, y = int(x_interp[i]), int(y_interp[i])
-
-        # Ensure we're within image bounds
-        x = max(0, min(x, width - 1))
-        y = max(0, min(y, height - 1))
-
-        # Average over a small window for noise reduction
-        y1 = max(0, y - sample_width // 2)
-        y2 = min(height, y + sample_width // 2 + 1)
-        x1 = max(0, x - sample_width // 2)
-        x2 = min(width, x + sample_width // 2 + 1)
-
-        profile[i] = np.mean(image[y1:y2, x1:x2])
-
-    return profile, total_length
+    sampled = sample_along_path(image, path_points, dpi=1200, sample_width=sample_width)
+    return sampled.intensities, sampled.path.total_length_px
 
 
 def _calculate_gradient(profile: np.ndarray) -> np.ndarray:
@@ -358,7 +352,7 @@ def load_image(path: str | Path) -> np.ndarray:
     return img
 
 
-def estimate_dpi(image_path: str | Path) -> Optional[int]:
+def estimate_dpi(image_path: str | Path) -> int | None:
     """
     Try to read DPI from image metadata.
 
@@ -395,15 +389,11 @@ def preprocess_for_rings(
     if cv2 is None:
         raise ImportError("OpenCV required")
 
-    # Convert to grayscale
-    if len(image.shape) == 3:
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = image.copy()
+    gray = to_grayscale(image)
 
     # Denoise
     if denoise:
-        gray = cv2.fastNlMeansDenoising(gray, h=10)
+        gray = cv2.fastNlMeansDenoising(_to_uint8(gray), h=10)
 
     # Enhance contrast
     if enhance_contrast:

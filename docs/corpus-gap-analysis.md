@@ -1,6 +1,6 @@
 # Corpus Gap Analysis
 
-Snapshot date: 2026-04-04
+This historical snapshot is from 4 April 2026. See the [December 2026 validation results](validation-results.md) for the current policy and fixed-era family holdouts.
 
 Command used:
 

@@ -43,6 +43,8 @@ htmlcov/
 # Data directories (user data, not tracked)
 data/reference/*
 data/samples/
+data/local_validation/
+data/validation_crn/**/.dendro-reference-manifest.json
 !data/reference/.dendro-reference-manifest.json
 
 # Jupyter
@@ -68,4 +70,3 @@ Thumbs.db
 !.beads/issues.jsonl
 !.beads/interactions.jsonl
 !.beads/metadata.json
-uv.lock

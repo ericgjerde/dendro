@@ -4,11 +4,11 @@ Interactive measurement viewer with durable session export.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 import json
 import os
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Callable, Optional
 
 import numpy as np
 
@@ -38,6 +38,8 @@ class MeasurementSession:
     warnings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     is_finalized: bool = False
+    schema_version: int = 2
+    ring_boundaries_mm: list[float] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         payload = asdict(self)
@@ -55,11 +57,13 @@ class MeasurementViewer:
         self,
         image_path: str | Path,
         dpi: int = 1200,
-        on_complete: Optional[Callable[[np.ndarray], None]] = None,
-        session_output: Optional[str | Path] = None,
+        on_complete: Callable[[np.ndarray], None] | None = None,
+        session_output: str | Path | None = None,
     ):
         if not HAS_MATPLOTLIB:
             raise ImportError("Matplotlib required. Install with: pip install matplotlib")
+        if not np.isfinite(dpi) or dpi <= 0:
+            raise ValueError("DPI must be finite and positive")
 
         self.image_path = Path(image_path)
         self.dpi = dpi
@@ -75,6 +79,7 @@ class MeasurementViewer:
         self.path_markers = None
         self.ring_marker_artists: list = []
         self.profile = np.array([])
+        self.profile_positions_mm = np.array([], dtype=np.float64)
         self.path_coords = np.empty((0, 2))
 
     def show(self):
@@ -92,22 +97,24 @@ class MeasurementViewer:
     def _check_interactive_backend(self):
         backend = matplotlib.get_backend().lower()
         if backend == "agg":
-            raise RuntimeError("Interactive measurement requires a GUI matplotlib backend.")
+            raise RuntimeError(
+                "Interactive scan review cannot open with Matplotlib's Agg backend. "
+                "Run `dendro measure` in a desktop session with a GUI backend "
+                "(such as TkAgg or QtAgg); headless servers and CI cannot review scans. "
+                "If MPLBACKEND is set to Agg, unset it before launching the command."
+            )
         if os.name != "nt" and "linux" in os.sys.platform and not os.environ.get("DISPLAY"):
-            raise RuntimeError("Interactive measurement requires a display server on Linux.")
+            raise RuntimeError(
+                "Interactive scan review requires a Linux display server. "
+                "Run `dendro measure` from a desktop session, or connect a display "
+                "and set DISPLAY before launching it; headless servers and CI cannot review scans."
+            )
 
     def _load_image(self):
-        try:
-            import cv2
+        from .ring_detector import load_image, to_display_image
 
-            img = cv2.imread(str(self.image_path), cv2.IMREAD_COLOR)
-            if img is None:
-                raise ValueError(f"Could not load image: {self.image_path}")
-            self.image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        except ImportError:
-            from PIL import Image
-
-            self.image = np.array(Image.open(self.image_path))
+        self.raw_image = load_image(self.image_path)
+        self.image = to_display_image(self.raw_image)
 
     def _setup_figure(self):
         self.fig = plt.figure(figsize=(14, 8))
@@ -175,7 +182,7 @@ class MeasurementViewer:
             )
         self.fig.canvas.draw_idle()
 
-    def _on_click(self, event: "MouseEvent"):
+    def _on_click(self, event: MouseEvent):
         if event.inaxes != self.ax_image or event.xdata is None or event.ydata is None:
             return
 
@@ -200,16 +207,21 @@ class MeasurementViewer:
                 self.session.ring_boundaries_px.remove(nearest)
             self._update_ring_display()
 
-    def _on_key(self, event: "KeyEvent"):
+    def _on_key(self, event: KeyEvent):
         if event.key == "escape":
             plt.close(self.fig)
             return
 
         if self.mode == "path":
             if event.key == "enter" and len(self.session.path_points) >= 2:
+                try:
+                    self._compute_profile()
+                except ValueError as exc:
+                    self.session.warnings.append(f"Cannot analyze measurement path: {exc}")
+                    self._update_instructions()
+                    return
                 self.mode = "rings"
                 self.ax_image.set_title("Ring review mode: adjust boundaries, then press ENTER")
-                self._compute_profile()
                 self._update_instructions()
             return
 
@@ -268,17 +280,14 @@ class MeasurementViewer:
         from .path_sampler import SamplePath, sample_along_path
         from .ring_detector import preprocess_for_rings
 
-        try:
-            import cv2
-
-            gray = cv2.cvtColor(self.image, cv2.COLOR_RGB2GRAY)
-            gray = preprocess_for_rings(gray)
-        except ImportError:
-            gray = np.mean(self.image, axis=2).astype(np.uint8)
+        # Analyze the original scan. The display image is normalized for viewing
+        # and can lose information from 10/12/14-bit TIFF scans.
+        gray = preprocess_for_rings(self.raw_image, enhance_contrast=False, denoise=False)
 
         path = SamplePath.from_points(self.session.path_points)
         sample = sample_along_path(gray, path, self.dpi)
         self.profile = sample.intensities
+        self.profile_positions_mm = sample.positions_mm
         self.path_coords = path.interpolate(len(self.profile))
         self.session.warnings = self._profile_warnings(sample.intensities, path.to_mm(self.dpi))
         self._update_ring_display()
@@ -292,18 +301,17 @@ class MeasurementViewer:
             self.ax_profile.set_ylabel("Intensity")
             return
 
-        mm_per_px = 25.4 / self.dpi
-        positions_mm = np.arange(len(self.profile)) * mm_per_px
+        positions_mm = self._profile_positions_mm()
         self.ax_profile.plot(positions_mm, self.profile, "b-", linewidth=0.6)
         for pos in self.session.ring_boundaries_px:
             if 0 <= pos < len(self.profile):
-                self.ax_profile.axvline(pos * mm_per_px, color="red", alpha=0.5)
+                self.ax_profile.axvline(positions_mm[pos], color="red", alpha=0.5)
         ring_count = max(0, len(self.session.ring_boundaries_px) - 1)
         self.ax_profile.set_title(f"Intensity profile ({ring_count} rings)")
         self.ax_profile.set_xlabel("Position (mm)")
         self.ax_profile.set_ylabel("Intensity")
 
-    def _click_to_path_position(self, x: int, y: int) -> Optional[int]:
+    def _click_to_path_position(self, x: int, y: int) -> int | None:
         if not self.path_coords.size:
             return None
         distances = np.sqrt((self.path_coords[:, 0] - x) ** 2 + (self.path_coords[:, 1] - y) ** 2)
@@ -315,12 +323,13 @@ class MeasurementViewer:
         from .ring_detector import _calculate_gradient, _find_boundaries
 
         gradient = _calculate_gradient(self.profile)
-        mm_per_px = 25.4 / self.dpi
-        min_ring_px = max(3, int(0.2 / mm_per_px))
+        positions_mm = self._profile_positions_mm()
+        sample_spacing_mm = float(np.median(np.diff(positions_mm)))
+        min_ring_px = max(3, int(round(0.2 / sample_spacing_mm)))
         boundaries = _find_boundaries(
             gradient,
             min_distance=min_ring_px,
-            max_distance=max(min_ring_px + 1, int(10.0 / mm_per_px)),
+            max_distance=max(min_ring_px + 1, int(round(10.0 / sample_spacing_mm))),
             # A sensitivity, not a cutoff: 0.7 gives a peak cutoff of 0.2 of the
             # strongest boundary, the cutoff this viewer used when the argument
             # was still a threshold (0.4 * 0.5).
@@ -339,18 +348,34 @@ class MeasurementViewer:
             warnings.append("Low profile contrast may reduce ring detection quality")
         return warnings
 
+    def _profile_positions_mm(self) -> np.ndarray:
+        """Return real path-distance coordinates, with compatibility for manual sessions."""
+        positions = getattr(self, "profile_positions_mm", np.array([], dtype=np.float64))
+        if len(positions) == len(self.profile):
+            return positions
+        return np.arange(len(self.profile), dtype=np.float64) * (25.4 / self.dpi)
+
     def _finalize(self):
         if len(self.session.ring_boundaries_px) < 2:
             self.session.warnings.append("Need at least 2 boundaries to export measurements.")
             self._update_instructions()
             return
 
-        boundaries_px = np.asarray(self.session.ring_boundaries_px, dtype=np.float64)
-        mm_per_px = 25.4 / self.dpi
-        boundaries_mm = boundaries_px * mm_per_px
+        boundaries_px = np.asarray(self.session.ring_boundaries_px, dtype=np.int64)
+        if (
+            np.any(boundaries_px < 0)
+            or np.any(boundaries_px >= len(self.profile))
+            or np.any(np.diff(boundaries_px) <= 0)
+        ):
+            self.session.warnings.append("Ring boundaries must be ordered, unique, and inside the sampled path.")
+            self._update_instructions()
+            return
+        boundaries_mm = self._profile_positions_mm()[boundaries_px]
         widths_bark_to_pith = np.diff(boundaries_mm)
         exported_widths = widths_bark_to_pith[::-1]
 
+        self.session.ring_boundaries_mm = boundaries_mm.tolist()
+        self.session.schema_version = 2
         qc_warnings = list(self.session.warnings)
         if len(widths_bark_to_pith) < 30:
             qc_warnings.append("Fewer than 30 rings exported; analysis may be inconclusive")
@@ -382,7 +407,7 @@ class MeasurementViewer:
 def interactive_measure(
     image_path: str | Path,
     dpi: int = 1200,
-    session_output: Optional[str | Path] = None,
+    session_output: str | Path | None = None,
 ) -> np.ndarray:
     result: list[np.ndarray] = []
 

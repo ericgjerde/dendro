@@ -12,7 +12,6 @@ from dendro.crossdating.matcher import RECOMMEND_MIN_T_VALUE, CrossdateMatcher
 from dendro.reference.chronology_index import ChronologyIndex, MasterChronology, ReferenceManifestEntry
 from dendro.reference.tucson_parser import parse_rwl_file
 
-
 REF_DIR = Path(__file__).parent.parent / "data" / "reference"
 SKIP_IF_NO_DATA = pytest.mark.skipif(
     not REF_DIR.exists() or not any(REF_DIR.rglob("*.rwl")),
@@ -202,6 +201,7 @@ def test_era_filter_finds_in_era_match_even_with_stronger_out_of_era_peak(detren
 def test_partial_overlap_computes_segment_consistency():
     """Partial edge overlap must still compute segment correlations instead of returning 0."""
     import numpy as np
+
     from dendro.reference.chronology_index import ChronologyIndex, MasterChronology, ReferenceManifestEntry
 
     rng = np.random.default_rng(77)
@@ -252,6 +252,7 @@ def test_partial_overlap_computes_segment_consistency():
 def test_distinct_year_score_gap_does_not_penalize_multi_site_agreement():
     """Two sites agreeing on the same year must not collapse score_gap_to_next to 0."""
     import numpy as np
+
     from dendro.reference.chronology_index import ChronologyIndex, MasterChronology, ReferenceManifestEntry
 
     rng = np.random.default_rng(99)
@@ -497,3 +498,26 @@ def test_recommended_candidate_rationale_never_says_not_secure():
     for candidate in report.candidates:
         if any("not secure" in text for text in candidate.rationale):
             assert candidate.t_value < RECOMMEND_MIN_T_VALUE
+
+
+@pytest.mark.parametrize(("alternate_name", "alternate_species", "expected"), [
+    ("Other Forest", "TSCA", "recommended"),
+    ("Other Forest", "PIRI", "ranked"),
+    ("First Forest Recollection", "TSCA", "ranked"),
+])
+def test_unrestricted_requires_exact_same_taxon_from_second_family(
+    alternate_name, alternate_species, expected,
+):
+    rng = np.random.default_rng(17)
+    signal = rng.normal(size=180)
+    first = _synthetic_entry("AA01", "First Forest", 1700, signal)
+    other = _synthetic_entry("AA02", alternate_name, 1700, signal + rng.normal(0, 0.08, 180))
+    other.species = alternate_species
+    matcher = _matcher_for(first, other)
+    for _ in range(2):
+        report = matcher.date_sample(signal[40:140], orientation="oldest_to_newest", top_n=1)
+        assert report.status == expected
+        assert report.best_candidate.outer_ring_year == 1839
+        assert report.best_candidate.corroborating_families == (1 if expected == "recommended" else 0)
+        failures = report.diagnostics["failed_recommendation_criteria"]
+        assert ("no_exact_year_same_taxon_corroboration" in failures) == (expected == "ranked")

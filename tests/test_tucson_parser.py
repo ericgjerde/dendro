@@ -1,17 +1,17 @@
 """Tests for Tucson format parser."""
 
+import tempfile
+from pathlib import Path
+
 import numpy as np
 import pytest
-from io import StringIO
-from pathlib import Path
-import tempfile
 
 from dendro.reference.tucson_parser import (
-    parse_crn_file,
-    parse_rwl_file,
-    _parse_rwl_line,
     RingWidthSeries,
     RWLFile,
+    _parse_rwl_line,
+    parse_crn_file,
+    parse_rwl_file,
 )
 
 

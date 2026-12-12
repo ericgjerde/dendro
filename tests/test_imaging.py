@@ -1,11 +1,19 @@
 """Regression tests for imaging ring detection, Tucson export, and index integrity."""
 
+import json
 from pathlib import Path
+
 import numpy as np
 import pytest
 
 from dendro.imaging import path_sampler, ring_detector
-from dendro.imaging.path_sampler import ProfileSample, SamplePath, profile_to_ring_positions, widths_to_tucson
+from dendro.imaging.path_sampler import (
+    ProfileSample,
+    SamplePath,
+    profile_to_ring_positions,
+    sample_along_path,
+    widths_to_tucson,
+)
 from dendro.imaging.ring_detector import _calculate_gradient, _enhance_contrast, _find_boundaries
 from dendro.reference.chronology_index import ChronologyIndex
 from dendro.reference.tucson_parser import parse_rwl_file
@@ -83,6 +91,112 @@ def test_profile_to_ring_positions_does_not_double_count():
     _assert_near_multiples(boundaries_mm / (25.4 / sample.dpi), 60)
     assert len(widths_mm) == 10
     np.testing.assert_allclose(widths_mm, 60 * 25.4 / sample.dpi, atol=2 * 25.4 / sample.dpi)
+
+
+def test_sample_along_path_preserves_fractional_distance_and_16bit_intensity():
+    image = np.full((32, 32), 4096, dtype=np.uint16)
+    image[10:21, 10:21] = 8192
+    sample = sample_along_path(image, [(3, 4), (23, 14)], dpi=2400)
+
+    assert sample.intensities.dtype == np.float64
+    assert sample.positions_mm[0] == 0
+    np.testing.assert_allclose(sample.positions_px[-1], np.sqrt(500), rtol=0, atol=1e-12)
+    np.testing.assert_allclose(sample.positions_mm[-1], np.sqrt(500) * 25.4 / 2400, rtol=0, atol=1e-12)
+    assert np.min(sample.intensities) >= 4096
+    assert np.max(sample.intensities) > 4096
+
+
+def test_sample_along_path_matches_clipped_square_averages():
+    image = np.arange(30 * 35, dtype=np.uint16).reshape(30, 35)
+    points = [(0, 0), (12, 9)]
+    sample_width = 4
+    sample = sample_along_path(image, points, dpi=1200, sample_width=sample_width)
+    half_width = sample_width // 2
+    expected = []
+    for x, y in np.trunc(sample.path.interpolate(len(sample.intensities))).astype(int):
+        patch = image[
+            max(0, y - half_width) : min(image.shape[0], y + half_width + 1),
+            max(0, x - half_width) : min(image.shape[1], x + half_width + 1),
+        ]
+        expected.append(np.mean(patch))
+
+    np.testing.assert_allclose(sample.intensities, expected)
+
+
+@pytest.mark.parametrize(
+    "points",
+    [
+        [(5, 5), (5, 5)],
+        [(-1, 0), (5, 5)],
+        [(5, 5), (20, 5)],
+    ],
+)
+def test_sample_along_path_rejects_invalid_or_out_of_bounds_paths(points):
+    with pytest.raises(ValueError):
+        sample_along_path(np.ones((20, 20), dtype=np.uint16), points, dpi=1200)
+
+
+def test_sample_along_path_rejects_invalid_dpi_and_image():
+    image = np.ones((20, 20), dtype=np.uint8)
+    with pytest.raises(ValueError, match="DPI"):
+        sample_along_path(image, [(1, 1), (15, 15)], dpi=0)
+    with pytest.raises(ValueError, match="grayscale"):
+        sample_along_path(np.ones((20, 20, 3), dtype=np.uint8), [(1, 1), (15, 15)])
+    with pytest.raises(ValueError, match="empty"):
+        sample_along_path(np.empty((0, 0), dtype=np.uint8), [(1, 1), (15, 15)])
+
+
+def test_load_image_rejects_invalid_path(tmp_path: Path):
+    with pytest.raises(ValueError, match="Could not load image"):
+        ring_detector.load_image(tmp_path / "missing.tif")
+
+
+def test_viewer_reports_actionable_headless_backend_error(monkeypatch):
+    from dendro.imaging import viewer as viewer_module
+
+    viewer = viewer_module.MeasurementViewer("scan.tif")
+    monkeypatch.setattr(viewer_module.matplotlib, "get_backend", lambda: "agg")
+    with pytest.raises(RuntimeError, match="desktop session"):
+        viewer._check_interactive_backend()
+
+
+def test_viewer_keeps_user_in_path_mode_for_zero_length_path():
+    from dendro.imaging import viewer as viewer_module
+
+    viewer = viewer_module.MeasurementViewer("scan.tif")
+    viewer.image = np.zeros((20, 20), dtype=np.uint8)
+    viewer.raw_image = np.zeros((20, 20), dtype=np.uint16)
+    viewer.session = viewer_module.MeasurementSession(
+        image_path="scan.tif",
+        dpi=1200,
+        image_shape=(20, 20),
+        path_points=[(10, 10), (10, 10)],
+    )
+    viewer._setup_figure()
+    event = viewer_module.KeyEvent("key_press_event", viewer.fig.canvas, key="enter")
+
+    viewer._on_key(event)
+
+    assert viewer.mode == "path"
+    assert any("Cannot analyze measurement path" in warning for warning in viewer.session.warnings)
+    viewer_module.plt.close(viewer.fig)
+
+
+def test_measure_cli_reports_actionable_headless_backend_error(tmp_path: Path, monkeypatch):
+    from click.testing import CliRunner
+
+    from dendro.cli.main import cli
+    from dendro.imaging import viewer as viewer_module
+
+    scan_path = tmp_path / "scan.tif"
+    scan_path.touch()
+    monkeypatch.setattr(viewer_module.matplotlib, "get_backend", lambda: "agg")
+
+    result = CliRunner().invoke(cli, ["measure", str(scan_path)])
+
+    assert result.exit_code == 1
+    assert "Run `dendro measure` in a desktop session" in result.output
+    assert "headless servers and CI cannot review scans" in result.output
 
 
 def test_sensitivity_increases_detected_boundaries():
@@ -214,6 +328,70 @@ def test_enhance_contrast_handles_16bit_without_wraparound():
     enhanced = _enhance_contrast(two_level)
     assert enhanced.dtype == np.uint8
     assert enhanced[:, 40:].mean() > enhanced[:, :24].mean()
+
+
+def test_viewer_and_batch_detect_low_range_16bit_tiff_and_export_same_profile(tmp_path: Path):
+    cv2 = pytest.importorskip("cv2")
+    from dendro.imaging.viewer import MeasurementSession, MeasurementViewer
+
+    # The ring contrast is real but uses a small part of the uint16 container.
+    ring = np.linspace(220, 44, 40, endpoint=False, dtype=np.float64).astype(np.uint16)
+    profile = np.tile(ring, 12)
+    image = np.tile(profile, (120, 1))
+    scan_path = tmp_path / "sample.2.tif"
+    assert cv2.imwrite(str(scan_path), image)
+
+    path_points = [(0, 60), (image.shape[1] - 1, 60)]
+    batch = ring_detector.detect_rings(scan_path, path_points, dpi=1200, sensitivity=0.7)
+
+    exported: list[np.ndarray] = []
+    session_path = tmp_path / "sample.2.session.json"
+    viewer = MeasurementViewer(
+        scan_path,
+        dpi=1200,
+        on_complete=exported.append,
+        session_output=session_path,
+    )
+    viewer._load_image()
+    assert viewer.raw_image.dtype == np.uint16
+    assert viewer.image.dtype == np.uint8
+    viewer.session = MeasurementSession(
+        image_path=str(scan_path),
+        dpi=viewer.dpi,
+        image_shape=tuple(viewer.raw_image.shape[:2]),
+        path_points=path_points,
+    )
+    viewer._setup_figure()
+    viewer._compute_profile()
+    np.testing.assert_array_equal(viewer.profile, batch.profile)
+    assert float(np.ptp(viewer.profile)) > 100
+
+    viewer._auto_detect_rings()
+    np.testing.assert_array_equal(viewer.session.ring_boundaries_px, [b.pixel_position for b in batch.boundaries])
+    # Simulate a reviewer marking the two path ends, then finalize and save.
+    viewer.session.ring_boundaries_px = sorted(
+        {0, len(viewer.profile) - 1, *viewer.session.ring_boundaries_px}
+    )
+    viewer._finalize()
+
+    assert session_path.exists()
+    assert viewer.session.is_finalized is True
+    assert len(exported) == 1
+    assert len(exported[0]) == len(viewer.session.ring_boundaries_px) - 1
+    assert viewer.session.schema_version == 2
+    np.testing.assert_array_equal(
+        viewer.session.ring_boundaries_mm,
+        viewer.profile_positions_mm[viewer.session.ring_boundaries_px],
+    )
+    np.testing.assert_allclose(exported[0], viewer.session.exported_widths_mm_oldest_to_newest)
+    saved = json.loads(session_path.read_text())
+    assert saved["schema_version"] == 2
+    np.testing.assert_array_equal(
+        saved["ring_boundaries_mm"],
+        viewer.profile_positions_mm[viewer.session.ring_boundaries_px],
+    )
+    assert saved["dpi"] == 1200
+    np.testing.assert_allclose(saved["exported_widths_mm_oldest_to_newest"], exported[0])
 
 
 @pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, -0.5])

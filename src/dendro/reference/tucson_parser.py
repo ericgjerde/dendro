@@ -16,11 +16,11 @@ Format specification:
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -59,10 +59,10 @@ class Chronology:
     end_year: int
     values: np.ndarray  # Indexed values (typically scaled to 1000 = 1.0)
     sample_depth: np.ndarray  # Number of samples per year
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    elevation: Optional[float] = None
-    state: Optional[str] = None
+    latitude: float | None = None
+    longitude: float | None = None
+    elevation: float | None = None
+    state: str | None = None
 
     @property
     def years(self) -> np.ndarray:
@@ -117,14 +117,14 @@ def parse_rwl_file(filepath: str | Path) -> RWLFile:
     """
     filepath = Path(filepath)
 
-    with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+    with open(filepath, encoding="utf-8", errors="replace") as f:
         lines = f.readlines()
 
     rwl = RWLFile()
     rwl.metadata["filename"] = filepath.name
 
     # Collect raw parsed lines per series first so we know each series' stop marker.
-    raw_lines_by_series: dict[str, list[tuple[int, list[Optional[int]]]]] = {}
+    raw_lines_by_series: dict[str, list[tuple[int, list[int | None]]]] = {}
 
     for line in lines:
         line = line.rstrip("\n\r")
@@ -179,7 +179,7 @@ def parse_rwl_file(filepath: str | Path) -> RWLFile:
     return rwl
 
 
-def _parse_rwl_line(line: str) -> tuple[str, int, list[Optional[int]], bool] | None:
+def _parse_rwl_line(line: str) -> tuple[str, int, list[int | None], bool] | None:
     """
     Parse a single line of an RWL file.
 
@@ -213,12 +213,12 @@ def _parse_rwl_line(line: str) -> tuple[str, int, list[Optional[int]], bool] | N
     except (ValueError, IndexError):
         return None
 
-    values: list[Optional[int]] = []
+    values: list[int | None] = []
     is_end = False
 
     for pos in range(12, len(line), 6):
         val_str = line[pos:pos + 6].strip()
-        val: Optional[int] = None
+        val: int | None = None
         if val_str:
             try:
                 val = int(val_str)
@@ -242,10 +242,10 @@ _CRN_INT_FIELD = re.compile(r" *-?\d+")
 _CRN_MISSING_VALUES = {9990, -999}
 
 # One CRN slot: (index value, sample depth), or None for padding/missing.
-_CRNSlot = Optional[tuple[int, int]]
+type _CRNSlot = tuple[int, int] | None
 
 
-def _parse_crn_data_line(line: str, id_width: int) -> Optional[tuple[str, int, list[_CRNSlot], bool]]:
+def _parse_crn_data_line(line: str, id_width: int) -> tuple[str, int, list[_CRNSlot], bool] | None:
     """
     Split a CRN line under a fixed-column layout (``id_width`` is 6 or 8).
 
@@ -301,7 +301,7 @@ def _parse_crn_data_line(line: str, id_width: int) -> Optional[tuple[str, int, l
     return line_id, int(year_field), slots, clean
 
 
-def _score_crn_layout(lines: list[str], id_width: int) -> Optional[tuple[int, int, int]]:
+def _score_crn_layout(lines: list[str], id_width: int) -> tuple[int, int, int] | None:
     """
     Score how well a fixed-column layout explains the data lines of a file.
 
@@ -324,7 +324,7 @@ def _score_crn_layout(lines: list[str], id_width: int) -> Optional[tuple[int, in
     return decade_steps, clean_lines, len(parsed)
 
 
-def _detect_crn_layout(lines: list[str]) -> Optional[tuple[int, int]]:
+def _detect_crn_layout(lines: list[str]) -> tuple[int, int] | None:
     """
     Detect the CRN fixed-column layout from all data lines of a file.
 
@@ -337,7 +337,7 @@ def _detect_crn_layout(lines: list[str]) -> Optional[tuple[int, int]]:
     decade per line, and whose value/depth pairs are well formed, wins; the
     standard 6-char layout wins ties.
     """
-    best: Optional[tuple[tuple[int, int, int], int]] = None
+    best: tuple[tuple[int, int, int], int] | None = None
     for id_width in (6, 8):
         score = _score_crn_layout(lines, id_width)
         if score is not None and (best is None or score > best[0]):
@@ -347,7 +347,7 @@ def _detect_crn_layout(lines: list[str]) -> Optional[tuple[int, int]]:
     return best[1], best[1] + 4
 
 
-def _crn_header_site_id(lines: list[str], id_width: int) -> Optional[str]:
+def _crn_header_site_id(lines: list[str], id_width: int) -> str | None:
     """
     Site ID from the Tucson header lines that precede the data.
 
@@ -373,14 +373,14 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
     """
     filepath = Path(filepath)
 
-    with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+    with open(filepath, encoding="utf-8", errors="replace") as f:
         lines = [line.rstrip("\n\r") for line in f.readlines()]
 
     metadata = _parse_crn_header(lines)
 
     year_to_val: dict[int, float] = {}
     year_to_depth: dict[int, int] = {}
-    data_line_id: Optional[str] = None
+    data_line_id: str | None = None
 
     layout = _detect_crn_layout(lines)
     if layout is None:
@@ -478,66 +478,251 @@ def _parse_crn_header(lines: list[str]) -> dict:
 
 
 def load_measurements_csv(filepath: str | Path) -> pd.DataFrame:
-    """
-    Load ring width measurements from a CSV file.
-
-    Expected CSV format:
-    - Column 'year' or first column: measurement year (optional)
-    - Column 'width' or second column: ring width in mm or 0.01mm
-
-    If years are not provided, they are assigned sequentially from 1.
-
-    Args:
-        filepath: Path to CSV file
-
-    Returns:
-        DataFrame with 'year' and 'width' columns
-    """
+    """Read widths without silently removing unindexed gaps or renaming duplicate columns."""
     filepath = Path(filepath)
-    df = pd.read_csv(filepath)
+    with filepath.open(encoding="utf-8-sig", newline="") as stream:
+        headings = next(csv.reader(stream), [])
+        if not headings:
+            raise ValueError(f"Missing measurement CSV header in {filepath}")
+        stream.seek(0)
+        # Pandas auto-renames duplicate headings. Validate the original names instead.
+        df = pd.read_csv(stream, skip_blank_lines=False)
+    if len(headings) != len(df.columns) or not isinstance(df.index, pd.RangeIndex):
+        raise ValueError(f"Unexpected column count in {filepath}")
+    df.columns = headings
+    return validate_measurement_frame(df, filepath)
 
-    df.columns = df.columns.str.lower().str.strip()
 
-    if "year" not in df.columns:
-        if len(df.columns) >= 2:
-            first_col = df.iloc[:, 0]
-            if first_col.dtype in [np.int64, np.float64] and first_col.min() > 1000:
-                df = df.rename(columns={df.columns[0]: "year"})
-            else:
-                df["year"] = range(1, len(df) + 1)
-        else:
-            df["year"] = range(1, len(df) + 1)
+def validate_measurement_frame(frame: pd.DataFrame, filepath: Path = Path("measurements")) -> pd.DataFrame:
+    """Validate widths and any supplied coordinates, leaving the caller's frame intact."""
+    df = frame.copy()
+    df.columns = [str(column).strip().lower() for column in df.columns]
+    if any(not column for column in df.columns) or df.columns.duplicated().any():
+        raise ValueError(f"Invalid measurement CSV header in {filepath}: column names must be unique and non-empty")
+    if "width" in df.columns and "width_mm" in df.columns:
+        raise ValueError(f"Ambiguous width columns in {filepath}: choose width or width_mm")
 
     if "width" not in df.columns:
         if "width_mm" in df.columns:
             df = df.rename(columns={"width_mm": "width"})
-            return df[
-                [col for col in ["year", "calendar_year", "ring_index", "width"] if col in df.columns]
-            ].dropna(subset=["width"])
-        for col in df.columns:
-            if col not in {"year", "calendar_year", "ring_index"} and df[col].dtype in [np.int64, np.float64]:
-                df = df.rename(columns={col: "width"})
-                break
+        else:
+            coordinate_columns = {"year", "calendar_year", "ring_index"}
+            width_columns = [column for column in df.columns if column not in coordinate_columns]
+            if len(width_columns) == 1:
+                df = df.rename(columns={width_columns[0]: "width"})
 
     if "width" not in df.columns:
-        raise ValueError("Could not identify ring width column in CSV")
+        raise ValueError(f"Could not identify ring width column in {filepath}")
+    if df.empty:
+        raise ValueError(f"No measurement rows found in {filepath}")
+
+    # Keep each source row in place. A blank width is an unknown ring at that
+    # index and must not shift every later ring toward the pith.
+    raw_widths = df["width"]
+    widths = pd.to_numeric(raw_widths, errors="coerce")
+    invalid_width = raw_widths.notna() & raw_widths.astype(str).str.strip().ne("") & widths.isna()
+    if invalid_width.any():
+        row = int(np.flatnonzero(invalid_width.to_numpy())[0]) + 2
+        raise ValueError(f"Invalid ring width in {filepath} at CSV row {row}")
+    if np.isinf(widths.to_numpy(dtype=np.float64)).any():
+        row = int(np.flatnonzero(np.isinf(widths.to_numpy(dtype=np.float64)))[0]) + 2
+        raise ValueError(f"Non-finite ring width in {filepath} at CSV row {row}")
+    if (widths.dropna() < 0).any():
+        row = int(np.flatnonzero((widths < 0).fillna(False).to_numpy())[0]) + 2
+        raise ValueError(f"Negative ring width in {filepath} at CSV row {row}")
+    df["width"] = widths.astype(np.float64)
+
+    if "ring_index" in df.columns:
+        indices = _measurement_coordinates(df["ring_index"], "ring_index", filepath)
+        expected = np.arange(1, len(df) + 1, dtype=np.int64)
+        if not np.array_equal(indices, expected):
+            bad = int(np.flatnonzero(indices != expected)[0])
+            raise ValueError(
+                f"Ring indices in {filepath} must be consecutive from 1; "
+                f"CSV row {bad + 2} has index {indices[bad]} instead of {expected[bad]}"
+            )
+
+    # Calendar coordinates, when included, must be one year apart and unique.
+    # Width gaps remain valid because their year and ring index still identify
+    # the missing observation's position.
+    validated_years: dict[str, np.ndarray] = {}
+    for column in ("calendar_year", "year"):
+        if column not in df.columns:
+            continue
+        calendar_years = _measurement_coordinates(df[column], column, filepath)
+        validated_years[column] = calendar_years
+        if len(calendar_years) > 1 and not np.all(np.diff(calendar_years) == 1):
+            bad = int(np.flatnonzero(np.diff(calendar_years) != 1)[0])
+            raise ValueError(
+                f"{column} values in {filepath} must be unique and consecutive; "
+                f"CSV rows {bad + 2} and {bad + 3} are {calendar_years[bad]} and {calendar_years[bad + 1]}"
+            )
+    if "calendar_year" in validated_years and "year" in validated_years:
+        if not np.array_equal(validated_years["calendar_year"], validated_years["year"]):
+            raise ValueError(f"year and calendar_year columns disagree in {filepath}")
+
+    if "year" not in df.columns:
+        if "calendar_year" in df.columns:
+            df["year"] = df["calendar_year"]
+        else:
+            df["year"] = np.arange(1, len(df) + 1, dtype=np.int64)
 
     keep = [col for col in ["year", "calendar_year", "ring_index", "width"] if col in df.columns]
-    if "year" not in keep:
-        df["year"] = range(1, len(df) + 1)
-        keep = [col for col in ["year", "calendar_year", "ring_index", "width"] if col in df.columns]
-    return df[keep].dropna(subset=["width"])
+    return df[keep]
+
+
+def _measurement_coordinates(values: pd.Series, name: str, filepath: Path) -> np.ndarray:
+    numeric = pd.to_numeric(values, errors="coerce").to_numpy(dtype=np.float64)
+    if not np.isfinite(numeric).all() or not np.equal(numeric, np.floor(numeric)).all():
+        row = int(np.flatnonzero(~np.isfinite(numeric) | (numeric != np.floor(numeric)))[0]) + 2
+        raise ValueError(f"Invalid {name} in {filepath} at CSV row {row}: expected an integer")
+    if (np.abs(numeric) > 10_000_000).any():
+        raise ValueError(f"Invalid {name} in {filepath}: coordinate is outside a supported range")
+    return numeric.astype(np.int64)
 
 
 def load_measurement_session(filepath: str | Path) -> pd.DataFrame:
     """Load canonical widths from a saved measurement session JSON file."""
-    payload = json.loads(Path(filepath).read_text())
+    filepath = Path(filepath)
+    try:
+        payload = json.loads(filepath.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read measurement session {filepath}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ValueError(f"Invalid measurement session {filepath}: expected a JSON object")
+
+    schema_version = payload.get("schema_version", 1)
+    if (
+        isinstance(schema_version, bool)
+        or not isinstance(schema_version, int)
+        or schema_version not in (1, 2)
+    ):
+        raise ValueError(
+            f"Measurement session {filepath} has unsupported schema version "
+            f"{schema_version!r}; expected 1 or 2"
+        )
+
     widths = payload.get("exported_widths_mm_oldest_to_newest", [])
-    if not widths:
+    if not isinstance(widths, list) or not widths:
         raise ValueError("Measurement session does not contain exported widths")
+    export_orientation = payload.get("export_orientation")
+    if export_orientation is not None and export_orientation != "oldest_to_newest":
+        raise ValueError(
+            f"Measurement session {filepath} has unsupported export orientation "
+            f"{export_orientation!r}; expected 'oldest_to_newest'"
+        )
+    if payload.get("is_finalized") is False:
+        raise ValueError(f"Measurement session {filepath} is not finalized")
+    measured_orientation = payload.get("measured_orientation")
+    if measured_orientation is not None and measured_orientation != "bark_to_pith":
+        raise ValueError(
+            f"Measurement session {filepath} has unsupported measured orientation "
+            f"{measured_orientation!r}; expected 'bark_to_pith'"
+        )
+    measurement_count = payload.get("measurement_count")
+    if measurement_count is not None and measurement_count != len(widths):
+        raise ValueError(
+            f"Measurement session {filepath} declares {measurement_count} measurements "
+            f"but contains {len(widths)} widths"
+        )
+
+    try:
+        numeric_widths = np.asarray(widths, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Measurement session {filepath} contains non-numeric widths") from exc
+    if numeric_widths.ndim != 1 or not np.isfinite(numeric_widths).all() or (numeric_widths < 0).any():
+        raise ValueError(f"Measurement session {filepath} must contain finite, non-negative widths")
+
+    bark_to_pith = payload.get("ring_widths_mm_bark_to_pith")
+    bark_widths: np.ndarray | None = None
+    if bark_to_pith is not None:
+        try:
+            bark_widths = np.asarray(bark_to_pith, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Measurement session {filepath} contains invalid bark-to-pith widths") from exc
+        if bark_widths.ndim != 1 or bark_widths.shape != numeric_widths.shape or not np.isfinite(
+            bark_widths
+        ).all() or (bark_widths < 0).any():
+            raise ValueError(f"Measurement session {filepath} contains invalid bark-to-pith widths")
+        if not np.allclose(
+            bark_widths[::-1], numeric_widths, rtol=1e-9, atol=1e-12
+        ):
+            raise ValueError(f"Measurement session {filepath} has inconsistent orientation exports")
+
+    boundaries = payload.get("ring_boundaries_px")
+    dpi = payload.get("dpi")
+    boundary_positions: np.ndarray | None = None
+    if boundaries is not None and boundaries != []:
+        try:
+            boundary_positions = np.asarray(boundaries, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Measurement session {filepath} contains invalid ring boundaries") from exc
+        if (
+            boundary_positions.ndim != 1
+            or boundary_positions.size != numeric_widths.size + 1
+            or not np.isfinite(boundary_positions).all()
+            or (boundary_positions < 0).any()
+            or not np.equal(boundary_positions, np.floor(boundary_positions)).all()
+            or not np.all(np.diff(boundary_positions) > 0)
+        ):
+            raise ValueError(f"Measurement session {filepath} has inconsistent ring boundaries")
+
+    boundaries_mm = payload.get("ring_boundaries_mm")
+    if boundaries_mm == []:
+        boundaries_mm = None
+    if schema_version == 2 and boundaries_mm is None:
+        raise ValueError(
+            f"Measurement session {filepath} uses schema version 2 but has no millimeter ring boundaries"
+        )
+    if boundaries_mm is not None:
+        try:
+            boundary_positions_mm = np.asarray(boundaries_mm, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Measurement session {filepath} contains invalid millimeter ring boundaries") from exc
+        if (
+            boundary_positions_mm.ndim != 1
+            or boundary_positions_mm.size != numeric_widths.size + 1
+            or not np.isfinite(boundary_positions_mm).all()
+            or (boundary_positions_mm < 0).any()
+            or not np.all(np.diff(boundary_positions_mm) > 0)
+        ):
+            raise ValueError(f"Measurement session {filepath} has inconsistent millimeter ring boundaries")
+        expected_bark_widths = np.diff(boundary_positions_mm)
+        if bark_widths is not None and not np.allclose(
+            bark_widths, expected_bark_widths, rtol=1e-9, atol=1e-12
+        ):
+            raise ValueError(
+                f"Measurement session {filepath} has bark-to-pith widths inconsistent with its millimeter boundaries"
+            )
+        exported_from_boundaries = expected_bark_widths[::-1]
+        if not np.allclose(
+            exported_from_boundaries, numeric_widths, rtol=1e-9, atol=1e-12
+        ):
+            raise ValueError(
+                f"Measurement session {filepath} has exported widths inconsistent with its millimeter boundaries"
+            )
+    elif boundary_positions is not None and dpi is not None:
+        # Schema v1 and older sessions treated profile indices as image pixels.
+        # Retain that interpretation only when real cumulative path distances
+        # were not saved.
+        try:
+            dpi_value = float(dpi)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Measurement session {filepath} has invalid scan DPI") from exc
+        if not np.isfinite(dpi_value) or dpi_value <= 0:
+            raise ValueError(f"Measurement session {filepath} has invalid scan DPI")
+        expected_bark_widths = np.diff(boundary_positions) * 25.4 / dpi_value
+        if bark_widths is not None and not np.allclose(
+            bark_widths,
+            expected_bark_widths,
+            rtol=1e-7,
+            atol=1e-9,
+        ):
+            raise ValueError(f"Measurement session {filepath} has widths inconsistent with its boundaries")
+
     return pd.DataFrame(
         {
-            "ring_index": range(1, len(widths) + 1),
-            "width": widths,
+            "ring_index": range(1, len(numeric_widths) + 1),
+            "width": numeric_widths,
         }
     )

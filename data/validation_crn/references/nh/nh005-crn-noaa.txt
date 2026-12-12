@@ -1,0 +1,424 @@
+# Clark - Rattlesnake Mountain and Town Pound, Rumney - PIRE - ITRDB NH005
+#----------------------------------------------------
+#                World Data Service for Paleoclimatology, Boulder
+#                                  and
+#                     NOAA Paleoclimatology Program
+#             National Centers for Environmental Information (NCEI)
+#----------------------------------------------------
+# Template Version 4.0
+# Encoding: UTF-8
+# NOTE: Please cite original publication, NOAA Landing Page URL, dataset and publication DOIs (where available), and date accessed when using downloaded data. If there is no publication information, please cite investigator, study title, NOAA Landing Page URL, and date accessed.
+#
+# Description/Documentation lines begin with #
+# Data lines have no #
+#
+# NOAA_Landing_Page: https://www.ncei.noaa.gov/access/paleo-search/study/8503
+#   Landing_Page_Description: NOAA Landing Page of this file's parent study, which includes all study metadata.
+#
+# Study_Level_JSON_Metadata: https://www.ncei.noaa.gov/pub/data/metadata/published/paleo/json/noaa-tree-8503.json
+#   Study_Level_JSON_Description: JSON metadata of this data file's parent study, which includes all study metadata.
+#
+# Data_Type: Tree Ring
+#
+# Dataset_DOI:
+#
+# Science_Keywords: 
+#--------------------
+# Resource_Links
+#
+# Data_Download_Resource: https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nh005-crn-noaa.txt
+#   Data_Download_Description: Raw Measurements - NOAA Template File; nh005-crn-noaa.txt
+#
+# Related_Online_Resource: https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/nh005.crn
+#   Related_Online_Description: CRN File; Chronology - Tucson Decadal File
+#
+#--------------------
+# Contribution_Date
+#   Date: 2010-02-10
+#--------------------
+# File_Last_Modified_Date
+#   Date: 2010-02-10
+#--------------------
+# Title
+#   Study_Name: Clark - Rattlesnake Mountain and Town Pound, Rumney - PIRE - ITRDB NH005
+#--------------------
+# Investigators
+#   Investigators: Clark, P.; Maxwell, R.S.(https://orcid.org/0000-0002-4811-5929)
+#--------------------
+# Description_Notes_and_Keywords
+#   Description: NOAA Template Chronology file added 2018-12-20. NOAA Template Raw Measurements file added 2019-02-08.
+#--------------------
+# Publication
+#   Authors: 
+#   Journal_Name: 
+#   Published_Title: 
+#   Published_Date_or_Year: 
+#   Volume: 
+#   Pages: 
+#   Issue: 
+#   Report_Number: 
+#   DOI: 
+#   Full_Citation: 
+#   Abstract: 
+#--------------------
+# Funding_Agency
+#   Funding_Agency_Name:
+#   Grant:
+#--------------------
+# Site_Information
+#   Site_Name: Rattlesnake Mountain and Town Pound, Rumney
+#   Location: New Hampshire
+#   Northernmost_Latitude: 43.8
+#   Southernmost_Latitude: 43.8
+#   Easternmost_Longitude: -71.83
+#   Westernmost_Longitude: -71.83
+#   Elevation_m: 300
+#--------------------
+# Data_Collection
+#   Collection_Name: NH005
+#   First_Year: 1690
+#   Last_Year: 2008
+#   Time_Unit: CE
+#   Core_Length_m:
+#   Parameter_Keywords:  ring width
+#   Notes: None
+#--------------------
+# Species
+#   Species_Name: Pinus resinosa Aiton
+#   Common_Name: red pine
+#   Tree_Species_Code: PIRE
+#--------------------
+# Variables
+#
+# PaST_Thesaurus_Download_Resource: https://www.ncei.noaa.gov/access/paleo-search/skos/past-thesaurus.rdf
+#   PaST_Thesaurus_Download_Description: Paleoenvironmental Standard Terms (PaST) Thesaurus terms, definitions, and relationships in SKOS format.
+#
+# Data variables follow that are preceded by '##' in columns one and two.
+# Variables format: shortname-tab-var components: what, material, error, units, seasonality, data type, detail, method, C or N for Character or Numeric data)
+#
+## age_CE	age,,,year Common Era,,tree ring,,,N,
+## trsgi	tree ring standardized growth index,,,,,tree ring,composited,standard chronology method,N,
+## numsamp	number of samples,,,count,,tree ring,,,N,
+#---------------------
+# Data:
+# Missing_Values: NA
+age_CE	trsgi	numsamp
+1690	1.257	1
+1691	0.879	1
+1692	0.779	1
+1693	1.131	1
+1694	1.808	1
+1695	1.522	1
+1696	1.246	1
+1697	1.29	1
+1698	1.235	1
+1699	1.53	1
+1700	0.953	1
+1701	1.045	1
+1702	1.586	1
+1703	0.949	1
+1704	0.76	1
+1705	0.786	2
+1706	0.893	2
+1707	0.842	2
+1708	0.772	2
+1709	0.852	2
+1710	1.204	3
+1711	1.533	3
+1712	1.164	3
+1713	0.931	3
+1714	1.59	3
+1715	1.015	3
+1716	0.927	3
+1717	0.82	3
+1718	1.064	4
+1719	1.375	4
+1720	1.451	4
+1721	1.072	4
+1722	1.141	4
+1723	0.924	4
+1724	1.12	4
+1725	1.028	4
+1726	0.284	4
+1727	0.482	4
+1728	0.453	4
+1729	0.725	4
+1730	0.684	4
+1731	0.815	4
+1732	0.752	4
+1733	0.82	4
+1734	0.92	4
+1735	0.771	4
+1736	0.903	4
+1737	1.19	4
+1738	1.374	4
+1739	1.271	4
+1740	1.267	5
+1741	1.05	5
+1742	0.977	5
+1743	0.928	5
+1744	0.74	5
+1745	1.041	5
+1746	0.949	5
+1747	1.056	5
+1748	0.885	5
+1749	0.693	5
+1750	1.137	5
+1751	1.01	5
+1752	1.07	6
+1753	1.134	6
+1754	1.146	6
+1755	1.069	6
+1756	1.48	6
+1757	1.003	6
+1758	1.037	6
+1759	0.976	6
+1760	0.889	6
+1761	0.678	6
+1762	0.587	6
+1763	0.626	6
+1764	0.825	6
+1765	0.858	6
+1766	0.625	6
+1767	0.356	6
+1768	0.449	6
+1769	0.414	6
+1770	0.49	6
+1771	0.499	6
+1772	0.665	6
+1773	0.75	6
+1774	0.892	6
+1775	1.002	6
+1776	0.828	6
+1777	1.206	6
+1778	1.061	6
+1779	1.374	6
+1780	0.838	7
+1781	0.837	8
+1782	0.959	9
+1783	1.061	11
+1784	0.927	11
+1785	0.838	11
+1786	1.243	11
+1787	1.272	11
+1788	1.47	11
+1789	1.087	12
+1790	0.829	12
+1791	0.807	12
+1792	0.815	12
+1793	0.8	12
+1794	0.884	12
+1795	1.013	12
+1796	0.96	12
+1797	1.018	12
+1798	0.724	12
+1799	0.75	12
+1800	0.749	12
+1801	0.911	12
+1802	0.928	12
+1803	0.878	12
+1804	0.84	12
+1805	1.136	13
+1806	0.824	13
+1807	1.196	13
+1808	1.158	13
+1809	1.201	13
+1810	0.931	13
+1811	1.026	13
+1812	1.289	13
+1813	1.284	14
+1814	1.324	16
+1815	1.257	16
+1816	1.164	16
+1817	1.177	16
+1818	0.944	16
+1819	0.94	17
+1820	0.914	17
+1821	0.871	17
+1822	0.928	17
+1823	0.967	17
+1824	1.082	18
+1825	1.216	18
+1826	0.718	19
+1827	1.014	19
+1828	0.977	19
+1829	0.971	19
+1830	0.922	19
+1831	1.199	19
+1832	0.898	20
+1833	1.079	20
+1834	1.109	20
+1835	1.13	22
+1836	0.977	22
+1837	0.891	22
+1838	0.926	22
+1839	1.262	22
+1840	0.871	23
+1841	0.837	23
+1842	1.191	24
+1843	1.227	25
+1844	1.239	25
+1845	1.076	25
+1846	1.149	26
+1847	0.771	26
+1848	1.162	26
+1849	0.836	26
+1850	1.049	26
+1851	1.164	26
+1852	0.765	26
+1853	0.846	26
+1854	0.69	28
+1855	0.978	29
+1856	0.968	30
+1857	1.179	30
+1858	1.191	30
+1859	0.901	30
+1860	0.92	29
+1861	1.292	29
+1862	1.014	31
+1863	1.008	32
+1864	0.792	33
+1865	0.978	33
+1866	0.863	34
+1867	0.812	34
+1868	0.693	34
+1869	0.816	34
+1870	0.553	34
+1871	0.642	34
+1872	0.809	34
+1873	0.728	35
+1874	0.664	35
+1875	0.594	35
+1876	0.418	35
+1877	0.384	35
+1878	0.611	35
+1879	0.621	35
+1880	0.966	35
+1881	1.002	37
+1882	0.978	37
+1883	0.97	37
+1884	0.774	37
+1885	0.986	37
+1886	0.889	37
+1887	0.824	37
+1888	0.826	37
+1889	0.907	37
+1890	1.065	37
+1891	1.229	38
+1892	1.294	38
+1893	0.887	39
+1894	1.116	39
+1895	0.947	39
+1896	0.796	40
+1897	1.029	40
+1898	1.058	40
+1899	0.908	40
+1900	0.705	40
+1901	0.893	41
+1902	1.149	42
+1903	0.896	42
+1904	1.082	42
+1905	1.243	42
+1906	1.146	42
+1907	0.984	42
+1908	0.852	42
+1909	0.978	42
+1910	0.993	42
+1911	0.717	42
+1912	0.998	42
+1913	1.029	42
+1914	1.03	42
+1915	1.237	42
+1916	1.413	42
+1917	1.343	42
+1918	1.367	43
+1919	0.99	43
+1920	0.979	43
+1921	0.89	43
+1922	1.198	43
+1923	0.748	43
+1924	0.96	43
+1925	1.148	43
+1926	0.887	43
+1927	1.178	43
+1928	1.236	43
+1929	1.257	43
+1930	1.194	43
+1931	1.361	43
+1932	0.955	43
+1933	0.657	43
+1934	1.008	43
+1935	1.01	43
+1936	0.838	43
+1937	1.118	44
+1938	1.13	44
+1939	0.915	44
+1940	0.946	43
+1941	0.905	43
+1942	0.966	43
+1943	0.894	43
+1944	0.97	43
+1945	1.312	43
+1946	1.352	43
+1947	1.024	43
+1948	0.823	43
+1949	0.748	43
+1950	0.775	43
+1951	0.842	43
+1952	0.921	43
+1953	0.847	43
+1954	1.013	45
+1955	0.928	45
+1956	1.011	45
+1957	1.037	45
+1958	1.039	46
+1959	0.876	46
+1960	1.002	47
+1961	0.985	47
+1962	0.87	47
+1963	0.936	47
+1964	0.578	47
+1965	0.736	47
+1966	0.793	47
+1967	1.03	47
+1968	1.383	47
+1969	1.106	47
+1970	0.764	47
+1971	0.681	47
+1972	0.908	47
+1973	0.922	47
+1974	1.029	47
+1975	0.748	47
+1976	0.937	47
+1977	0.9	47
+1978	0.697	47
+1979	0.775	47
+1980	0.89	47
+1981	0.852	47
+1982	0.945	47
+1983	0.925	47
+1984	1.266	47
+1985	0.929	47
+1986	1.188	47
+1987	1.219	47
+1988	0.922	47
+1989	1.299	47
+1990	1.207	47
+1991	0.938	47
+1992	1.296	47
+1993	1.128	47
+1994	1.27	47
+1995	1.127	47
+1996	1.334	47
+1997	0.954	47
+1998	1.214	47
+1999	0.801	47
+2000	1.313	47
+2001	0.974	47
+2002	1.073	47
+2003	0.934	47
+2004	1.022	47
+2005	0.929	47
+2006	1.247	47
+2007	1.134	47
+2008	0.957	39

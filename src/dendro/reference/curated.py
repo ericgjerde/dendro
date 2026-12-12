@@ -8,10 +8,9 @@ material-group hints, and chronology values.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -29,9 +28,9 @@ class CuratedChronology:
     end_year: int
     values: np.ndarray
     sample_depth: np.ndarray
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    elevation: Optional[float] = None
+    latitude: float | None = None
+    longitude: float | None = None
+    elevation: float | None = None
     provenance_url: str = ""
     study_metadata_url: str = ""
     source: str = "curated-json"
@@ -83,7 +82,7 @@ def _coerce_bool(value: object, *, default: bool = True) -> bool:
     return default
 
 
-def _coerce_float(value: object) -> Optional[float]:
+def _coerce_float(value: object) -> float | None:
     if value is None:
         return None
     try:
@@ -92,7 +91,7 @@ def _coerce_float(value: object) -> Optional[float]:
         return None
 
 
-def _coerce_int(value: object) -> Optional[int]:
+def _coerce_int(value: object) -> int | None:
     if value is None:
         return None
     try:
@@ -101,7 +100,7 @@ def _coerce_int(value: object) -> Optional[int]:
         return None
 
 
-def _coerce_float_array(values: object, *, allow_empty: bool = False) -> Optional[np.ndarray]:
+def _coerce_float_array(values: object, *, allow_empty: bool = False) -> np.ndarray | None:
     if values is None:
         return np.array([], dtype=np.float64) if allow_empty else None
 
@@ -123,7 +122,7 @@ def _coerce_float_array(values: object, *, allow_empty: bool = False) -> Optiona
     return array
 
 
-def _coerce_int_array(values: object, *, length: int) -> Optional[np.ndarray]:
+def _coerce_int_array(values: object, *, length: int) -> np.ndarray | None:
     if values is None:
         return np.ones(length, dtype=np.int32)
 

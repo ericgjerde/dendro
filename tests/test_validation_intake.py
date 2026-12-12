@@ -85,6 +85,7 @@ def test_add_validation_case_scaffolds_supported_case(tmp_path: Path):
     payload = json.loads(case_file.read_text())
     assert payload["known_material_group"] == "hemlock"
     assert payload["known_species_code"] == "TSCA"
+    assert payload["has_bark_edge"] is False
     assert payload["artifacts"]["scan_image"] == "artifacts/scan.tif"
     suite_payload = json.loads((suite_dir / "suite.json").read_text())
     assert suite_payload["case_ids"] == ["hemlock_firewood_001"]
