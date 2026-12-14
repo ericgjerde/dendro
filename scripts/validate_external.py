@@ -1,0 +1,468 @@
+"""Reproduce the external Dendro 0.3 study without adding evaluation data to the index."""
+
+import argparse
+import hashlib
+import json
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+
+from dendro.analysis import analyze_sample
+from dendro.crossdating.audit import _block_controls
+from dendro.crossdating.coeval import pool_coeval
+from dendro.crossdating.matcher import POLICY_VERSION, CrossdateMatcher
+from dendro.reference.chronology_index import ChronologyIndex
+from dendro.reference.metadata import parse_noaa_template
+from dendro.reference.tucson_parser import parse_rwl_file
+
+ROOT = Path(__file__).resolve().parents[1]
+STUDY = ROOT / "data/external_validation"
+SNAPSHOT = ROOT / "data/reference/.dendro-reference-manifest.json"
+DEFAULT_DIR = ROOT / "data/local_validation/external-v1"
+ERA = (1500, 2050)
+MIN_RINGS = 50
+WINDOW = 30
+
+
+@dataclass(frozen=True)
+class Sample:
+    study: str
+    series: str
+    species: str
+    end: int
+    widths: np.ndarray
+    tree: str = ""
+
+    @property
+    def key(self) -> str:
+        return f"{self.study}/{self.series}"
+
+    @property
+    def cohort(self) -> str:
+        if self.study.startswith("HF"):
+            return "living"
+        return "historic_oak" if self.study in {"NJ008", "NJ009"} else "other_noaa"
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def asset(item: dict, cache: Path, fetch: bool) -> Path:
+    """Only cache files whose bytes match the study's original catalog."""
+    path = cache / Path(item["url"]).name
+    if path.is_file():
+        if digest(path.read_bytes()) != item["sha256"]:
+            raise ValueError(f"Checksum mismatch for {path}. Keep revised data in a new study.")
+    elif fetch:
+        response = requests.get(item["url"], timeout=60)
+        response.raise_for_status()
+        if digest(response.content) != item["sha256"]:
+            raise ValueError(f"Archive changed at {item['url']}")
+        cache.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(response.content)
+    else:
+        raise FileNotFoundError(f"Missing {path}. Run with --fetch to populate the cache.")
+    return path
+
+
+def load_reference(catalog: dict) -> ChronologyIndex:
+    index = ChronologyIndex()
+    index.load_manifest(SNAPSHOT)
+    if index.fingerprint != catalog["reference_fingerprint"] or POLICY_VERSION != catalog["policy"]:
+        raise ValueError("Reference snapshot or decision policy differs from the frozen baseline.")
+    normalize = CrossdateMatcher._normalize_reference_family
+    for study in catalog["studies"]:
+        for entry in index.entries:
+            if (
+                study["id"] == entry.site_id
+                or study["url"] == entry.provenance_url
+                or normalize(study["site"]) == normalize(entry.site_name)
+            ):
+                raise ValueError(f"Source overlap with {entry.site_id}")
+    return index
+
+
+def noaa_samples(study: dict, rwl: Path, table: Path):
+    """Cross-check every Tucson series against the archive's calendar-indexed mm table."""
+    metadata = parse_noaa_template(table.read_text(encoding="latin1"), site_id=study["id"], source="sidecar")
+    if (metadata.provenance_url, metadata.species, metadata.site_name) != (
+        study["url"],
+        study["taxon"],
+        study["site"],
+    ):
+        raise ValueError(f"Metadata mismatch for {rwl.name}")
+    matrix = pd.read_csv(table, sep="\t", comment="#", encoding="latin1", index_col="age_CE")
+    matrix.columns = matrix.columns.str.removesuffix("_raw")
+    series = parse_rwl_file(rwl).series
+    if set(matrix.columns) != set(series) or not matrix.columns.is_unique or not matrix.index.is_unique:
+        raise ValueError(f"Inconsistent NOAA series identifiers in {rwl.name}")
+    for key, raw in series.items():
+        column = matrix[key]
+        years = column.first_valid_index(), column.last_valid_index()
+        if years != (raw.start_year, raw.end_year):
+            raise ValueError(f"Calendar mismatch for {rwl.name}/{key}")
+        # The template sometimes uses 0 for the Tucson missing-value sentinel.
+        widths = column.loc[raw.start_year : raw.end_year].fillna(0).to_numpy(dtype=float)
+        native = np.nan_to_num(raw.values)
+        if len(widths) != raw.length or not any(
+            np.allclose(widths * scale, native, rtol=0, atol=1e-6) for scale in (100, 1000)
+        ):
+            raise ValueError(f"Width mismatch for {rwl.name}/{key}")
+        yield Sample(study["id"], key, study["taxon"], raw.end_year, widths)
+
+
+def living_samples(study: dict, trees: Path, cores: Path, rings: Path, excluded: Counter):
+    """Match total-width series to a unique field tree and a unique core record."""
+    inventory = pd.read_csv(trees, encoding="latin1", keep_default_na=False)
+    inventory.columns = inventory.columns.str.lower().str.replace("tree.number", "tree", regex=False)
+    inventory = inventory.set_index(["site", "tree"])
+    if not inventory.index.is_unique:
+        raise ValueError(f"Duplicate field tree IDs in {trees.name}")
+    notes = pd.read_csv(cores, encoding="latin1")
+    notes.index = notes.site + notes.tree.astype(str).str.zfill(3) + notes.core
+    measurements = pd.read_csv(rings, encoding="latin1")
+    # HF410 also contains an unlabelled copy of hemlock data. Never concatenate it.
+    total = measurements[(measurements.type == "rwl") & measurements.species.notna()]
+    for code, group in total.groupby("core"):
+        key = f"{study['id']}/{code}"
+        if code not in notes.index or not isinstance(row := notes.loc[code], pd.Series):
+            excluded["missing_or_ambiguous_core"] += 1
+            continue
+        group = group.sort_values("year")
+        if not group.species.eq(row.species).all() or not np.all(np.diff(group.year) == 1):
+            excluded["conflicting_species_or_years"] += 1
+            continue
+        start, end = int(group.year.iloc[0]), int(group.year.iloc[-1])
+        if (start, end) != (row.meas_inner, row.meas_outer):
+            excluded["measured_span_disagrees"] += 1
+            continue
+        if (row.site, row.tree) not in inventory.index:
+            excluded["absent_from_tree_inventory"] += 1
+            continue
+        tree = inventory.loc[(row.site, row.tree), :]
+        if tree.status != "Li" or tree.species != row.species:
+            excluded["nonliving_or_unconfirmed_species"] += 1
+            continue
+        if not tree.date[:4].isdigit() or int(tree.date[:4]) - end not in (0, 1):
+            excluded["outside_collection_year_or_previous_year"] += 1
+            continue
+        widths = group.rw.to_numpy(dtype=float)
+        if not np.isfinite(widths).all():
+            raise ValueError(f"Missing widths in {key}")
+        yield Sample(study["id"], code, row.species, end, widths, f"{row.site}-{row.tree}")
+
+
+def signatures(widths: np.ndarray) -> set[bytes]:
+    """Find shared runs, even with different outer years, lengths, units or directions."""
+    if len(widths) < WINDOW:
+        return set()
+    scaled = np.rint(np.nan_to_num(widths) * 1000).astype(np.int64)
+    runs = np.lib.stride_tricks.sliding_window_view(scaled, WINDOW)
+    runs = runs[((runs > 0).sum(axis=1) >= 25) & (np.ptp(runs, axis=1) > 0)]
+    runs //= np.gcd.reduce(runs, axis=1, keepdims=True)
+    return {min(row.tobytes(), row[::-1].tobytes()) for row in runs.astype("<i4")}
+
+
+def screen_history(samples: list[Sample]) -> dict:
+    """Screen archived raw inputs once. The replay binds the result to all input hashes."""
+    hashes = json.loads(SNAPSHOT.read_bytes())["source_fingerprints"]
+    old_files = []
+    for rel, expected in hashes.items():
+        path = SNAPSHOT.parent / rel
+        if digest(path.read_bytes()) != expected:
+            raise ValueError(f"Reference bytes changed for {rel}")
+        old_files.append(path)
+    old_files.extend(sorted((ROOT / "data/walpole_open_sources/noaa").glob("*.rwl")))
+    candidate_runs = set().union(*(signatures(sample.widths) for sample in samples))
+    shared = set()
+    count = 0
+    for path in old_files:
+        for series in parse_rwl_file(path).series.values():
+            shared.update(candidate_runs.intersection(signatures(series.values)))
+            count += 1
+    collisions = [s.key for s in samples if shared.intersection(signatures(s.widths))]
+    return {"reference_files": len(old_files), "series_including_repeats": count, "collisions": collisions}
+
+
+def prepare(catalog: dict, cache: Path, fetch: bool, *, history: dict | None = None):
+    excluded = Counter()
+    eligible = []
+    for study in catalog["studies"]:
+        files = [asset(item, cache, fetch) for item in study["files"]]
+        if study["id"].startswith("HF"):
+            records = living_samples(study, *files, excluded)
+        else:
+            records = noaa_samples(study, *files)
+        for sample in records:
+            x = sample.widths
+            if np.any(x < 0) or not np.isfinite(x).all():
+                raise ValueError(f"Invalid widths for {sample.key}")
+            if np.count_nonzero(x) < MIN_RINGS:
+                excluded["short"] += 1
+            elif not x[0] or not x[-1]:
+                excluded["missing_endpoint"] += 1
+            elif not ERA[0] <= sample.end <= ERA[1]:
+                excluded["outside_era"] += 1
+            else:
+                eligible.append(sample)
+    if history is None:
+        history = screen_history(eligible)
+
+    selected, seen, trees, duplicate_ids = [], set(), set(), []
+    # Keep a single core per tree. Earlier NOAA collection numbers take priority
+    # when the same run occurs in more than one submission.
+    for sample in sorted(eligible, key=lambda s: (s.study, digest(s.key.encode()))):
+        if sample.key in history["collisions"]:
+            excluded["prior_data_overlap"] += 1
+            continue
+        tree = (sample.study, sample.tree)
+        if sample.tree and tree in trees:
+            excluded["other_core_of_tree"] += 1
+            continue
+        runs = signatures(sample.widths)
+        if seen.intersection(runs):
+            duplicate_ids.append(sample.key)
+            excluded["shared_run_in_study"] += 1
+            continue
+        seen.update(runs)
+        trees.add(tree)
+        selected.append(sample)
+    if not selected:
+        raise ValueError("No samples passed the external checks")
+    identities = [
+        (s.key, s.species, s.tree, s.end, digest(s.widths.astype("<f8").tobytes())) for s in selected
+    ]
+    lock = {
+        "catalog_sha256": digest(json.dumps(catalog, sort_keys=True).encode()),
+        "selection_sha256": digest(json.dumps(identities).encode()),
+        "history": history,
+        "excluded": dict(sorted(excluded.items())),
+        "duplicate_ids": sorted(duplicate_ids),
+        "selected": len(selected),
+        "by_study": dict(Counter(s.study for s in selected)),
+    }
+    return selected, lock
+
+
+def predict(matcher, widths, species=None, *, orientation="auto") -> dict:
+    """The analysis receives no specimen ID, study, location, calendar labels or bark claim."""
+    report = analyze_sample(
+        matcher,
+        widths,
+        sample_name="unknown",
+        species_filter=[species] if species else None,
+        era_start=ERA[0],
+        era_end=ERA[1],
+        orientation=orientation,
+        has_bark_edge=False,
+        top_n=10,
+        min_overlap=30,
+    )
+    best = report.best_candidate
+    return {
+        "year": best.outer_ring_year if best else None,
+        "status": report.status,
+        "reference": best.reference_id if best else None,
+    }
+
+
+def score_batch(batch: list[Sample]) -> list[dict]:
+    catalog = json.loads((STUDY / "collections.json").read_bytes())
+    index = load_reference(catalog)
+    matcher = CrossdateMatcher(index=index)
+    omitted = {
+        study["id"]: tuple(catalog["shared_publications"].get(study.get("doi"), []))
+        for study in catalog["studies"]
+    }
+    reduced = {}
+    rows = []
+    for sample in batch:
+        ids = omitted[sample.study]
+        if ids and ids not in reduced:
+            reduced[ids] = CrossdateMatcher(index=index.subset_excluding(site_ids=ids))
+        known = predict(matcher, sample.widths, sample.species)
+        blind = predict(matcher, sample.widths)
+        strict = predict(reduced[ids], sample.widths, sample.species) if ids else known
+        seed = int(digest(("421:" + sample.key).encode())[:16], 16)
+        control = next(_block_controls(sample.widths, block_size=5, trials=1, seed=seed))
+        shuffled = predict(matcher, control, sample.species)
+        rows.append(
+            {
+                "study": sample.study,
+                "series": sample.series,
+                "tree": sample.tree,
+                "cohort": sample.cohort,
+                "species": sample.species,
+                "length": len(sample.widths),
+                "expected": sample.end,
+                "taxon_represented": any(e.species == sample.species for e in index.entries),
+                "omitted": len(ids),
+                **{
+                    f"{mode}_{key}": value
+                    for mode, result in (
+                        ("known", known),
+                        ("blind", blind),
+                        ("strict", strict),
+                        ("shuffle", shuffled),
+                    )
+                    for key, value in result.items()
+                },
+            }
+        )
+    return rows
+
+
+def triples(samples: list[Sample], length: int):
+    """Make disjoint triples at each length in the frozen selection order."""
+    groups = defaultdict(list)
+    for sample in samples:
+        if len(sample.widths) >= length and np.all(sample.widths[-length:] > 0):
+            groups[sample.study, sample.species, sample.end].append(sample)
+    for group in groups.values():
+        for start in range(0, len(group) - 2, 3):
+            yield group[start : start + 3]
+
+
+def pool_study(samples: list[Sample], index: ChronologyIndex) -> list[dict]:
+    matcher = CrossdateMatcher(index=index)
+    results = []
+    for length in (50, 100, 150):
+        for triple in triples(samples, length):
+            first = triple[0]
+            series = [s.widths[-length:] for s in triple]
+            outcomes = [
+                predict(matcher, x, first.species, orientation="oldest_to_newest")
+                for x in [*series, pool_coeval(series)]
+            ]
+            years = [result["year"] for result in outcomes[:3]]
+            votes = Counter(y for y in years if y is not None)
+            results.append(
+                {
+                    "study": first.study,
+                    "cohort": first.cohort,
+                    "species": first.species,
+                    "length": length,
+                    "expected": first.end,
+                    **{f"id_{key}": s.series for key, s in zip("abc", triple, strict=True)},
+                    **{f"{key}_year": y for key, y in zip("abc", years, strict=True)},
+                    "vote_year": votes.most_common(1)[0][0] if votes else None,
+                    "pooled_year": outcomes[3]["year"],
+                    "pooled_status": outcomes[3]["status"],
+                }
+            )
+    return results
+
+
+def metrics(rows: list[dict], mode: str) -> dict:
+    """Use all cases as denominator, including those without a candidate."""
+    errors = [row[f"{mode}_year"] - row["expected"] for row in rows if row[f"{mode}_year"] is not None]
+    result = {
+        "cases": len(rows),
+        "candidates": len(errors),
+        "exact": errors.count(0),
+        "within_two": sum(abs(e) <= 2 for e in errors),
+        "off_by_50_or_more": sum(abs(e) >= 50 for e in errors),
+    }
+    if rows and f"{mode}_status" in rows[0]:
+        recommended = [r for r in rows if r[f"{mode}_status"] == "recommended"]
+        result.update(
+            recommended=len(recommended),
+            recommended_exact=sum(r[f"{mode}_year"] == r["expected"] for r in recommended),
+        )
+    return result
+
+
+def summarize(rows: list[dict], pooled: list[dict]) -> dict:
+    def score(group):
+        return {
+            **{mode: metrics(group, mode) for mode in ("known", "blind", "strict")},
+            "shuffle_recommendations": sum(r["shuffle_status"] == "recommended" for r in group),
+        }
+
+    def by(key):
+        return {
+            str(value): score([r for r in rows if r[key] == value])
+            for value in sorted({r[key] for r in rows})
+        }
+
+    def compare(group):
+        return {mode: metrics(group, mode) for mode in ("a", "vote", "pooled")}
+
+    return {
+        "all": score(rows),
+        "no_identified_publication_overlap": score([r for r in rows if not r["omitted"]]),
+        "shared_publication": score([r for r in rows if r["omitted"]]),
+        "by_cohort": by("cohort"),
+        "by_species": by("species"),
+        "by_study": by("study"),
+        "by_taxon_represented": by("taxon_represented"),
+        "by_length": {
+            label: score([r for r in rows if lo <= r["length"] < hi])
+            for label, lo, hi in [("50-99", 50, 100), ("100-149", 100, 150), ("150+", 150, np.inf)]
+        },
+        "replicates": {
+            "all": compare(pooled),
+            "living": compare([r for r in pooled if r["cohort"] == "living"]),
+            **{str(n): compare([r for r in pooled if r["length"] == n]) for n in (50, 100, 150)},
+        },
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", type=Path, default=DEFAULT_DIR, help="Isolated cache and results")
+    parser.add_argument("--fetch", action="store_true", help="Fetch missing files from the pinned catalog")
+    parser.add_argument(
+        "--screen-history", action="store_true", help="Recheck overlap with all local RWL files"
+    )
+    parser.add_argument(
+        "--verify-only", action="store_true", help="Check the locked selection without scoring"
+    )
+    parser.add_argument("--workers", type=int, default=1)
+    args = parser.parse_args()
+    if not 1 <= args.workers <= 16:
+        parser.error("Choose 1 to 16 worker processes.")
+    if args.directory.resolve().is_relative_to(SNAPSHOT.parent.resolve()):
+        parser.error("Keep evaluation inputs outside the reference bank.")
+    catalog = json.loads((STUDY / "collections.json").read_bytes())
+    index = load_reference(catalog)
+    lock = json.loads((STUDY / "selection.json").read_bytes())
+    samples, actual = prepare(
+        catalog,
+        args.directory / "inputs",
+        args.fetch,
+        history=None if args.screen_history else lock["history"],
+    )
+    if actual != lock:
+        raise ValueError("External cohort differs from the frozen study. Check inputs and parser versions.")
+    print(f"Verified {len(samples)} samples across {len(lock['by_study'])} collections.", flush=True)
+    if args.verify_only:
+        return
+    if args.workers == 1:
+        rows = score_batch(samples)
+    else:
+        with ProcessPoolExecutor(max_workers=args.workers) as executor:
+            batches = [samples[i :: args.workers] for i in range(args.workers)]
+            rows = [row for batch in executor.map(score_batch, batches) for row in batch]
+    rows.sort(key=lambda r: (r["study"], r["series"]))
+    pooled = pool_study(samples, index)
+    summary = {
+        "policy": POLICY_VERSION,
+        "reference_fingerprint": index.fingerprint,
+        "selection_sha256": lock["selection_sha256"],
+        **summarize(rows, pooled),
+    }
+    for name, records in [("predictions", rows), ("replicates", pooled)]:
+        pd.DataFrame(records, dtype=object).to_csv(args.directory / f"{name}.csv", index=False)
+    (args.directory / "results.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+    print(json.dumps(summary["all"], indent=2))
+
+
+if __name__ == "__main__":
+    main()

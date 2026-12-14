@@ -1,0 +1,724 @@
+{
+  "retrieved": "2026-12-13",
+  "baseline": "585415caafdabc76abb877c714e0d733fe9e99f8",
+  "policy": "2026.12-assisted-ranking-v3",
+  "reference_fingerprint": "fe27906e7faa341c3226611d7af5e57923b257eb7ef2b729af416988fd84f0d0",
+  "studies": [
+    {
+      "id": "HF409",
+      "site": "North Round Pond, Pisgah State Forest, NH",
+      "investigators": "Pederson, N. (2023)",
+      "url": "https://doi.org/10.6073/pasta/7052fc191d010bd025571c0cc6dc0603",
+      "files": [
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf409/hf409-01-nrp-tree.csv",
+          "sha256": "a9474e60cd6315f6d798f0b5385522839dade25c7af816950190e7622c8d15f7"
+        },
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf409/hf409-02-nrp-core.csv",
+          "sha256": "f872f8698bc1ed0765271f3ae48775e6ba7a20befdb966a50293e0621017e177"
+        },
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf409/hf409-03-nrp-tree-ring.csv",
+          "sha256": "a571abd3a1f79fd23875a1492906db26c8101925d711ffbbf72911d477298698"
+        }
+      ]
+    },
+    {
+      "id": "HF410",
+      "site": "Harvard Tract, Pisgah State Forest, NH",
+      "investigators": "Pederson, N. (2023)",
+      "url": "https://doi.org/10.6073/pasta/b466cab64fe68b778be9325503d508f7",
+      "files": [
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf410/hf410-01-ps-tree.csv",
+          "sha256": "d0d6f871dc3f96474332560426c891e69995516140dd06b14f6fdaaf2fdc0e06"
+        },
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf410/hf410-02-ps-core.csv",
+          "sha256": "a10c5e2a465a8060230c23676f47b8a1c3b0f02557dfc56081e098c8f8277a9a"
+        },
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf410/hf410-03-ps-tree-ring.csv",
+          "sha256": "e2327ea0e64ad7e15cc9e640c8d4ccb90d77b8cb3187643d7d1482894c439edc"
+        }
+      ]
+    },
+    {
+      "id": "HF411",
+      "site": "Rooster Hill, Adirondack State Park, NY",
+      "investigators": "Pederson, N. (2023)",
+      "url": "https://doi.org/10.6073/pasta/5b3c0e8d81ab38af9e412c6c3878ffcb",
+      "files": [
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf411/hf411-01-rh-tree.csv",
+          "sha256": "cca7592bcbe47ab46f6aadb62bce94fec3eb15e1acb8f678bab2ffb59f292626"
+        },
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf411/hf411-02-rh-core.csv",
+          "sha256": "167d89e28f1d9d136c92c8d2d60b631bab4533d7f3330a09d7807d29b8ac64ea"
+        },
+        {
+          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf411/hf411-03-rh-tree-ring.csv",
+          "sha256": "1e1864c01e4c000561d74128736bdd56f6da48a9bc7ff7a60a7ca5f69fa7921b"
+        }
+      ]
+    },
+    {
+      "id": "NJ001",
+      "site": "Hutchenson Forest with Long Cores",
+      "taxon": "QUAL",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2983",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj001.rwl",
+          "sha256": "db884e9a9e8e6a23d2d99bb72ec808b5c5dec9fd34d90a6c8276b0ea23383dee"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj001-rwl-noaa.txt",
+          "sha256": "1151f588ea4995521fddb704b06bae0337c9a1b08e52aadb1d62719ddd7fc622"
+        }
+      ]
+    },
+    {
+      "id": "NJ002",
+      "site": "Hutchenson Forest",
+      "taxon": "QUAL",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2982",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj002.rwl",
+          "sha256": "0cfc8193c1ba115a1bb423f2bd2f946333843953a877c923e6b14a161e9b1128"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj002-rwl-noaa.txt",
+          "sha256": "50516b4fa667350e67b64972d336073b5b4928cf4d0d4da9497ca308735d45c3"
+        }
+      ]
+    },
+    {
+      "id": "NJ003",
+      "site": "Greenbrook Sanctuary",
+      "taxon": "CYGL",
+      "investigators": "Pederson, N.(https://orcid.org/0000-0003-3830-263X); Mashig, E.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13945",
+      "publication": "Is an Epic Pluvial Masking the Water Insecurity of the Greater New York City Region?",
+      "doi": "10.1175/JCLI-D-11-00723.1",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj003.rwl",
+          "sha256": "adc9b817f5cd91c1073d80babfe574755c4ce0eb05beef3ef6d71942af9304f1"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj003-rwl-noaa.txt",
+          "sha256": "e8ba2eeef34be44f7c1f6492c8cad92e164dd062fd6bbb89c469dd621ddf8718"
+        }
+      ]
+    },
+    {
+      "id": "NJ004",
+      "site": "Greenbrook Sanctuary",
+      "taxon": "LITU",
+      "investigators": "Pederson, N.(https://orcid.org/0000-0003-3830-263X); Mashig, E.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13946",
+      "publication": "Is an Epic Pluvial Masking the Water Insecurity of the Greater New York City Region?",
+      "doi": "10.1175/JCLI-D-11-00723.1",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj004.rwl",
+          "sha256": "bd8e7151032f815b04df345bdda7bee716487a9aee3af2a75f319046b76972b1"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj004-rwl-noaa.txt",
+          "sha256": "9eafd090c831e51c7d6ba5963f53bdb5e2855eb96635a265970694ccdeb8df58"
+        }
+      ]
+    },
+    {
+      "id": "NJ005",
+      "site": "Uttertown",
+      "taxon": "LITU",
+      "investigators": "Pederson, N.(https://orcid.org/0000-0003-3830-263X); Vranes, K.J.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13948",
+      "publication": "Is an Epic Pluvial Masking the Water Insecurity of the Greater New York City Region?",
+      "doi": "10.1175/JCLI-D-11-00723.1",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj005.rwl",
+          "sha256": "476460e8f54c21028bc26f1cfdd21939574f96e66f68e585548d8d3e124e103d"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj005-rwl-noaa.txt",
+          "sha256": "9e3216adffac4f9127cd2f9bfa81410d18ce0f8692d7212bf07e7183f74ab88c"
+        }
+      ]
+    },
+    {
+      "id": "NJ006",
+      "site": "Uttertown",
+      "taxon": "QURU",
+      "investigators": "Pederson, N.(https://orcid.org/0000-0003-3830-263X); Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13949",
+      "publication": "Is an Epic Pluvial Masking the Water Insecurity of the Greater New York City Region?",
+      "doi": "10.1175/JCLI-D-11-00723.1",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj006.rwl",
+          "sha256": "23f79805be39a299992ac972463b17f515de0df3c7a09e44ef65ae198cb359bb"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj006-rwl-noaa.txt",
+          "sha256": "360ee92056089c15431fc62c9b21a124fffbc383640f7a090f6ef8bd49418eac"
+        }
+      ]
+    },
+    {
+      "id": "NJ007",
+      "site": "Uttertown",
+      "taxon": "QUPR",
+      "investigators": "Pederson, N.(https://orcid.org/0000-0003-3830-263X); Cook, E.R.(https://orcid.org/0000-0001-7478-4176); Hopton, M.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13950",
+      "publication": "Is an Epic Pluvial Masking the Water Insecurity of the Greater New York City Region?",
+      "doi": "10.1175/JCLI-D-11-00723.1",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj007.rwl",
+          "sha256": "b7e54ed21412ef83781b8d493cef272f0249dbe5477a1d884015629351d3320e"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj007-rwl-noaa.txt",
+          "sha256": "b50b019711fb3778e2ac48e660c7c805428af53d3143ce8d0773ec8f6932a89e"
+        }
+      ]
+    },
+    {
+      "id": "NJ008",
+      "site": "Greater Hutchenson Forest Region historical oak",
+      "taxon": "QUSP",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176); Krusic, P.J.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13951",
+      "publication": "Is an Epic Pluvial Masking the Water Insecurity of the Greater New York City Region?",
+      "doi": "10.1175/JCLI-D-11-00723.1",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj008.rwl",
+          "sha256": "5531489d9c54bc8692200df26d09c051f872c702dfc61263d4bb3ec0ea883d69"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj008-rwl-noaa.txt",
+          "sha256": "a4f0b8745a87797cade29d23e9add4ec46c98192ac5e7a93ac4e4f711033a71e"
+        }
+      ]
+    },
+    {
+      "id": "NJ009",
+      "site": "Northern New Jersey Region historical oak",
+      "taxon": "QUSP",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176); Krusic, P.J.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13952",
+      "publication": "Is an Epic Pluvial Masking the Water Insecurity of the Greater New York City Region?",
+      "doi": "10.1175/JCLI-D-11-00723.1",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj009.rwl",
+          "sha256": "376c077d74292c17734f106af3985e6ba45892efb649053bc2f04b51ba1d12aa"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj009-rwl-noaa.txt",
+          "sha256": "3a7e9984eaef2a6d755edf43d1c9eff6abb5943811fdcada71d6b5c4d2f3c0d5"
+        }
+      ]
+    },
+    {
+      "id": "NJ010",
+      "site": "Bellvale Mountain",
+      "taxon": "CHTH",
+      "investigators": "Pearl, J.K.; Anchukaitis, K.J.(https://orcid.org/0000-0002-8509-8080); Pederson, N.(https://orcid.org/0000-0003-3830-263X); Donnelly, J.P.(https://orcid.org/0000-0002-3497-5944)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/29088",
+      "publication": "Multivariate Climate Field Reconstructions Using Tree Rings for the Northeastern United States",
+      "doi": "10.1029/2019JD031619",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj010.rwl",
+          "sha256": "7c305fa10cdf3703ee6953dce661a624a063437a801f14f365ce04fe1db40927"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj010-rwl-noaa.txt",
+          "sha256": "31b98adca8eb61ddc067bc244a578a4af3c966f5b7fa07b0e20d6298bae63d1e"
+        }
+      ]
+    },
+    {
+      "id": "NJ011",
+      "site": "Uttertown",
+      "taxon": "CHTH",
+      "investigators": "Pearl, J.K.; Anchukaitis, K.J.(https://orcid.org/0000-0002-8509-8080); Pederson, N.(https://orcid.org/0000-0003-3830-263X); Donnelly, J.P.(https://orcid.org/0000-0002-3497-5944)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/29089",
+      "publication": "Multivariate Climate Field Reconstructions Using Tree Rings for the Northeastern United States",
+      "doi": "10.1029/2019JD031619",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj011.rwl",
+          "sha256": "bc63ebc864fbb791a65e537effa5f02dd90f80a96791d75aa978a1b054d9d33a"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/nj011-rwl-noaa.txt",
+          "sha256": "ceaf4a7f166259f8240895c645137ee49d28c926696bfd24c7582b22da4840dc"
+        }
+      ]
+    },
+    {
+      "id": "PA001",
+      "site": "Alan Seeger Natural Area",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2954",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa001.rwl",
+          "sha256": "e80235f3c05d3507ccf51e164571c0a02461dbbe94367fa382db8222bbbd7820"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa001-rwl-noaa.txt",
+          "sha256": "d78e6a98f9f5fcebd14c2c962686bd584199bcbd95cbf67a7820d78631d76efb"
+        }
+      ]
+    },
+    {
+      "id": "PA002",
+      "site": "Bear Run",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2959",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa002.rwl",
+          "sha256": "639f4f4abfa71e629ab02122a98d5adc011942f91461c4efa53fdd59f14be941"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa002-rwl-noaa.txt",
+          "sha256": "141d98b25ca01885b9e15ac7525162559758181233cfeb265e29b60b83281782"
+        }
+      ]
+    },
+    {
+      "id": "PA003",
+      "site": "Dingman's Falls State Park",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2969",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa003.rwl",
+          "sha256": "35267068695822e2f3f82e58fcd567be3b7df7c6fc551583e3144bae5c5046bd"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa003-rwl-noaa.txt",
+          "sha256": "008739fcc9f2b78ccae26dadcd08f145d6b8b429dbc8db2077d03c02631ddcd2"
+        }
+      ]
+    },
+    {
+      "id": "PA004",
+      "site": "East Branch Swamp",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2971",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa004.rwl",
+          "sha256": "bf859e75bc91fb81cdf5fff3c169ad05c6277804a978dce934d834838afd5670"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa004-rwl-noaa.txt",
+          "sha256": "d994ad27a571767062a500aabdc1e706870e51f512e4a4b9c12f963e5329c3ff"
+        }
+      ]
+    },
+    {
+      "id": "PA005",
+      "site": "Ferncliffe Natural Area",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2972",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa005.rwl",
+          "sha256": "a745ea74de0bf97a84b7842496dfbd5f2aab59a0b565938733a20e7b8d0b42b0"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa005-rwl-noaa.txt",
+          "sha256": "76c8c10f9291bf784296505fc21d41734dd82a527e720278137d20a113c36859"
+        }
+      ]
+    },
+    {
+      "id": "PA006",
+      "site": "Fire Tower Road Cook Forest",
+      "taxon": "QUAL",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2973",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa006.rwl",
+          "sha256": "a75a0e985fad32e578cba23f1964331572e3573f71f8cbb9a351e5409d74b1e7"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa006-rwl-noaa.txt",
+          "sha256": "b78833019de2f284573dc7ee16214b8857759d58373fe0d00ce63e5206bfe9f2"
+        }
+      ]
+    },
+    {
+      "id": "PA007",
+      "site": "Hemlocks Natural Area",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2981",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa007.rwl",
+          "sha256": "6f12e83d43b61e14f32f0dfa17295cb65fdf3aee9b0db4a4ecc2b246e8614a57"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa007-rwl-noaa.txt",
+          "sha256": "75245406bb35ad84f284f80e3f1a58c87c53fffb274e6e7b1e0ee51e066fb915"
+        }
+      ]
+    },
+    {
+      "id": "PA008",
+      "site": "Longfellow Trail",
+      "taxon": "PIST",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/2993",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa008.rwl",
+          "sha256": "786d51bf62eb8b1a6d20da6f62f2213ed4b3b1c07e2979f00b50f01a82113e5e"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa008-rwl-noaa.txt",
+          "sha256": "38e4af4576e6eabfaf7e133ab640f3d0f22e57cc07765aa39354984cab9e8235"
+        }
+      ]
+    },
+    {
+      "id": "PA009",
+      "site": "Otter Creek Natural Area",
+      "taxon": "QUPR",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/3009",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa009.rwl",
+          "sha256": "efeac9acd43adfc48fd34bc1f613e9bb872ab0b5f6386a72e8469879853b7959"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa009-rwl-noaa.txt",
+          "sha256": "ada14c262a693e0fb5d48934ed9faf5f4b16fe7fe33a70f668ef5b79352e7fd1"
+        }
+      ]
+    },
+    {
+      "id": "PA010",
+      "site": "Rickett's Glen State Park",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/3020",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa010.rwl",
+          "sha256": "1458347e3908138b9625d282b15eb073492deb7d86fbc5da81a1278bbc60ad0b"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa010-rwl-noaa.txt",
+          "sha256": "b6eb7bab8ea59c344b60f408ef5a05dc50634780ff817e2b3dfab772226c23d6"
+        }
+      ]
+    },
+    {
+      "id": "PA011",
+      "site": "Salt Springs State Park",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/3026",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa011.rwl",
+          "sha256": "2a3ec372f486b96f1e5cbfb09d0c2744a8f372347a272ba54e448219ac48080d"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa011-rwl-noaa.txt",
+          "sha256": "fe6cd6175380456bb344eaef156e5080a706e74c7d701d29436e80ebb5048d32"
+        }
+      ]
+    },
+    {
+      "id": "PA012",
+      "site": "Sweetroot Natural Area",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/3034",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa012.rwl",
+          "sha256": "2d81eba0b5a3ee326c1211793f101f0e5ee376e90431b64d5174f8db211061a6"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa012-rwl-noaa.txt",
+          "sha256": "78b8376514e8973324f0d502fce96ad1fbf2d4dcf1f50b8e24226262a23bae6e"
+        }
+      ]
+    },
+    {
+      "id": "PA013",
+      "site": "Tionesta Natural Area",
+      "taxon": "TSCA",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/3036",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa013.rwl",
+          "sha256": "7bcd2a79d59097c9673427a672ceb869bcd15cfd8ce441b289921efc706706fe"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa013-rwl-noaa.txt",
+          "sha256": "e1943ee755237a1b301093c70e7fc9d7e6b342c8ccf19765b818d93475683a85"
+        }
+      ]
+    },
+    {
+      "id": "PA014",
+      "site": "Tunkhanock",
+      "taxon": "JUVI",
+      "investigators": "Cook, E.R.(https://orcid.org/0000-0001-7478-4176); Buckley, B.M.; Krusic, P.J.; Grissino-Mayer, H.D.; Pederson, N.(https://orcid.org/0000-0003-3830-263X)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/12715",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa014.rwl",
+          "sha256": "69fbf8a7b03e2bc1bde44d0103de9f83c0dd90fdcac67534fdcfc9849666a8b0"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa014-rwl-noaa.txt",
+          "sha256": "bc117f791d25a6dabb62ce01556270d0f99126844e5cc8a3d05a993c7e0355a9"
+        }
+      ]
+    },
+    {
+      "id": "PA015",
+      "site": "Raystown Lake",
+      "taxon": "QUAL",
+      "investigators": "Copenheaver, C.A.(https://orcid.org/0000-0003-1778-3593)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/13997",
+      "publication": "Changes in growth and dendroclimatic response of trees growing  along an artificial lake",
+      "doi": "10.1674/0003-0031-163.1.134",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa015.rwl",
+          "sha256": "3d086ebc1dc63e527d2d666c8b90c1338e35448ffd9be8b6ef183662b9ecedb9"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa015-rwl-noaa.txt",
+          "sha256": "857a89f4ac9d0ba45922f310cc3adb9961af7c853ccbedc91318f6678b67e732"
+        }
+      ]
+    },
+    {
+      "id": "PA016",
+      "site": "Pennsylvania-HWA",
+      "taxon": "TSCA",
+      "investigators": "Walker, D.M.; Copenheaver, C.A.(https://orcid.org/0000-0003-1778-3593)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/17231",
+      "publication": "Radial growth changes following hemlock woolly adelgid infestation of eastern hemlock",
+      "doi": "10.1007/s13595-014-0367-3",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa016.rwl",
+          "sha256": "dd81fa4f9b1abaf26fd80cfe394852543e04b268c4ae91250366461e2d61dd7a"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa016-rwl-noaa.txt",
+          "sha256": "4fb780c69753aff49f511d2422dfe9413a439d845f4a0c4a1d5b6a1a5665c128"
+        }
+      ]
+    },
+    {
+      "id": "PA017",
+      "site": "Alan Seeger Natural Area",
+      "taxon": "QUSP",
+      "investigators": "Brantner, B.; Lehman, S.; Copenhaver, I.; Osborne, J.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/23810",
+      "publication": "",
+      "doi": "",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa017.rwl",
+          "sha256": "6f78dac230cf4c531c37f59805c3d65078b1443ffbc9351e8467bea92440c645"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa017-rwl-noaa.txt",
+          "sha256": "1290aac14bb867347e79d32ecb839459c967bfa9aa9d23f9cbc5eaf1e684d6a4"
+        }
+      ]
+    },
+    {
+      "id": "PA018",
+      "site": "Ridgway",
+      "taxon": "ACSH",
+      "investigators": "Copenheaver, C.A.(https://orcid.org/0000-0003-1778-3593); Shumaker, K.L.; Butcher, B.M.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/33735",
+      "publication": "Dendroclimatology of sugar maple (Acer saccharum): Climate-growth response in a late-successional species",
+      "doi": "10.1016/j.dendro.2020.125747",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa018.rwl",
+          "sha256": "002abc8bbd52d22bb6216f52d18486a3fa02447e64eb52a13772c48a529c8208"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa018-rwl-noaa.txt",
+          "sha256": "c801e3e64292013b4c7fb5754b95ed4256b933efb624470701bd10bab561313d"
+        }
+      ]
+    },
+    {
+      "id": "PA019",
+      "site": "Entriken",
+      "taxon": "ACSH",
+      "investigators": "Copenheaver, C.A.(https://orcid.org/0000-0003-1778-3593)",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/34732",
+      "publication": "Decreased radial growth in sugar maple trees tapped for maple syrup",
+      "doi": "10.5558/tfc2014-149",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa019.rwl",
+          "sha256": "759b61f477186687328551f7240e5bb0d65c1afacb6fccfae38efb2b3c4481f3"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa019-rwl-noaa.txt",
+          "sha256": "804cffabb4f6c48077be93f96222903e3cb34007f3b6d69bb716bcf9b2438dad"
+        }
+      ]
+    },
+    {
+      "id": "PA020",
+      "site": "Kane",
+      "taxon": "ACSH",
+      "investigators": "Copenheaver, C.A.(https://orcid.org/0000-0003-1778-3593); Shumaker, K.L.",
+      "url": "https://www.ncei.noaa.gov/access/paleo-search/study/34757",
+      "publication": "Dendroclimatology of sugar maple (Acer saccharum): Climate-growth response in a late-successional species",
+      "doi": "10.1016/j.dendro.2020.125747",
+      "files": [
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa020.rwl",
+          "sha256": "988f37938bd8708e43174a750334a14ae134cbb7589112c58cb44028a4882f1d"
+        },
+        {
+          "url": "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/pa020-rwl-noaa.txt",
+          "sha256": "50e469973d0054a8bfdc9959aa4766056372a376384e0dd7069f6037e9661a37"
+        }
+      ]
+    }
+  ],
+  "shared_publications": {
+    "10.1007/s13595-014-0367-3": [
+      "MA019"
+    ],
+    "10.1029/2019JD031619": [
+      "CT003",
+      "MA023",
+      "MA024",
+      "MA025",
+      "MA026",
+      "MA027",
+      "MA028",
+      "MA029",
+      "MA030",
+      "MA031",
+      "MA032",
+      "MA033",
+      "MA034",
+      "MA035",
+      "ME039",
+      "ME040",
+      "ME041",
+      "NH007",
+      "NY050",
+      "RI001"
+    ],
+    "10.1175/JCLI-D-11-00723.1": [
+      "MA017",
+      "MA018",
+      "NY016",
+      "NY017",
+      "NY018",
+      "NY019",
+      "NY020",
+      "NY021",
+      "NY022",
+      "NY023",
+      "NY024",
+      "NY025",
+      "NY026",
+      "NY027",
+      "NY028",
+      "NY029",
+      "NY030",
+      "NY031",
+      "NY032",
+      "NY033",
+      "NY034",
+      "NY035",
+      "NY036",
+      "NY037",
+      "NY038",
+      "NY039",
+      "NY040",
+      "NY041",
+      "NY042",
+      "VT009",
+      "VT010",
+      "VT011",
+      "VT012",
+      "VT013",
+      "VT014"
+    ],
+    "10.5558/tfc2014-149": [
+      "NY048"
+    ]
+  }
+}
