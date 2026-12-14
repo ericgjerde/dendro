@@ -31,15 +31,15 @@
       "url": "https://doi.org/10.6073/pasta/b466cab64fe68b778be9325503d508f7",
       "files": [
         {
-          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf410/hf410-01-ps-tree.csv",
+          "url": "https://harvardforest.fas.harvard.edu/data/p41/hf410/hf410-01-ps-tree.csv",
           "sha256": "d0d6f871dc3f96474332560426c891e69995516140dd06b14f6fdaaf2fdc0e06"
         },
         {
-          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf410/hf410-02-ps-core.csv",
+          "url": "https://harvardforest.fas.harvard.edu/data/p41/hf410/hf410-02-ps-core.csv",
           "sha256": "a10c5e2a465a8060230c23676f47b8a1c3b0f02557dfc56081e098c8f8277a9a"
         },
         {
-          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf410/hf410-03-ps-tree-ring.csv",
+          "url": "https://harvardforest.fas.harvard.edu/data/p41/hf410/hf410-03-ps-tree-ring.csv",
           "sha256": "e2327ea0e64ad7e15cc9e640c8d4ccb90d77b8cb3187643d7d1482894c439edc"
         }
       ]
@@ -51,15 +51,15 @@
       "url": "https://doi.org/10.6073/pasta/5b3c0e8d81ab38af9e412c6c3878ffcb",
       "files": [
         {
-          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf411/hf411-01-rh-tree.csv",
+          "url": "https://harvardforest.fas.harvard.edu/data/p41/hf411/hf411-01-rh-tree.csv",
           "sha256": "cca7592bcbe47ab46f6aadb62bce94fec3eb15e1acb8f678bab2ffb59f292626"
         },
         {
-          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf411/hf411-02-rh-core.csv",
+          "url": "https://harvardforest.fas.harvard.edu/data/p41/hf411/hf411-02-rh-core.csv",
           "sha256": "167d89e28f1d9d136c92c8d2d60b631bab4533d7f3330a09d7807d29b8ac64ea"
         },
         {
-          "url": "https://harvardforest.fas.harvard.edu/data/p40/hf411/hf411-03-rh-tree-ring.csv",
+          "url": "https://harvardforest.fas.harvard.edu/data/p41/hf411/hf411-03-rh-tree-ring.csv",
           "sha256": "1e1864c01e4c000561d74128736bdd56f6da48a9bc7ff7a60a7ca5f69fa7921b"
         }
       ]

@@ -1,8 +1,10 @@
 """Reproduce the external Dendro 0.3 study without adding evaluation data to the index."""
 
 import argparse
+import csv
 import hashlib
 import json
+import zipfile
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
@@ -414,6 +416,39 @@ def summarize(rows: list[dict], pooled: list[dict]) -> dict:
     }
 
 
+def export_samples(samples: list[Sample], directory: Path) -> None:
+    """Write ordinary Dendro CSVs. Keep every date, site and taxon out of the input files."""
+    target = directory / "samples"
+    target.mkdir(exist_ok=True)
+    rows = []
+    for sample in sorted(samples, key=lambda s: digest(s.key.encode())):
+        name = f"sample-{digest(sample.key.encode())[:16]}.csv"
+        with (target / name).open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow(["ring_index", "width_mm"])
+            writer.writerows(enumerate(sample.widths, 1))
+        rows.append(
+            {
+                "file": name,
+                "study": sample.study,
+                "series": sample.series,
+                "tree": sample.tree,
+                "cohort": sample.cohort,
+                "species": sample.species,
+                "rings": len(sample.widths),
+                "outer_ring_year": sample.end,
+            }
+        )
+    key = directory / "answer-key.csv"
+    pd.DataFrame(rows).to_csv(key, index=False)
+    with zipfile.ZipFile(directory / "external-samples.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for row in rows:
+            archive.write(target / row["file"], "samples/" + row["file"])
+        archive.write(key, key.name)
+        for doc in ("README.md", "collections.json", "selection.json"):
+            archive.write(STUDY / doc, doc)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=DEFAULT_DIR, help="Isolated cache and results")
@@ -423,6 +458,9 @@ def main():
     )
     parser.add_argument(
         "--verify-only", action="store_true", help="Check the locked selection without scoring"
+    )
+    parser.add_argument(
+        "--export-samples", action="store_true", help="Export anonymous width CSVs and a separate answer key"
     )
     parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
@@ -442,6 +480,8 @@ def main():
     if actual != lock:
         raise ValueError("External cohort differs from the frozen study. Check inputs and parser versions.")
     print(f"Verified {len(samples)} samples across {len(lock['by_study'])} collections.", flush=True)
+    if args.export_samples:
+        export_samples(samples, args.directory)
     if args.verify_only:
         return
     if args.workers == 1:
