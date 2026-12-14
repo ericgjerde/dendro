@@ -173,3 +173,53 @@ def test_fast_median_matches_numpy_on_finite_work_vectors(length):
     assert _finite_median_inplace(values.copy()) == np.median(values)
     ties = np.round(values)
     assert _finite_median_inplace(ties.copy()) == np.median(ties)
+
+
+@pytest.mark.parametrize("with_gaps", [False, True])
+def test_finalist_batches_match_individual_segment_scores(with_gaps):
+    from dendro.crossdating.correlator import segment_correlation
+
+    rng = np.random.default_rng(421)
+    sample = rng.normal(size=411)
+    if with_gaps:
+        sample[::11] = np.nan
+    alignments = []
+    expected = []
+    for length in (15, 20, 35, 47, 79, 80, 99, 100, 101, 239, 412):
+        for offset in (-40, 0, 10):
+            master = rng.normal(size=length)
+            if with_gaps:
+                master[::8] = np.nan
+            alignments.append((master, offset))
+            first = max(0, -offset)
+            overlap = min(len(sample) - first, length - max(offset, 0))
+            scores = segment_correlation(
+                sample[first:],
+                master[max(offset, 0) :],
+                segment_length=min(50, max(20, overlap // 2)),
+                lag=max(10, min(25, overlap // 4)),
+            )
+            expected.append([(start + first, r, t) for start, r, t in scores])
+    alignments.extend([(np.ones(130), 1), (np.full(101, np.nan), -2)])
+    expected.extend([[], []])
+    assert CrossdateMatcher._candidate_segments(sample, alignments) == expected
+
+
+def test_correlation_benchmark_checks_every_available_lag():
+    from scripts.benchmark_speed import FIXTURES, measure_correlation
+
+    result = measure_correlation(FIXTURES.parents[1] / "data" / "reference", repeats=1)
+    assert {site: r["checked_lags"] for site, r in result["correlations"].items()} == {
+        "CT002": 356,
+        "NH001": 764,
+    }
+
+
+def test_long_overlap_preserves_segment_order_across_batches():
+    from dendro.crossdating.correlator import segment_correlation
+
+    rng = np.random.default_rng(15)
+    sample = rng.normal(size=52_000)
+    reference = rng.normal(size=len(sample))
+    [segments] = CrossdateMatcher._candidate_segments(sample, [(reference, 0)])
+    assert segments == segment_correlation(sample, reference)

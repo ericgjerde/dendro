@@ -2,7 +2,7 @@
 
 Dendro is a Python CLI for measuring tree rings and investigating possible calendar dates in the northeastern United States. It compares measured widths with site chronologies and reports a possible **outer-ring year**. An expert still needs to check the measurement path, biological plausibility, provenance and competing years.
 
-Read the [external test on 1,634 new samples](docs/external-validation.md), [internal validation results](docs/validation-results.md), [species tables](docs/species-validation.md), [modernization plan](docs/platform-plan.md) and [original assessment](docs/codebase-assessment.md). The measured performance depends heavily on the number of rings, the available references and whether the species is known.
+Read the [external test on 1,634 new samples](docs/external-validation.md), [internal validation results](docs/validation-results.md), [species tables](docs/species-validation.md), [modernization plan](docs/platform-plan.md) and [original assessment](docs/codebase-assessment.md). See [runtime measurements and commands](docs/runtime.md) for batch dating, parallel validation and the historical correlation speedup.
 
 ## Start with the offline example
 
@@ -47,7 +47,7 @@ Only use `--bark-edge` when the actual outer edge is present. A recommended oute
 - Supply a trusted species code with `--species`. Sparse networks can add explicitly labeled fallback searches and disable recommendations. `--material-group` strictly restricts the search to one group. Choose one of these filters or automatic selection. Use `--states NH,VT` to restrict the reference pool.
 - With no species supplied, the current policy requires corroboration at the exact winning year from another named site family of the same taxon. The reference taxon alone cannot identify the unknown wood.
 - JSON includes the candidate dates, reference and search details, failed checks, position warnings and snapshot fingerprint. A candidate's p-value describes one alignment. The full search examines many alignments. Nonfinite statistics appear as JSON null.
-- Multiple inputs return all reports. Add `--cross-verify` to check whether at least two samples all have a recommended date for the same outer ring. Check that a shared endpoint is plausible before interpreting agreement.
+- Pass multiple files with shared settings to one `dendro date` call to load the references once. Each input gets its own report. Add `--cross-verify` to check whether at least two samples all have a recommended date for the same outer ring. Check that a shared endpoint is plausible before interpreting agreement.
 
 ## Experimental methods
 

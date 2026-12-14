@@ -488,6 +488,16 @@ def segment_correlation(
     offsets = np.arange(segment_length, dtype=np.int64)
     sample_segments = sample[starts[:, None] + offsets]
     reference_segments = reference[starts[:, None] + offsets]
+    return [
+        (int(starts[row]), corr, t_value)
+        for row, corr, t_value in _segment_statistics(sample_segments, reference_segments)
+    ]
+
+
+def _segment_statistics(
+    sample_segments: np.ndarray, reference_segments: np.ndarray
+) -> list[tuple[int, float, float]]:
+    """Score equal-length paired rows, returning the row index of each usable segment."""
     valid = ~(np.isnan(sample_segments) | np.isnan(reference_segments))
     n_valid = np.sum(valid, axis=1)
     usable = n_valid >= 20
@@ -531,7 +541,7 @@ def segment_correlation(
     for idx in np.flatnonzero(usable):
         corr = float(correlations[idx])
         t_value = calculate_tvalue(corr, int(n_valid[idx]))
-        results.append((int(starts[idx]), corr, t_value))
+        results.append((int(idx), corr, t_value))
     return results
 
 

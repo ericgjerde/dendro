@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import math
 import re
+from collections import defaultdict
 from dataclasses import dataclass, field
+from itertools import batched
 from pathlib import Path
 
 import numpy as np
@@ -18,9 +20,9 @@ from .correlator import (
     CorrelationResult,
     _compute_sliding_stats,
     _prepare_series_stats,
+    _segment_statistics,
     _SeriesStats,
     calculate_pvalue,
-    segment_correlation,
 )
 from .detrend import DetrendMethod, crossdate_transform, detrend_series, standardize
 
@@ -1002,6 +1004,11 @@ class CrossdateMatcher:
         # for the top candidate peaks and construct DatingCandidate objects.
         top_prelim = sorted(best_per_ref.values(), key=lambda item: item[0], reverse=True)
         eval_limit = max(top_n * 4, 50)
+        finalists = top_prelim[:eval_limit]
+        segments = self._candidate_segments(
+            sample_std,
+            [(ref, peak.position - entry.master_start_year) for _, _, entry, ref, peak, *_ in finalists],
+        )
         ranked: list[DatingCandidate] = []
         for (
             _prelim,
@@ -1013,26 +1020,8 @@ class CrossdateMatcher:
             support,
             unique_families,
             cluster_bonus,
-        ) in top_prelim[:eval_limit]:
+        ), seg_corrs in zip(finalists, segments, strict=True):
             proposed_end = int(best.position + n_sample - 1)
-            offset = int(best.position - entry.master_start_year)
-            aligned_sample, aligned_reference, sample_offset = self._aligned_slices(sample_std, reference, offset)
-            if aligned_sample is not None and aligned_reference is not None and len(aligned_sample) >= 20:
-                seg_len = min(50, max(20, len(aligned_sample) // 2))
-                seg_lag = max(10, min(25, len(aligned_sample) // 4))
-                # segment_correlation indexes the overlap slice; report sample ring indices.
-                seg_corrs = [
-                    (start + sample_offset, corr, t_val)
-                    for start, corr, t_val in segment_correlation(
-                        aligned_sample,
-                        aligned_reference,
-                        segment_length=seg_len,
-                        lag=seg_lag,
-                    )
-                ]
-            else:
-                seg_corrs = []
-
             segment_consistency = self._segment_consistency(seg_corrs)
             base_score = self._score_candidate(
                 result=best,
@@ -1152,26 +1141,33 @@ class CrossdateMatcher:
         ]
         return " ".join(tokens) or normalized
 
-    def _aligned_slices(
-        self,
-        sample: np.ndarray,
-        reference: np.ndarray,
-        offset: int,
-    ) -> tuple[np.ndarray | None, np.ndarray | None, int]:
-        """
-        Return aligned overlapping slices of (sample, reference), supporting partial overlaps.
+    @staticmethod
+    def _candidate_segments(
+        sample: np.ndarray, alignments: list[tuple[np.ndarray, int]]
+    ) -> list[list[tuple[int, float, float]]]:
+        """Score all finalist windows of one length together, retaining sample coordinates."""
+        results: list[list[tuple[int, float, float]]] = [[] for _ in alignments]
+        windows: dict[int, list[tuple[int, int, np.ndarray]]] = defaultdict(list)
+        for candidate, (reference, offset) in enumerate(alignments):
+            first = max(0, -offset)
+            end = min(len(sample), len(reference) - offset)
+            overlap = end - first
+            length = min(50, max(20, overlap // 2))
+            lag = max(10, min(25, overlap // 4))
+            for start in range(first, end - length + 1, lag):
+                ref_start = start + offset
+                windows[length].append((candidate, start, reference[ref_start : ref_start + length]))
 
-        The third item is the sample index at which the overlap begins.
-        """
-        n_sample = len(sample)
-        n_ref = len(reference)
-        s_start = max(0, -offset)
-        s_end = min(n_sample, n_ref - offset)
-        r_start = max(0, offset)
-        r_end = min(n_ref, offset + n_sample)
-        if s_end - s_start < 20:
-            return None, None, s_start
-        return sample[s_start:s_end], reference[r_start:r_end], s_start
+        # Do not pad shorter rows. The reduction order and missing-year masks
+        # must agree with scoring a single candidate, including near thresholds.
+        for length, rows in windows.items():
+            # Bound temporary matrices even for a large user-specified top_n.
+            for chunk in batched(rows, 2048):
+                candidates, starts, refs = zip(*chunk, strict=True)
+                samples = sample[np.asarray(starts)[:, None] + np.arange(length)]
+                for row, corr, t_value in _segment_statistics(samples, np.asarray(refs)):
+                    results[candidates[row]].append((starts[row], corr, t_value))
+        return results
 
     def _segment_consistency(self, segment_results: list[tuple[int, float, float]]) -> float:
         if not segment_results:

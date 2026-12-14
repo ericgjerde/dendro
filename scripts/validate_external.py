@@ -8,6 +8,7 @@ import zipfile
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from itertools import batched
 from pathlib import Path
 
 import numpy as np
@@ -274,10 +275,19 @@ def predict(matcher, widths, species=None, *, orientation="auto") -> dict:
     }
 
 
-def score_batch(batch: list[Sample]) -> list[dict]:
-    catalog = json.loads((STUDY / "collections.json").read_bytes())
-    index = load_reference(catalog)
-    matcher = CrossdateMatcher(index=index)
+_worker_matcher: CrossdateMatcher
+_worker_catalog: dict
+
+
+def _init_worker(catalog: dict) -> None:
+    """Verify the snapshot once per process against the parent's locked catalog."""
+    global _worker_catalog, _worker_matcher
+    _worker_catalog = catalog
+    _worker_matcher = CrossdateMatcher(index=load_reference(catalog))
+
+
+def score_batch(batch: tuple[Sample, ...], catalog: dict, matcher: CrossdateMatcher) -> list[dict]:
+    index = matcher.index
     omitted = {
         study["id"]: tuple(catalog["shared_publications"].get(study.get("doi"), []))
         for study in catalog["studies"]
@@ -331,34 +341,59 @@ def triples(samples: list[Sample], length: int):
             yield group[start : start + 3]
 
 
-def pool_study(samples: list[Sample], index: ChronologyIndex) -> list[dict]:
-    matcher = CrossdateMatcher(index=index)
-    results = []
-    for length in (50, 100, 150):
-        for triple in triples(samples, length):
-            first = triple[0]
-            series = [s.widths[-length:] for s in triple]
-            outcomes = [
-                predict(matcher, x, first.species, orientation="oldest_to_newest")
-                for x in [*series, pool_coeval(series)]
-            ]
-            years = [result["year"] for result in outcomes[:3]]
-            votes = Counter(y for y in years if y is not None)
-            results.append(
-                {
-                    "study": first.study,
-                    "cohort": first.cohort,
-                    "species": first.species,
-                    "length": length,
-                    "expected": first.end,
-                    **{f"id_{key}": s.series for key, s in zip("abc", triple, strict=True)},
-                    **{f"{key}_year": y for key, y in zip("abc", years, strict=True)},
-                    "vote_year": votes.most_common(1)[0][0] if votes else None,
-                    "pooled_year": outcomes[3]["year"],
-                    "pooled_status": outcomes[3]["status"],
-                }
-            )
-    return results
+def score_triple(matcher: CrossdateMatcher, length: int, triple: list[Sample]) -> dict:
+    first = triple[0]
+    series = [s.widths[-length:] for s in triple]
+    outcomes = [
+        predict(matcher, x, first.species, orientation="oldest_to_newest")
+        for x in [*series, pool_coeval(series)]
+    ]
+    years = [result["year"] for result in outcomes[:3]]
+    votes = Counter(y for y in years if y is not None)
+    return {
+        "study": first.study,
+        "cohort": first.cohort,
+        "species": first.species,
+        "length": length,
+        "expected": first.end,
+        **{f"id_{key}": s.series for key, s in zip("abc", triple, strict=True)},
+        **{f"{key}_year": y for key, y in zip("abc", years, strict=True)},
+        "vote_year": votes.most_common(1)[0][0] if votes else None,
+        "pooled_year": outcomes[3]["year"],
+        "pooled_status": outcomes[3]["status"],
+    }
+
+
+def _score_samples(batch: tuple[Sample, ...]) -> list[dict]:
+    return score_batch(batch, _worker_catalog, _worker_matcher)
+
+
+def _score_replicates(job: tuple[int, list[Sample]]) -> dict:
+    return score_triple(_worker_matcher, *job)
+
+
+def score_study(
+    samples: list[Sample], catalog: dict, index: ChronologyIndex, workers: int
+) -> tuple[list[dict], list[dict]]:
+    # Form triples *before* partitioning. Worker boundaries must never determine
+    # the members, vote tie-breaks or order of the published comparisons.
+    jobs = [(length, triple) for length in (50, 100, 150) for triple in triples(samples, length)]
+    if workers == 1:
+        matcher = CrossdateMatcher(index=index)
+        rows = score_batch(tuple(samples), catalog, matcher)
+        pooled = [score_triple(matcher, *job) for job in jobs]
+    else:
+        with ProcessPoolExecutor(
+            max_workers=workers, initializer=_init_worker, initargs=(catalog,)
+        ) as executor:
+            # Small batches share the work even when unrestricted searches cost
+            # much more than known-taxon ones. Both maps preserve input order.
+            batches = executor.map(_score_samples, batched(samples, 8))
+            replicates = executor.map(_score_replicates, jobs, chunksize=8)
+            rows = [row for batch in batches for row in batch]
+            pooled = list(replicates)
+    rows.sort(key=lambda r: (r["study"], r["series"]))
+    return rows, pooled
 
 
 def metrics(rows: list[dict], mode: str) -> dict:
@@ -462,7 +497,12 @@ def main():
     parser.add_argument(
         "--export-samples", action="store_true", help="Export anonymous width CSVs and a separate answer key"
     )
-    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Processes for both individual and replicate searches (1 to 16, default 1).",
+    )
     args = parser.parse_args()
     if not 1 <= args.workers <= 16:
         parser.error("Choose 1 to 16 worker processes.")
@@ -484,14 +524,7 @@ def main():
         export_samples(samples, args.directory)
     if args.verify_only:
         return
-    if args.workers == 1:
-        rows = score_batch(samples)
-    else:
-        with ProcessPoolExecutor(max_workers=args.workers) as executor:
-            batches = [samples[i :: args.workers] for i in range(args.workers)]
-            rows = [row for batch in executor.map(score_batch, batches) for row in batch]
-    rows.sort(key=lambda r: (r["study"], r["series"]))
-    pooled = pool_study(samples, index)
+    rows, pooled = score_study(samples, catalog, index, args.workers)
     summary = {
         "policy": POLICY_VERSION,
         "reference_fingerprint": index.fingerprint,

@@ -62,6 +62,8 @@ The offline suite recovered 7/8 exact first years and one exact recommendation. 
 
 ## Speed and verification
 
+The [later runtime investigation](runtime.md) separates the historical correlation improvement, current search timings and parallel study replay.
+
 Measured on Apple silicon with CPython 3.15.3, NumPy 2.5.5 and SciPy 1.18.1. The [matcher timings](../scripts/benchmark_speed.py) compare revision `d048e9f` with 0.3, each using 165 local masters, single-thread numerical libraries, one warmup and 31 measurements per search. The winner and status stayed the same in each pair.
 
 | Warm workload | Old median | New median | Old p95 | New p95 | Speedup |

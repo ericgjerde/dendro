@@ -163,3 +163,22 @@ def test_published_metrics_recompute_from_all_individual_and_pooled_predictions(
     assert set(predictions.study) == set(
         json.loads((study.STUDY / "selection.json").read_bytes())["by_study"]
     )
+
+
+def test_parallel_study_keeps_triples_across_batch_boundaries_and_exact_predictions():
+    catalog = json.loads((study.STUDY / "collections.json").read_bytes())
+    index = study.load_reference(catalog)
+    rng = np.random.default_rng(421)
+    # The last triple straddles the eight-sample work boundary. NJ006 also
+    # exercises the reduced reference index for shared publications.
+    samples = [
+        study.Sample("NJ006", f"core-{i}", "QURU", 1999, rng.uniform(0.1, 2, 105))
+        for i in reversed(range(9))
+    ]
+    serial = study.score_study(samples, catalog, index, 1)
+    parallel = study.score_study(samples, catalog, index, 2)
+    assert parallel == serial
+    rows, pooled = parallel
+    assert len(rows) == 9 and all(row["omitted"] > 0 for row in rows)
+    assert [group["length"] for group in pooled] == [50] * 3 + [100] * 3
+    assert [pooled[-1][f"id_{key}"] for key in "abc"] == ["core-2", "core-1", "core-0"]
