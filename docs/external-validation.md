@@ -4,6 +4,8 @@
 
 The external study recovered the exact outer-ring year as the first choice in **837 of 1,634 cases (51.2%)** with the recorded taxon supplied. The software recommended only **102 dates (6.2%)**, all exact. Eastern hemlock accounted for 101 of them. Treat the first date as a lead for expert review, especially on short samples and historical oak.
 
+**Metadata review, 21 December.** “Taxon supplied” means the original archive code was passed to the matcher. Harvard and NOAA use ACSA for different maples in these files. The [source audit](resources.md#findings-that-change-how-to-read-the-evidence) identifies 16 affected inputs, 14 reference files with questionable measurement types and four state discrepancies. The archived results still describe the original run. See [all collections](resources/external-collections.csv) and [results by code](resources/taxon-coverage.csv).
+
 ## What was new
 
 Dendro compares measurements with reference chronologies and applies a decision policy. It has no fitted training set to subtract. The relevant question is whether the new measurements or related sites contributed to the reference bank or earlier evaluation.
@@ -54,5 +56,7 @@ The [runner](../scripts/validate_external.py) verifies the input hashes and coho
 A clean replay downloaded 71 files and reproduced the [per-sample predictions](validation/external-v1/predictions.csv), [replicate results](validation/external-v1/replicates.csv) and [summary](validation/external-v1/results.json) byte for byte. Six Harvard download paths were corrected during replay. No source bytes, selected cases or scoring rules changed. All 1,634 exported CSVs also passed a round-trip check through the CLI measurement loader.
 
 ## Next independent tests
+
+The [survey list](resources.md#which-evidence-to-seek-next) includes named Vermont and New Hampshire projects, dated-building reports, field archives and a separate image benchmark.
 
 [Canadian Forest Service TreeSource](https://treesource.nrcan.gc.ca/en/treerings) offers additional projects with site and measurement metadata. Reserve entirely new projects before changing thresholds. For image analysis, [UruDendro2](https://zenodo.org/records/15652452) supplies 53 loblolly pine cross-section photographs with manually delineated annual rings. Those annotations could test boundary placement separately from calendar dating. Neither resource contributed to the numbers above. Independently dated local building scans, especially pine, oak and chestnut, remain a priority.

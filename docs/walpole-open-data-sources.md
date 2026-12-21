@@ -1,12 +1,12 @@
 # Walpole Open Data Sources
 
-This note tracks the extra open-source material downloaded for the Walpole late-1700s material groups without silently mixing it into [data/reference](../data/reference).
+**Overlap check, 21 December 2026.** Eight staged RWL files match the reference snapshot byte for byte. They are VT013, MA009, NY016, NY036, MA022, ME048, NY043 and ME037. Keep those files with their source families in any holdout. The two Tennessee chestnut series are outside the bank. See the [resource inventory](resources.md) for study status and proposed independent surveys.
 
 ## What Was Added
 
-The new files live under [data/walpole_open_sources/noaa](../data/walpole_open_sources/noaa). The machine-readable inventory is [manifest.json](../data/walpole_open_sources/manifest.json).
+The files live under [data/walpole_open_sources/noaa](../data/walpole_open_sources/noaa). The machine-readable inventory is [manifest.json](../data/walpole_open_sources/manifest.json).
 
-These are the highest-value additions from NOAA/NCEI:
+The NOAA records have different uses for Walpole research.
 
 | Material group | File | Why it matters |
 | --- | --- | --- |
@@ -42,4 +42,4 @@ These sources are useful context for why the material groups are plausible in Wa
 - The chestnut files found here are Appalachian, not New England.
 - The white-pine files found here are mostly 19th-20th century forest series, not late-1700s house-timber series.
 
-So this sourcing pass improves the open reference pool, but it does not yet close the Walpole external-scan validation gap.
+The next step is to obtain real scans with independently verified species and measured outer-ring years.

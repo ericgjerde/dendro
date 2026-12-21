@@ -4,6 +4,8 @@ The [December assessment](codebase-assessment.md) sets the baseline. The product
 
 ## December 2026 handoff
 
+The [21 December inventory](resources.md) lists field surveys, archive access and overlap checks. Before calibrating a new release, resolve the maple code conflict (`4rc`), distinguish partial widths and density from total widths (`lnl`), and verify four state labels (`w7e`). Keep v1 reproducible and reserve separate projects for a new independent test (`fac`).
+
 The [0.3 results](validation-results.md) record what shipped, what improved and where the accuracy targets remain open. Twelve Beads issues closed. Continue in this order.
 
 1. Collect independent measurements for the four missing Walpole scan cases, historic Northeast chestnut and the sparse pine networks (`9qh`, `tyd`, `b4q`). Document study IDs and shared trees before setting aside evaluation sites.

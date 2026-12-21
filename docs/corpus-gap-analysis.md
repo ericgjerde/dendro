@@ -1,6 +1,6 @@
 # Corpus Gap Analysis
 
-This historical snapshot is from 4 April 2026. See the [December 2026 validation results](validation-results.md) for the current policy and fixed-era family holdouts.
+This historical snapshot is from 4 April 2026. See the [source inventory and current gaps](resources.md) for the December audit and the [December 2026 validation results](validation-results.md) for the current policy and fixed-era family holdouts.
 
 Command used:
 
