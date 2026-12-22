@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -165,9 +166,10 @@ def test_published_metrics_recompute_from_all_individual_and_pooled_predictions(
     )
 
 
-def test_parallel_study_keeps_triples_across_batch_boundaries_and_exact_predictions():
+@pytest.mark.parametrize("corrected", [False, True])
+def test_parallel_study_keeps_triples_across_batch_boundaries_and_exact_predictions(corrected):
     catalog = json.loads((study.STUDY / "collections.json").read_bytes())
-    index = study.load_reference(catalog)
+    index = study.load_reference(catalog, corrected=corrected)
     rng = np.random.default_rng(421)
     # The last triple straddles the eight-sample work boundary. NJ006 also
     # exercises the reduced reference index for shared publications.
@@ -182,3 +184,94 @@ def test_parallel_study_keeps_triples_across_batch_boundaries_and_exact_predicti
     assert len(rows) == 9 and all(row["omitted"] > 0 for row in rows)
     assert [group["length"] for group in pooled] == [50] * 3 + [100] * 3
     assert [pooled[-1][f"id_{key}"] for key in "abc"] == ["core-2", "core-1", "core-0"]
+
+
+def test_harvard_maple_crosswalk_is_collection_specific_and_leaves_source_lock_untouched():
+    from dendro.reference.downloader import NORTHEAST_SPECIES
+
+    samples = [
+        study.Sample(source, "maple", code, 2014, np.arange(1, 101))
+        for source, code in (("HF409", "ACSA"), ("NY052", "ACSA"), ("HF409", "ACRU"), ("PA018", "ACSH"))
+    ]
+    before = study.selection_digest(samples)
+    corrected = study.harmonize_species(samples)
+    assert [s.species for s in corrected] == ["ACSH", "ACSA", "ACRU", "ACSH"]
+    assert study.selection_digest(samples) == before != study.selection_digest(corrected)
+    assert all(orig.widths is new.widths for orig, new in zip(samples, corrected, strict=True))
+    assert "Acer saccharinum" in NORTHEAST_SPECIES["ACSA"]
+    assert "Acer saccharum" in NORTHEAST_SPECIES["ACSH"]
+
+
+def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
+    import csv
+
+    from dendro.reference.metadata import STATE_NAMES
+
+    catalog = json.loads((study.STUDY / "collections.json").read_bytes())
+    original = study.load_reference(catalog)
+    current = study.load_reference(catalog, corrected=True)
+    migrated = study.ChronologyIndex()
+    migrated.load_manifest(study.ORIGINAL_SNAPSHOT)
+    assert migrated.fingerprint == current.fingerprint != original.fingerprint
+    assert not current.skipped_files
+    with (study.ROOT / "docs/resources/reference-sources.csv").open() as stream:
+        audit = {row["reference"]: row for row in csv.DictReader(stream)}
+    assert len(audit) == len(original) == 165
+    assert len(current) == 151
+    excluded = {Path(k).stem.upper(): v for k, v in current.excluded_channels.items()}
+    assert excluded == {k: r["parameter_keywords"] for k, r in audit.items() if r["review_channel"]}
+    assert {e.site_id for e in current.entries} == set(audit) - set(excluded)
+    states = {k: STATE_NAMES[r["noaa_location"].upper()] for k, r in audit.items() if k not in excluded}
+    assert set(current.get_states()) == set(states.values())
+    for state in current.get_states():
+        actual = {e.site_id for e in current.search(states=[state])}
+        assert actual == {k for k, value in states.items() if value == state}
+    assert [e.site_id for e in current.search(species=["ACSA"])] == ["NY052"]
+    assert {e.site_id for e in current.search(species=["ACSH"])} == {"NY048", "VT003", "VT004"}
+    old = json.loads(study.ORIGINAL_SNAPSHOT.read_bytes())
+    new = json.loads(study.SNAPSHOT.read_bytes())
+    assert new["source_fingerprints"] == old["source_fingerprints"]
+
+
+def test_corrected_study_is_paired_and_predictions_reproduce_report():
+    import pandas as pd
+
+    root = study.ROOT / "docs/validation"
+    v2 = root / "external-v2"
+    report = json.loads((v2 / "results.json").read_bytes())
+    lock = json.loads((study.STUDY / "corrections-v2.json").read_bytes())
+    assert report["reference_fingerprint"] == lock["reference_fingerprint"]
+    assert report["effective_selection_sha256"] == lock["effective_selection_sha256"]
+    selection = json.loads((study.STUDY / "selection.json").read_bytes())
+    assert report["selection_sha256"] == selection["selection_sha256"]
+    rows = pd.read_csv(v2 / "predictions.csv")
+    triples = pd.read_csv(v2 / "replicates.csv")
+    for frame, name, keys in (
+        (rows, "predictions", ["study", "series", "tree", "length", "expected"]),
+        (triples, "replicates", ["study", "id_a", "id_b", "id_c", "length", "expected"]),
+    ):
+        baseline = pd.read_csv(root / f"external-v1/{name}.csv")
+        pd.testing.assert_frame_equal(frame[keys], baseline[keys])
+        changed = (baseline.study == "HF409") & (baseline.species == "ACSA")
+        assert frame.species.equals(baseline.species.mask(changed, "ACSH"))
+    for key, values in study.summarize(rows.to_dict("records"), triples.to_dict("records")).items():
+        assert values == report[key]
+
+
+def test_width_only_control_is_reconstructible_from_the_16_untranslated_rows():
+    import pandas as pd
+
+    root = study.ROOT / "docs/validation/external-v2"
+    rows = pd.read_csv(root / "predictions.csv").set_index(["study", "series"])
+    maple = pd.read_csv(root / "width-only-maples.csv").set_index(["study", "series"])
+    assert len(maple) == 16 and maple.index.is_unique
+    assert (maple.index.get_level_values("study") == "HF409").all()
+    assert (maple.species == "ACSA").all() and (rows.loc[maple.index].species == "ACSH").all()
+    pd.testing.assert_series_equal(rows.loc[maple.index].expected, maple.expected)
+    pd.testing.assert_series_equal(rows.loc[maple.index].blind_year, maple.blind_year)
+    rows.loc[maple.index] = maple
+    triples = pd.read_csv(root / "replicates.csv")
+    report = json.loads((root / "width-only-results.json").read_bytes())
+    metrics = study.summarize(rows.reset_index().to_dict("records"), triples.to_dict("records"))
+    for key, values in metrics.items():
+        assert values == report[key]

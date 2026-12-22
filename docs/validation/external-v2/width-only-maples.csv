@@ -1,0 +1,17 @@
+study,series,tree,cohort,species,length,expected,taxon_represented,omitted,known_year,known_status,known_reference,blind_year,blind_status,blind_reference,strict_year,strict_status,strict_reference,shuffle_year,shuffle_status,shuffle_reference
+HF409,NRP1001e,NRP1-1,living,ACSA,161,2013,True,0,1712,ranked,NY040,1712,ranked,NY040,1712,ranked,NY040,1997,ranked,MA016
+HF409,NRP1007e,NRP1-7,living,ACSA,84,2013,True,0,1845,ranked,ME020,1845,ranked,ME020,1845,ranked,ME020,1776,ranked,VT012
+HF409,NRP1008s,NRP1-8,living,ACSA,115,2013,True,0,1948,ranked,VT002,1948,ranked,VT002,1948,ranked,VT002,1800,ranked,VT002
+HF409,NRP1012s,NRP1-12,living,ACSA,109,2013,True,0,1872,ranked,ME047,1872,ranked,ME047,1872,ranked,ME047,1888,ranked,NH009
+HF409,NRP1015w,NRP1-15,living,ACSA,70,2013,True,0,1961,ranked,NY009,1961,ranked,NY009,1961,ranked,NY009,1958,ranked,ME035
+HF409,NRP1017e,NRP1-17,living,ACSA,88,2013,True,0,1821,ranked,ME020,1821,ranked,ME020,1821,ranked,ME020,1848,ranked,NY006
+HF409,NRP1025s,NRP1-25,living,ACSA,112,2013,True,0,1904,ranked,NY027,1904,ranked,NY027,1904,ranked,NY027,1989,ranked,NH002
+HF409,NRP1026w,NRP1-26,living,ACSA,88,2013,True,0,1948,ranked,NH002,1948,ranked,NH002,1948,ranked,NH002,1939,ranked,NY032
+HF409,NRP1027w,NRP1-27,living,ACSA,121,2013,True,0,1844,ranked,VT010,1844,ranked,VT010,1844,ranked,VT010,2044,ranked,ME042
+HF409,NRP1028w,NRP1-28,living,ACSA,91,2013,True,0,1990,ranked,ME019,1990,ranked,ME019,1990,ranked,ME019,1948,ranked,ME021
+HF409,NRP1036s,NRP1-36,living,ACSA,170,2013,True,0,1872,ranked,NY005,1872,ranked,NY005,1872,ranked,NY005,1994,ranked,MA032
+HF409,NRP1043e,NRP1-43,living,ACSA,117,2013,True,0,1851,ranked,NH005,1851,ranked,NH005,1851,ranked,NH005,1940,ranked,MA001
+HF409,NRP1045s,NRP1-45,living,ACSA,107,2013,True,0,2029,ranked,NY052,1919,ranked,ME020,2029,ranked,NY052,1941,ranked,NH007
+HF409,NRP2013n,NRP2-13,living,ACSA,119,2013,True,0,1996,ranked,VT003,1996,ranked,VT003,1996,ranked,VT003,1890,ranked,MA032
+HF409,NRP2015n,NRP2-15,living,ACSA,94,2013,True,0,2012,ranked,ME030,2012,ranked,ME030,2012,ranked,ME030,1771,ranked,NY011
+HF409,NRP2036s,NRP2-36,living,ACSA,63,2013,True,0,1769,ranked,VT002,1769,ranked,VT002,1769,ranked,VT002,1963,ranked,NH001

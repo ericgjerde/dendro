@@ -106,6 +106,8 @@ def download(states: str, species: str | None, output: str | None, file_types: s
         f"failed {len(downloaded.failed)}, skipped by index {len(index.skipped_files)}"
     )
     click.echo(f"Indexed {len(index)} reference chronologies")
+    if index.excluded_channels:
+        click.echo(f"Excluded {len(index.excluded_channels)} alternate measurement channels")
     if index.get_species():
         click.echo("Species: " + ", ".join(index.get_species()))
     if index.get_states():
@@ -182,7 +184,11 @@ def measure(image: str, dpi: int, output: str | None, session_output: str | None
 @click.option("--reference", "-r", type=click.Path(exists=True), default=None, help="Reference directory.")
 @click.option("--era-start", type=int, default=None, help="Earliest plausible outer-ring year.")
 @click.option("--era-end", type=int, default=None, help="Latest plausible outer-ring year.")
-@click.option("--species", "-p", default=None, help="Prioritize species codes. Sparse coverage enables labeled fallbacks and disables recommendations.")
+@click.option(
+    "--species", "-p", default=None,
+    help="Prioritize NOAA species codes (ACSH sugar maple, ACSA silver maple). "
+    "Sparse coverage enables labeled fallbacks and disables recommendations.",
+)
 @click.option("--states", "-s", default=None, help="Restrict ranking to state codes.")
 @click.option("--material-group", default=None, help="Restrict ranking to a Walpole material group.")
 @click.option("--auto-material", is_flag=True, default=False, help="Infer a Walpole material group first, then date only that group if recommended.")
@@ -638,6 +644,7 @@ def info(reference: str | None, json_output: bool):
         "entries": len(index),
         "reference_fingerprint": index.fingerprint,
         "skipped_files": list(index.skipped_files),
+        "excluded_channels": index.excluded_channels,
         "species": {species: len([entry for entry in index.entries if entry.species == species]) for species in index.get_species()},
         "material_groups": {group: len([entry for entry in index.entries if entry.material_group == group]) for group in index.get_material_groups()},
         "states": {state: len([entry for entry in index.entries if entry.state == state]) for state in index.get_states()},
@@ -656,6 +663,8 @@ def info(reference: str | None, json_output: bool):
     click.echo(f"Reference fingerprint: {index.fingerprint}")
     for name in index.skipped_files:
         click.echo(f"Skipped unparseable reference {name}", err=True)
+    for name, channel in index.excluded_channels.items():
+        click.echo(f"Excluded {name} ({channel})")
     click.echo(f"Indexed entries: {payload['entries']}")
     click.echo("File types:")
     for file_type, count in payload["file_types"].items():

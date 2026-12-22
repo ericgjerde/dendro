@@ -731,20 +731,18 @@ def discover_benchmark_cases(
     reference_dir = Path(reference_dir)
     base_index = ChronologyIndex(reference_dir)
     curated_cases = load_curated_suite_cases(curated_suite_file)
-    metadata_by_file = {
-        str(Path(entry.filepath).resolve()): entry
-        for entry in base_index.entries
-        if entry.file_type == "rwl"
-    }
-
     cases: list[BenchmarkCase] = []
-    for rwl_path in sorted(reference_dir.rglob("*.rwl")):
+    for metadata in base_index.entries:
+        if metadata.file_type != "rwl":
+            continue
+        rwl_path = Path(metadata.filepath)
+        if not rwl_path.is_file():
+            continue
         try:
             rwl = parse_rwl_file(rwl_path)
         except Exception:
             continue
 
-        metadata = metadata_by_file.get(str(rwl_path.resolve()))
         eligible: list[BenchmarkCase] = []
         for series_id, series in sorted(rwl.series.items()):
             if series.length < min_length:
@@ -758,10 +756,10 @@ def discover_benchmark_cases(
                 BenchmarkCase(
                     test_file=str(rwl_path.resolve()),
                     series_id=series_id,
-                    state=rwl_path.parent.name.upper(),
-                    species=metadata.species if metadata is not None else "",
-                    site_id=metadata.site_id if metadata is not None else rwl_path.stem.upper(),
-                    site_name=metadata.site_name if metadata is not None else rwl_path.stem,
+                    state=metadata.state or rwl_path.parent.name.upper(),
+                    species=metadata.species,
+                    site_id=metadata.site_id,
+                    site_name=metadata.site_name,
                     true_start_year=int(series.start_year),
                     true_end_year=int(series.end_year),
                     length=int(series.length),

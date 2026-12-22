@@ -16,3 +16,9 @@ Freeze Dendro at `585415c`, the reference fingerprint, the source bytes and the 
 3. For a secondary paired test, take positive terminal windows of 50, 100 and 150 years. Within each study, taxon and shared measured endpoint, use disjoint triples in the established order at each length. Compare the first member, voting on three first choices (first available breaks ties), and their geometric mean. Supply known orientation and species. The endpoint defines alignment only. Compare the living-tree subset separately. The same material can recur at different lengths.
 
 Study outcomes will measure recovery of archived outer-ring dates. They cannot establish scan quality, species classification, bark, felling or construction dates. The two Pisgah collections share a forest. Some NOAA studies share locations. Per-series rates have dependent observations.
+
+## Corrected replay, 21 December 2026
+
+The default `--study v1` uses the [original snapshot](reference-v1.json) and original species codes. `--study width-only` applies the corrected bank with the same codes. `--study v2` additionally translates HF409 ACSA (*Acer saccharum*) to NOAA ACSH. NOAA ACSA remains *Acer saccharinum*. Translation occurs only after the [original lock](selection.json) passes. The [second lock](corrections-v2.json) pins the new bank and translated sample identities. The history screen still checks all 165 original reference files plus the ten supplemental ones.
+
+Use [these commands and results](../../docs/validation/external-v2/README.md) for the paired comparison. The study variants write to separate directories by default. In each export, the species column in the answer key records the code used for that run.

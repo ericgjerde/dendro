@@ -1,0 +1,2063 @@
+{
+  "policy": "2026.12-assisted-ranking-v3",
+  "reference_fingerprint": "32eeacbab16fa7d0423ca4e242ba8b58882fc329660638eb430cbfe360b5a6f0",
+  "selection_sha256": "a8eae0215d0ed4b589b9c9a18cdfaf89b0556e784e65226d8b4d80cd029704d2",
+  "study": "width-only",
+  "all": {
+    "known": {
+      "cases": 1634,
+      "candidates": 1634,
+      "exact": 839,
+      "within_two": 848,
+      "off_by_50_or_more": 561,
+      "recommended": 102,
+      "recommended_exact": 102
+    },
+    "blind": {
+      "cases": 1634,
+      "candidates": 1634,
+      "exact": 766,
+      "within_two": 779,
+      "off_by_50_or_more": 600,
+      "recommended": 122,
+      "recommended_exact": 122
+    },
+    "strict": {
+      "cases": 1634,
+      "candidates": 1634,
+      "exact": 740,
+      "within_two": 746,
+      "off_by_50_or_more": 643,
+      "recommended": 101,
+      "recommended_exact": 101
+    },
+    "shuffle_recommendations": 0
+  },
+  "no_identified_publication_overlap": {
+    "known": {
+      "cases": 1218,
+      "candidates": 1218,
+      "exact": 591,
+      "within_two": 596,
+      "off_by_50_or_more": 464,
+      "recommended": 101,
+      "recommended_exact": 101
+    },
+    "blind": {
+      "cases": 1218,
+      "candidates": 1218,
+      "exact": 562,
+      "within_two": 573,
+      "off_by_50_or_more": 461,
+      "recommended": 102,
+      "recommended_exact": 102
+    },
+    "strict": {
+      "cases": 1218,
+      "candidates": 1218,
+      "exact": 591,
+      "within_two": 596,
+      "off_by_50_or_more": 464,
+      "recommended": 101,
+      "recommended_exact": 101
+    },
+    "shuffle_recommendations": 0
+  },
+  "shared_publication": {
+    "known": {
+      "cases": 416,
+      "candidates": 416,
+      "exact": 248,
+      "within_two": 252,
+      "off_by_50_or_more": 97,
+      "recommended": 1,
+      "recommended_exact": 1
+    },
+    "blind": {
+      "cases": 416,
+      "candidates": 416,
+      "exact": 204,
+      "within_two": 206,
+      "off_by_50_or_more": 139,
+      "recommended": 20,
+      "recommended_exact": 20
+    },
+    "strict": {
+      "cases": 416,
+      "candidates": 416,
+      "exact": 149,
+      "within_two": 150,
+      "off_by_50_or_more": 179,
+      "recommended": 0,
+      "recommended_exact": 0
+    },
+    "shuffle_recommendations": 0
+  },
+  "by_cohort": {
+    "historic_oak": {
+      "known": {
+        "cases": 44,
+        "candidates": 44,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 10,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 44,
+        "candidates": 44,
+        "exact": 15,
+        "within_two": 16,
+        "off_by_50_or_more": 26,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 44,
+        "candidates": 44,
+        "exact": 18,
+        "within_two": 18,
+        "off_by_50_or_more": 14,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "living": {
+      "known": {
+        "cases": 634,
+        "candidates": 634,
+        "exact": 232,
+        "within_two": 234,
+        "off_by_50_or_more": 307,
+        "recommended": 13,
+        "recommended_exact": 13
+      },
+      "blind": {
+        "cases": 634,
+        "candidates": 634,
+        "exact": 209,
+        "within_two": 216,
+        "off_by_50_or_more": 316,
+        "recommended": 15,
+        "recommended_exact": 15
+      },
+      "strict": {
+        "cases": 634,
+        "candidates": 634,
+        "exact": 232,
+        "within_two": 234,
+        "off_by_50_or_more": 307,
+        "recommended": 13,
+        "recommended_exact": 13
+      },
+      "shuffle_recommendations": 0
+    },
+    "other_noaa": {
+      "known": {
+        "cases": 956,
+        "candidates": 956,
+        "exact": 580,
+        "within_two": 587,
+        "off_by_50_or_more": 244,
+        "recommended": 89,
+        "recommended_exact": 89
+      },
+      "blind": {
+        "cases": 956,
+        "candidates": 956,
+        "exact": 542,
+        "within_two": 547,
+        "off_by_50_or_more": 258,
+        "recommended": 107,
+        "recommended_exact": 107
+      },
+      "strict": {
+        "cases": 956,
+        "candidates": 956,
+        "exact": 490,
+        "within_two": 494,
+        "off_by_50_or_more": 322,
+        "recommended": 88,
+        "recommended_exact": 88
+      },
+      "shuffle_recommendations": 0
+    }
+  },
+  "by_species": {
+    "ACRU": {
+      "known": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 12,
+        "within_two": 12,
+        "off_by_50_or_more": 21,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 12,
+        "within_two": 12,
+        "off_by_50_or_more": 21,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 12,
+        "within_two": 12,
+        "off_by_50_or_more": 21,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "ACSA": {
+      "known": {
+        "cases": 16,
+        "candidates": 16,
+        "exact": 0,
+        "within_two": 1,
+        "off_by_50_or_more": 12,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 16,
+        "candidates": 16,
+        "exact": 0,
+        "within_two": 1,
+        "off_by_50_or_more": 13,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 16,
+        "candidates": 16,
+        "exact": 0,
+        "within_two": 1,
+        "off_by_50_or_more": 12,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "ACSH": {
+      "known": {
+        "cases": 113,
+        "candidates": 113,
+        "exact": 3,
+        "within_two": 5,
+        "off_by_50_or_more": 75,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 113,
+        "candidates": 113,
+        "exact": 1,
+        "within_two": 3,
+        "off_by_50_or_more": 80,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 113,
+        "candidates": 113,
+        "exact": 3,
+        "within_two": 5,
+        "off_by_50_or_more": 75,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "BEAL": {
+      "known": {
+        "cases": 10,
+        "candidates": 10,
+        "exact": 2,
+        "within_two": 2,
+        "off_by_50_or_more": 6,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 10,
+        "candidates": 10,
+        "exact": 2,
+        "within_two": 2,
+        "off_by_50_or_more": 6,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 10,
+        "candidates": 10,
+        "exact": 2,
+        "within_two": 2,
+        "off_by_50_or_more": 6,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "BELE": {
+      "known": {
+        "cases": 19,
+        "candidates": 19,
+        "exact": 2,
+        "within_two": 2,
+        "off_by_50_or_more": 8,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 19,
+        "candidates": 19,
+        "exact": 2,
+        "within_two": 3,
+        "off_by_50_or_more": 13,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 19,
+        "candidates": 19,
+        "exact": 2,
+        "within_two": 2,
+        "off_by_50_or_more": 8,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "BEPA": {
+      "known": {
+        "cases": 3,
+        "candidates": 3,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 3,
+        "candidates": 3,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 3,
+        "candidates": 3,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "CHTH": {
+      "known": {
+        "cases": 132,
+        "candidates": 132,
+        "exact": 79,
+        "within_two": 82,
+        "off_by_50_or_more": 19,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "blind": {
+        "cases": 132,
+        "candidates": 132,
+        "exact": 55,
+        "within_two": 56,
+        "off_by_50_or_more": 45,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "strict": {
+        "cases": 132,
+        "candidates": 132,
+        "exact": 31,
+        "within_two": 32,
+        "off_by_50_or_more": 72,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "CYGL": {
+      "known": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 6,
+        "within_two": 6,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 4,
+        "within_two": 4,
+        "off_by_50_or_more": 10,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 12,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "FAGR": {
+      "known": {
+        "cases": 66,
+        "candidates": 66,
+        "exact": 1,
+        "within_two": 1,
+        "off_by_50_or_more": 47,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 66,
+        "candidates": 66,
+        "exact": 1,
+        "within_two": 1,
+        "off_by_50_or_more": 47,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 66,
+        "candidates": 66,
+        "exact": 1,
+        "within_two": 1,
+        "off_by_50_or_more": 47,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "FRAM": {
+      "known": {
+        "cases": 31,
+        "candidates": 31,
+        "exact": 1,
+        "within_two": 1,
+        "off_by_50_or_more": 24,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 31,
+        "candidates": 31,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 24,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 31,
+        "candidates": 31,
+        "exact": 1,
+        "within_two": 1,
+        "off_by_50_or_more": 24,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "JUVI": {
+      "known": {
+        "cases": 57,
+        "candidates": 57,
+        "exact": 38,
+        "within_two": 38,
+        "off_by_50_or_more": 14,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 57,
+        "candidates": 57,
+        "exact": 31,
+        "within_two": 31,
+        "off_by_50_or_more": 20,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 57,
+        "candidates": 57,
+        "exact": 38,
+        "within_two": 38,
+        "off_by_50_or_more": 14,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "LITU": {
+      "known": {
+        "cases": 55,
+        "candidates": 55,
+        "exact": 42,
+        "within_two": 42,
+        "off_by_50_or_more": 4,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 55,
+        "candidates": 55,
+        "exact": 38,
+        "within_two": 38,
+        "off_by_50_or_more": 6,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 55,
+        "candidates": 55,
+        "exact": 19,
+        "within_two": 19,
+        "off_by_50_or_more": 16,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PCRU": {
+      "known": {
+        "cases": 31,
+        "candidates": 31,
+        "exact": 2,
+        "within_two": 2,
+        "off_by_50_or_more": 25,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 31,
+        "candidates": 31,
+        "exact": 1,
+        "within_two": 2,
+        "off_by_50_or_more": 24,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 31,
+        "candidates": 31,
+        "exact": 2,
+        "within_two": 2,
+        "off_by_50_or_more": 25,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PIST": {
+      "known": {
+        "cases": 43,
+        "candidates": 43,
+        "exact": 10,
+        "within_two": 10,
+        "off_by_50_or_more": 16,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 43,
+        "candidates": 43,
+        "exact": 16,
+        "within_two": 18,
+        "off_by_50_or_more": 14,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 43,
+        "candidates": 43,
+        "exact": 10,
+        "within_two": 10,
+        "off_by_50_or_more": 16,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PRSE": {
+      "known": {
+        "cases": 1,
+        "candidates": 1,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 1,
+        "candidates": 1,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 1,
+        "candidates": 1,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "QUAL": {
+      "known": {
+        "cases": 108,
+        "candidates": 108,
+        "exact": 54,
+        "within_two": 55,
+        "off_by_50_or_more": 35,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 108,
+        "candidates": 108,
+        "exact": 47,
+        "within_two": 48,
+        "off_by_50_or_more": 35,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 108,
+        "candidates": 108,
+        "exact": 54,
+        "within_two": 55,
+        "off_by_50_or_more": 35,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "QUPR": {
+      "known": {
+        "cases": 66,
+        "candidates": 66,
+        "exact": 52,
+        "within_two": 52,
+        "off_by_50_or_more": 10,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 66,
+        "candidates": 66,
+        "exact": 48,
+        "within_two": 48,
+        "off_by_50_or_more": 10,
+        "recommended": 15,
+        "recommended_exact": 15
+      },
+      "strict": {
+        "cases": 66,
+        "candidates": 66,
+        "exact": 46,
+        "within_two": 46,
+        "off_by_50_or_more": 13,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "QURU": {
+      "known": {
+        "cases": 125,
+        "candidates": 125,
+        "exact": 98,
+        "within_two": 98,
+        "off_by_50_or_more": 19,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 125,
+        "candidates": 125,
+        "exact": 83,
+        "within_two": 83,
+        "off_by_50_or_more": 30,
+        "recommended": 6,
+        "recommended_exact": 6
+      },
+      "strict": {
+        "cases": 125,
+        "candidates": 125,
+        "exact": 91,
+        "within_two": 91,
+        "off_by_50_or_more": 25,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "QUSP": {
+      "known": {
+        "cases": 77,
+        "candidates": 77,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 43,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 77,
+        "candidates": 77,
+        "exact": 26,
+        "within_two": 27,
+        "off_by_50_or_more": 39,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 77,
+        "candidates": 77,
+        "exact": 18,
+        "within_two": 18,
+        "off_by_50_or_more": 47,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "TSCA": {
+      "known": {
+        "cases": 621,
+        "candidates": 621,
+        "exact": 410,
+        "within_two": 412,
+        "off_by_50_or_more": 171,
+        "recommended": 101,
+        "recommended_exact": 101
+      },
+      "blind": {
+        "cases": 621,
+        "candidates": 621,
+        "exact": 399,
+        "within_two": 402,
+        "off_by_50_or_more": 160,
+        "recommended": 100,
+        "recommended_exact": 100
+      },
+      "strict": {
+        "cases": 621,
+        "candidates": 621,
+        "exact": 410,
+        "within_two": 411,
+        "off_by_50_or_more": 172,
+        "recommended": 101,
+        "recommended_exact": 101
+      },
+      "shuffle_recommendations": 0
+    }
+  },
+  "by_study": {
+    "HF409": {
+      "known": {
+        "cases": 240,
+        "candidates": 240,
+        "exact": 98,
+        "within_two": 99,
+        "off_by_50_or_more": 103,
+        "recommended": 11,
+        "recommended_exact": 11
+      },
+      "blind": {
+        "cases": 240,
+        "candidates": 240,
+        "exact": 95,
+        "within_two": 99,
+        "off_by_50_or_more": 111,
+        "recommended": 12,
+        "recommended_exact": 12
+      },
+      "strict": {
+        "cases": 240,
+        "candidates": 240,
+        "exact": 98,
+        "within_two": 99,
+        "off_by_50_or_more": 103,
+        "recommended": 11,
+        "recommended_exact": 11
+      },
+      "shuffle_recommendations": 0
+    },
+    "HF410": {
+      "known": {
+        "cases": 235,
+        "candidates": 235,
+        "exact": 75,
+        "within_two": 76,
+        "off_by_50_or_more": 131,
+        "recommended": 2,
+        "recommended_exact": 2
+      },
+      "blind": {
+        "cases": 235,
+        "candidates": 235,
+        "exact": 71,
+        "within_two": 73,
+        "off_by_50_or_more": 122,
+        "recommended": 2,
+        "recommended_exact": 2
+      },
+      "strict": {
+        "cases": 235,
+        "candidates": 235,
+        "exact": 75,
+        "within_two": 76,
+        "off_by_50_or_more": 131,
+        "recommended": 2,
+        "recommended_exact": 2
+      },
+      "shuffle_recommendations": 0
+    },
+    "HF411": {
+      "known": {
+        "cases": 159,
+        "candidates": 159,
+        "exact": 59,
+        "within_two": 59,
+        "off_by_50_or_more": 73,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 159,
+        "candidates": 159,
+        "exact": 43,
+        "within_two": 44,
+        "off_by_50_or_more": 83,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "strict": {
+        "cases": 159,
+        "candidates": 159,
+        "exact": 59,
+        "within_two": 59,
+        "off_by_50_or_more": 73,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ001": {
+      "known": {
+        "cases": 41,
+        "candidates": 41,
+        "exact": 38,
+        "within_two": 38,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 41,
+        "candidates": 41,
+        "exact": 34,
+        "within_two": 34,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 41,
+        "candidates": 41,
+        "exact": 38,
+        "within_two": 38,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ003": {
+      "known": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 6,
+        "within_two": 6,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 4,
+        "within_two": 4,
+        "off_by_50_or_more": 10,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 12,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ004": {
+      "known": {
+        "cases": 27,
+        "candidates": 27,
+        "exact": 20,
+        "within_two": 20,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 27,
+        "candidates": 27,
+        "exact": 18,
+        "within_two": 18,
+        "off_by_50_or_more": 3,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 27,
+        "candidates": 27,
+        "exact": 9,
+        "within_two": 9,
+        "off_by_50_or_more": 11,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ005": {
+      "known": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 22,
+        "within_two": 22,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 20,
+        "within_two": 20,
+        "off_by_50_or_more": 3,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 10,
+        "within_two": 10,
+        "off_by_50_or_more": 5,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ006": {
+      "known": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 39,
+        "within_two": 39,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 39,
+        "within_two": 39,
+        "off_by_50_or_more": 1,
+        "recommended": 4,
+        "recommended_exact": 4
+      },
+      "strict": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 32,
+        "within_two": 32,
+        "off_by_50_or_more": 8,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ007": {
+      "known": {
+        "cases": 48,
+        "candidates": 48,
+        "exact": 46,
+        "within_two": 46,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 48,
+        "candidates": 48,
+        "exact": 44,
+        "within_two": 44,
+        "off_by_50_or_more": 2,
+        "recommended": 15,
+        "recommended_exact": 15
+      },
+      "strict": {
+        "cases": 48,
+        "candidates": 48,
+        "exact": 40,
+        "within_two": 40,
+        "off_by_50_or_more": 4,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ008": {
+      "known": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 16,
+        "within_two": 16,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 9,
+        "within_two": 10,
+        "off_by_50_or_more": 16,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 11,
+        "within_two": 11,
+        "off_by_50_or_more": 12,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ009": {
+      "known": {
+        "cases": 16,
+        "candidates": 16,
+        "exact": 11,
+        "within_two": 11,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 16,
+        "candidates": 16,
+        "exact": 6,
+        "within_two": 6,
+        "off_by_50_or_more": 10,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 16,
+        "candidates": 16,
+        "exact": 7,
+        "within_two": 7,
+        "off_by_50_or_more": 2,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ010": {
+      "known": {
+        "cases": 69,
+        "candidates": 69,
+        "exact": 39,
+        "within_two": 42,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 69,
+        "candidates": 69,
+        "exact": 21,
+        "within_two": 22,
+        "off_by_50_or_more": 24,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 69,
+        "candidates": 69,
+        "exact": 9,
+        "within_two": 10,
+        "off_by_50_or_more": 40,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "NJ011": {
+      "known": {
+        "cases": 63,
+        "candidates": 63,
+        "exact": 40,
+        "within_two": 40,
+        "off_by_50_or_more": 10,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "blind": {
+        "cases": 63,
+        "candidates": 63,
+        "exact": 34,
+        "within_two": 34,
+        "off_by_50_or_more": 21,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "strict": {
+        "cases": 63,
+        "candidates": 63,
+        "exact": 22,
+        "within_two": 22,
+        "off_by_50_or_more": 32,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA001": {
+      "known": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 24,
+        "within_two": 24,
+        "off_by_50_or_more": 0,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 24,
+        "within_two": 24,
+        "off_by_50_or_more": 0,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 24,
+        "within_two": 24,
+        "off_by_50_or_more": 0,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA002": {
+      "known": {
+        "cases": 20,
+        "candidates": 20,
+        "exact": 20,
+        "within_two": 20,
+        "off_by_50_or_more": 0,
+        "recommended": 4,
+        "recommended_exact": 4
+      },
+      "blind": {
+        "cases": 20,
+        "candidates": 20,
+        "exact": 19,
+        "within_two": 19,
+        "off_by_50_or_more": 0,
+        "recommended": 4,
+        "recommended_exact": 4
+      },
+      "strict": {
+        "cases": 20,
+        "candidates": 20,
+        "exact": 20,
+        "within_two": 20,
+        "off_by_50_or_more": 0,
+        "recommended": 4,
+        "recommended_exact": 4
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA003": {
+      "known": {
+        "cases": 30,
+        "candidates": 30,
+        "exact": 29,
+        "within_two": 29,
+        "off_by_50_or_more": 1,
+        "recommended": 24,
+        "recommended_exact": 24
+      },
+      "blind": {
+        "cases": 30,
+        "candidates": 30,
+        "exact": 29,
+        "within_two": 29,
+        "off_by_50_or_more": 1,
+        "recommended": 24,
+        "recommended_exact": 24
+      },
+      "strict": {
+        "cases": 30,
+        "candidates": 30,
+        "exact": 29,
+        "within_two": 29,
+        "off_by_50_or_more": 1,
+        "recommended": 24,
+        "recommended_exact": 24
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA004": {
+      "known": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 0,
+        "recommended": 12,
+        "recommended_exact": 12
+      },
+      "blind": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 0,
+        "recommended": 12,
+        "recommended_exact": 12
+      },
+      "strict": {
+        "cases": 28,
+        "candidates": 28,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 0,
+        "recommended": 12,
+        "recommended_exact": 12
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA005": {
+      "known": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 22,
+        "within_two": 22,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 18,
+        "within_two": 18,
+        "off_by_50_or_more": 5,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 22,
+        "within_two": 22,
+        "off_by_50_or_more": 1,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA006": {
+      "known": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 10,
+        "within_two": 10,
+        "off_by_50_or_more": 12,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 8,
+        "within_two": 9,
+        "off_by_50_or_more": 8,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 25,
+        "candidates": 25,
+        "exact": 10,
+        "within_two": 10,
+        "off_by_50_or_more": 12,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA007": {
+      "known": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 24,
+        "within_two": 24,
+        "off_by_50_or_more": 1,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "blind": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 23,
+        "within_two": 23,
+        "off_by_50_or_more": 1,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "strict": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 24,
+        "within_two": 24,
+        "off_by_50_or_more": 1,
+        "recommended": 1,
+        "recommended_exact": 1
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA008": {
+      "known": {
+        "cases": 24,
+        "candidates": 24,
+        "exact": 3,
+        "within_two": 3,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 24,
+        "candidates": 24,
+        "exact": 11,
+        "within_two": 12,
+        "off_by_50_or_more": 5,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 24,
+        "candidates": 24,
+        "exact": 3,
+        "within_two": 3,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA009": {
+      "known": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 6,
+        "within_two": 6,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 4,
+        "within_two": 4,
+        "off_by_50_or_more": 8,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 18,
+        "candidates": 18,
+        "exact": 6,
+        "within_two": 6,
+        "off_by_50_or_more": 9,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA010": {
+      "known": {
+        "cases": 27,
+        "candidates": 27,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 0,
+        "recommended": 11,
+        "recommended_exact": 11
+      },
+      "blind": {
+        "cases": 27,
+        "candidates": 27,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 0,
+        "recommended": 11,
+        "recommended_exact": 11
+      },
+      "strict": {
+        "cases": 27,
+        "candidates": 27,
+        "exact": 27,
+        "within_two": 27,
+        "off_by_50_or_more": 0,
+        "recommended": 11,
+        "recommended_exact": 11
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA011": {
+      "known": {
+        "cases": 34,
+        "candidates": 34,
+        "exact": 34,
+        "within_two": 34,
+        "off_by_50_or_more": 0,
+        "recommended": 28,
+        "recommended_exact": 28
+      },
+      "blind": {
+        "cases": 34,
+        "candidates": 34,
+        "exact": 34,
+        "within_two": 34,
+        "off_by_50_or_more": 0,
+        "recommended": 27,
+        "recommended_exact": 27
+      },
+      "strict": {
+        "cases": 34,
+        "candidates": 34,
+        "exact": 34,
+        "within_two": 34,
+        "off_by_50_or_more": 0,
+        "recommended": 28,
+        "recommended_exact": 28
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA012": {
+      "known": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 25,
+        "within_two": 25,
+        "off_by_50_or_more": 1,
+        "recommended": 3,
+        "recommended_exact": 3
+      },
+      "blind": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 24,
+        "within_two": 24,
+        "off_by_50_or_more": 2,
+        "recommended": 3,
+        "recommended_exact": 3
+      },
+      "strict": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 25,
+        "within_two": 25,
+        "off_by_50_or_more": 1,
+        "recommended": 3,
+        "recommended_exact": 3
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA013": {
+      "known": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 23,
+        "within_two": 23,
+        "off_by_50_or_more": 3,
+        "recommended": 5,
+        "recommended_exact": 5
+      },
+      "blind": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 23,
+        "within_two": 23,
+        "off_by_50_or_more": 3,
+        "recommended": 5,
+        "recommended_exact": 5
+      },
+      "strict": {
+        "cases": 26,
+        "candidates": 26,
+        "exact": 23,
+        "within_two": 23,
+        "off_by_50_or_more": 3,
+        "recommended": 5,
+        "recommended_exact": 5
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA014": {
+      "known": {
+        "cases": 57,
+        "candidates": 57,
+        "exact": 38,
+        "within_two": 38,
+        "off_by_50_or_more": 14,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 57,
+        "candidates": 57,
+        "exact": 31,
+        "within_two": 31,
+        "off_by_50_or_more": 20,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 57,
+        "candidates": 57,
+        "exact": 38,
+        "within_two": 38,
+        "off_by_50_or_more": 14,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA015": {
+      "known": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 6,
+        "within_two": 7,
+        "off_by_50_or_more": 22,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 5,
+        "within_two": 5,
+        "off_by_50_or_more": 25,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 42,
+        "candidates": 42,
+        "exact": 6,
+        "within_two": 7,
+        "off_by_50_or_more": 22,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA016": {
+      "known": {
+        "cases": 41,
+        "candidates": 41,
+        "exact": 9,
+        "within_two": 10,
+        "off_by_50_or_more": 27,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 41,
+        "candidates": 41,
+        "exact": 9,
+        "within_two": 9,
+        "off_by_50_or_more": 21,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 41,
+        "candidates": 41,
+        "exact": 9,
+        "within_two": 9,
+        "off_by_50_or_more": 28,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA017": {
+      "known": {
+        "cases": 33,
+        "candidates": 33,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 33,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 33,
+        "candidates": 33,
+        "exact": 11,
+        "within_two": 11,
+        "off_by_50_or_more": 13,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 33,
+        "candidates": 33,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 33,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA018": {
+      "known": {
+        "cases": 37,
+        "candidates": 37,
+        "exact": 0,
+        "within_two": 2,
+        "off_by_50_or_more": 23,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 37,
+        "candidates": 37,
+        "exact": 0,
+        "within_two": 2,
+        "off_by_50_or_more": 24,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 37,
+        "candidates": 37,
+        "exact": 0,
+        "within_two": 2,
+        "off_by_50_or_more": 23,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA019": {
+      "known": {
+        "cases": 36,
+        "candidates": 36,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 25,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 36,
+        "candidates": 36,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 28,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 36,
+        "candidates": 36,
+        "exact": 0,
+        "within_two": 0,
+        "off_by_50_or_more": 25,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "PA020": {
+      "known": {
+        "cases": 40,
+        "candidates": 40,
+        "exact": 3,
+        "within_two": 3,
+        "off_by_50_or_more": 27,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 40,
+        "candidates": 40,
+        "exact": 1,
+        "within_two": 1,
+        "off_by_50_or_more": 28,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 40,
+        "candidates": 40,
+        "exact": 3,
+        "within_two": 3,
+        "off_by_50_or_more": 27,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    }
+  },
+  "by_taxon_represented": {
+    "False": {
+      "known": {
+        "cases": 122,
+        "candidates": 122,
+        "exact": 15,
+        "within_two": 15,
+        "off_by_50_or_more": 77,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 122,
+        "candidates": 122,
+        "exact": 15,
+        "within_two": 15,
+        "off_by_50_or_more": 77,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 122,
+        "candidates": 122,
+        "exact": 15,
+        "within_two": 15,
+        "off_by_50_or_more": 77,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "True": {
+      "known": {
+        "cases": 1512,
+        "candidates": 1512,
+        "exact": 824,
+        "within_two": 833,
+        "off_by_50_or_more": 484,
+        "recommended": 102,
+        "recommended_exact": 102
+      },
+      "blind": {
+        "cases": 1512,
+        "candidates": 1512,
+        "exact": 751,
+        "within_two": 764,
+        "off_by_50_or_more": 523,
+        "recommended": 122,
+        "recommended_exact": 122
+      },
+      "strict": {
+        "cases": 1512,
+        "candidates": 1512,
+        "exact": 725,
+        "within_two": 731,
+        "off_by_50_or_more": 566,
+        "recommended": 101,
+        "recommended_exact": 101
+      },
+      "shuffle_recommendations": 0
+    }
+  },
+  "by_length": {
+    "50-99": {
+      "known": {
+        "cases": 473,
+        "candidates": 473,
+        "exact": 63,
+        "within_two": 68,
+        "off_by_50_or_more": 299,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "blind": {
+        "cases": 473,
+        "candidates": 473,
+        "exact": 50,
+        "within_two": 58,
+        "off_by_50_or_more": 312,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "strict": {
+        "cases": 473,
+        "candidates": 473,
+        "exact": 48,
+        "within_two": 52,
+        "off_by_50_or_more": 314,
+        "recommended": 0,
+        "recommended_exact": 0
+      },
+      "shuffle_recommendations": 0
+    },
+    "100-149": {
+      "known": {
+        "cases": 550,
+        "candidates": 550,
+        "exact": 277,
+        "within_two": 281,
+        "off_by_50_or_more": 186,
+        "recommended": 11,
+        "recommended_exact": 11
+      },
+      "blind": {
+        "cases": 550,
+        "candidates": 550,
+        "exact": 242,
+        "within_two": 245,
+        "off_by_50_or_more": 206,
+        "recommended": 13,
+        "recommended_exact": 13
+      },
+      "strict": {
+        "cases": 550,
+        "candidates": 550,
+        "exact": 216,
+        "within_two": 218,
+        "off_by_50_or_more": 243,
+        "recommended": 10,
+        "recommended_exact": 10
+      },
+      "shuffle_recommendations": 0
+    },
+    "150+": {
+      "known": {
+        "cases": 611,
+        "candidates": 611,
+        "exact": 499,
+        "within_two": 499,
+        "off_by_50_or_more": 76,
+        "recommended": 91,
+        "recommended_exact": 91
+      },
+      "blind": {
+        "cases": 611,
+        "candidates": 611,
+        "exact": 474,
+        "within_two": 476,
+        "off_by_50_or_more": 82,
+        "recommended": 109,
+        "recommended_exact": 109
+      },
+      "strict": {
+        "cases": 611,
+        "candidates": 611,
+        "exact": 476,
+        "within_two": 476,
+        "off_by_50_or_more": 86,
+        "recommended": 91,
+        "recommended_exact": 91
+      },
+      "shuffle_recommendations": 0
+    }
+  },
+  "replicates": {
+    "all": {
+      "a": {
+        "cases": 884,
+        "candidates": 884,
+        "exact": 375,
+        "within_two": 381,
+        "off_by_50_or_more": 388
+      },
+      "vote": {
+        "cases": 884,
+        "candidates": 884,
+        "exact": 436,
+        "within_two": 441,
+        "off_by_50_or_more": 342
+      },
+      "pooled": {
+        "cases": 884,
+        "candidates": 884,
+        "exact": 507,
+        "within_two": 511,
+        "off_by_50_or_more": 291,
+        "recommended": 61,
+        "recommended_exact": 61
+      }
+    },
+    "living": {
+      "a": {
+        "cases": 296,
+        "candidates": 296,
+        "exact": 87,
+        "within_two": 87,
+        "off_by_50_or_more": 170
+      },
+      "vote": {
+        "cases": 296,
+        "candidates": 296,
+        "exact": 99,
+        "within_two": 99,
+        "off_by_50_or_more": 159
+      },
+      "pooled": {
+        "cases": 296,
+        "candidates": 296,
+        "exact": 122,
+        "within_two": 123,
+        "off_by_50_or_more": 142,
+        "recommended": 16,
+        "recommended_exact": 16
+      }
+    },
+    "50": {
+      "a": {
+        "cases": 441,
+        "candidates": 441,
+        "exact": 71,
+        "within_two": 75,
+        "off_by_50_or_more": 286
+      },
+      "vote": {
+        "cases": 441,
+        "candidates": 441,
+        "exact": 91,
+        "within_two": 94,
+        "off_by_50_or_more": 270
+      },
+      "pooled": {
+        "cases": 441,
+        "candidates": 441,
+        "exact": 137,
+        "within_two": 138,
+        "off_by_50_or_more": 244,
+        "recommended": 0,
+        "recommended_exact": 0
+      }
+    },
+    "100": {
+      "a": {
+        "cases": 294,
+        "candidates": 294,
+        "exact": 190,
+        "within_two": 192,
+        "off_by_50_or_more": 74
+      },
+      "vote": {
+        "cases": 294,
+        "candidates": 294,
+        "exact": 217,
+        "within_two": 219,
+        "off_by_50_or_more": 54
+      },
+      "pooled": {
+        "cases": 294,
+        "candidates": 294,
+        "exact": 235,
+        "within_two": 238,
+        "off_by_50_or_more": 36,
+        "recommended": 27,
+        "recommended_exact": 27
+      }
+    },
+    "150": {
+      "a": {
+        "cases": 149,
+        "candidates": 149,
+        "exact": 114,
+        "within_two": 114,
+        "off_by_50_or_more": 28
+      },
+      "vote": {
+        "cases": 149,
+        "candidates": 149,
+        "exact": 128,
+        "within_two": 128,
+        "off_by_50_or_more": 18
+      },
+      "pooled": {
+        "cases": 149,
+        "candidates": 149,
+        "exact": 135,
+        "within_two": 135,
+        "off_by_50_or_more": 11,
+        "recommended": 34,
+        "recommended_exact": 34
+      }
+    }
+  }
+}

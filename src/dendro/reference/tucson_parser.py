@@ -25,6 +25,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .metadata import parse_noaa_template
+
 
 @dataclass
 class RingWidthSeries:
@@ -445,36 +447,14 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
 
 def _parse_crn_header(lines: list[str]) -> dict:
     """Extract metadata from CRN file header lines."""
-    metadata = {}
-
-    for line in lines[:20]:
-        line_upper = line.upper()
-
-        species_match = re.search(
-            r"\b(PIST|TSCA|QUAL|QURU|PCRU|PIRE|PIRI|THOC|ACSA|FRAX|CADN)\b",
-            line_upper,
-        )
-        if species_match:
-            metadata["species"] = species_match.group(1)
-
-        lat_match = re.search(r"(\d{2})[°\s](\d{2})['′\s]?\s*N", line, re.IGNORECASE)
-        if lat_match:
-            metadata["latitude"] = float(lat_match.group(1)) + float(lat_match.group(2)) / 60
-
-        lon_match = re.search(r"(\d{2,3})[°\s](\d{2})['′\s]?\s*W", line, re.IGNORECASE)
-        if lon_match:
-            metadata["longitude"] = -(float(lon_match.group(1)) + float(lon_match.group(2)) / 60)
-
-        elev_match = re.search(r"(\d{2,4})\s*M\b", line_upper)
-        if elev_match:
-            metadata["elevation"] = float(elev_match.group(1))
-
-        for state in ["NH", "VT", "ME", "MA", "CT", "RI", "NY", "PA", "TN"]:
-            if f" {state} " in line_upper or line_upper.endswith(f" {state}"):
-                metadata["state"] = state
-                break
-
-    return metadata
+    header = parse_noaa_template("\n".join(lines[:20]))
+    return {
+        "species": header.species,
+        "state": header.state or None,
+        "latitude": header.latitude,
+        "longitude": header.longitude,
+        "elevation": header.elevation,
+    }
 
 
 def load_measurements_csv(filepath: str | Path) -> pd.DataFrame:

@@ -7,7 +7,7 @@ import json
 import zipfile
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import batched
 from pathlib import Path
 
@@ -20,12 +20,13 @@ from dendro.crossdating.audit import _block_controls
 from dendro.crossdating.coeval import pool_coeval
 from dendro.crossdating.matcher import POLICY_VERSION, CrossdateMatcher
 from dendro.reference.chronology_index import ChronologyIndex
-from dendro.reference.metadata import parse_noaa_template
+from dendro.reference.metadata import excluded_rwl_channel, parse_noaa_template, reference_species
 from dendro.reference.tucson_parser import parse_rwl_file
 
 ROOT = Path(__file__).resolve().parents[1]
 STUDY = ROOT / "data/external_validation"
 SNAPSHOT = ROOT / "data/reference/.dendro-reference-manifest.json"
+ORIGINAL_SNAPSHOT = STUDY / "reference-v1.json"
 DEFAULT_DIR = ROOT / "data/local_validation/external-v1"
 ERA = (1500, 2050)
 MIN_RINGS = 50
@@ -74,10 +75,11 @@ def asset(item: dict, cache: Path, fetch: bool) -> Path:
     return path
 
 
-def load_reference(catalog: dict) -> ChronologyIndex:
+def load_reference(catalog: dict, *, corrected: bool = False) -> ChronologyIndex:
     index = ChronologyIndex()
-    index.load_manifest(SNAPSHOT)
-    if index.fingerprint != catalog["reference_fingerprint"] or POLICY_VERSION != catalog["policy"]:
+    lock = json.loads((STUDY / "corrections-v2.json").read_bytes()) if corrected else catalog
+    index.load_manifest(SNAPSHOT if corrected else ORIGINAL_SNAPSHOT, frozen=not corrected)
+    if index.fingerprint != lock["reference_fingerprint"] or POLICY_VERSION != catalog["policy"]:
         raise ValueError("Reference snapshot or decision policy differs from the frozen baseline.")
     normalize = CrossdateMatcher._normalize_reference_family
     for study in catalog["studies"]:
@@ -94,6 +96,8 @@ def load_reference(catalog: dict) -> ChronologyIndex:
 def noaa_samples(study: dict, rwl: Path, table: Path):
     """Cross-check every Tucson series against the archive's calendar-indexed mm table."""
     metadata = parse_noaa_template(table.read_text(encoding="latin1"), site_id=study["id"], source="sidecar")
+    if channel := excluded_rwl_channel(digest(rwl.read_bytes()), metadata.parameter_keywords):
+        raise ValueError(f"Expected whole-ring measurements for {rwl.name}, found {channel}")
     if (metadata.provenance_url, metadata.species, metadata.site_name) != (
         study["url"],
         study["taxon"],
@@ -174,7 +178,7 @@ def signatures(widths: np.ndarray) -> set[bytes]:
 
 def screen_history(samples: list[Sample]) -> dict:
     """Screen archived raw inputs once. The replay binds the result to all input hashes."""
-    hashes = json.loads(SNAPSHOT.read_bytes())["source_fingerprints"]
+    hashes = json.loads(ORIGINAL_SNAPSHOT.read_bytes())["source_fingerprints"]
     old_files = []
     for rel, expected in hashes.items():
         path = SNAPSHOT.parent / rel
@@ -238,12 +242,9 @@ def prepare(catalog: dict, cache: Path, fetch: bool, *, history: dict | None = N
         selected.append(sample)
     if not selected:
         raise ValueError("No samples passed the external checks")
-    identities = [
-        (s.key, s.species, s.tree, s.end, digest(s.widths.astype("<f8").tobytes())) for s in selected
-    ]
     lock = {
         "catalog_sha256": digest(json.dumps(catalog, sort_keys=True).encode()),
-        "selection_sha256": digest(json.dumps(identities).encode()),
+        "selection_sha256": selection_digest(selected),
         "history": history,
         "excluded": dict(sorted(excluded.items())),
         "duplicate_ids": sorted(duplicate_ids),
@@ -251,6 +252,18 @@ def prepare(catalog: dict, cache: Path, fetch: bool, *, history: dict | None = N
         "by_study": dict(Counter(s.study for s in selected)),
     }
     return selected, lock
+
+
+def selection_digest(samples: list[Sample]) -> str:
+    identities = [
+        (s.key, s.species, s.tree, s.end, digest(s.widths.astype("<f8").tobytes())) for s in samples
+    ]
+    return digest(json.dumps(identities).encode())
+
+
+def harmonize_species(samples: list[Sample]) -> list[Sample]:
+    """Translate only after checking the source labels, IDs, years and widths."""
+    return [replace(s, species=reference_species(s.species, collection=s.study)) for s in samples]
 
 
 def predict(matcher, widths, species=None, *, orientation="auto") -> dict:
@@ -279,11 +292,14 @@ _worker_matcher: CrossdateMatcher
 _worker_catalog: dict
 
 
-def _init_worker(catalog: dict) -> None:
-    """Verify the snapshot once per process against the parent's locked catalog."""
+def _init_worker(catalog: dict, fingerprint: str) -> None:
+    """Require each worker to use the same verified snapshot as its parent."""
     global _worker_catalog, _worker_matcher
+    index = load_reference(catalog, corrected=fingerprint != catalog["reference_fingerprint"])
+    if index.fingerprint != fingerprint:
+        raise ValueError("Worker snapshot differs from the parent index.")
     _worker_catalog = catalog
-    _worker_matcher = CrossdateMatcher(index=load_reference(catalog))
+    _worker_matcher = CrossdateMatcher(index=index)
 
 
 def score_batch(batch: tuple[Sample, ...], catalog: dict, matcher: CrossdateMatcher) -> list[dict]:
@@ -384,7 +400,9 @@ def score_study(
         pooled = [score_triple(matcher, *job) for job in jobs]
     else:
         with ProcessPoolExecutor(
-            max_workers=workers, initializer=_init_worker, initargs=(catalog,)
+            max_workers=workers,
+            initializer=_init_worker,
+            initargs=(catalog, index.fingerprint),
         ) as executor:
             # Small batches share the work even when unrestricted searches cost
             # much more than known-taxon ones. Both maps preserve input order.
@@ -480,13 +498,18 @@ def export_samples(samples: list[Sample], directory: Path) -> None:
         for row in rows:
             archive.write(target / row["file"], "samples/" + row["file"])
         archive.write(key, key.name)
-        for doc in ("README.md", "collections.json", "selection.json"):
+        for doc in ("README.md", "collections.json", "selection.json", "corrections-v2.json"):
             archive.write(STUDY / doc, doc)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", type=Path, default=DEFAULT_DIR, help="Isolated cache and results")
+    parser.add_argument(
+        "--study", choices=("v1", "width-only", "v2"), default="v1",
+        help="Original replay, corrected bank alone, or corrected bank and taxon codes.",
+    )
+    parser.add_argument("--directory", type=Path, help="Isolated cache and results directory")
+    parser.add_argument("--inputs", type=Path, help="Reuse an existing directory of pinned input files")
     parser.add_argument("--fetch", action="store_true", help="Fetch missing files from the pinned catalog")
     parser.add_argument(
         "--screen-history", action="store_true", help="Recheck overlap with all local RWL files"
@@ -506,19 +529,30 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.workers <= 16:
         parser.error("Choose 1 to 16 worker processes.")
-    if args.directory.resolve().is_relative_to(SNAPSHOT.parent.resolve()):
+    if args.directory is None:
+        args.directory = DEFAULT_DIR.with_name(f"external-{args.study}")
+    inputs = args.inputs or args.directory / "inputs"
+    if any(path.resolve().is_relative_to(SNAPSHOT.parent.resolve()) for path in (args.directory, inputs)):
         parser.error("Keep evaluation inputs outside the reference bank.")
     catalog = json.loads((STUDY / "collections.json").read_bytes())
-    index = load_reference(catalog)
+    index = load_reference(catalog, corrected=args.study != "v1")
     lock = json.loads((STUDY / "selection.json").read_bytes())
     samples, actual = prepare(
         catalog,
-        args.directory / "inputs",
+        inputs,
         args.fetch,
         history=None if args.screen_history else lock["history"],
     )
     if actual != lock:
         raise ValueError("External cohort differs from the frozen study. Check inputs and parser versions.")
+    extra = {} if args.study == "v1" else {"study": args.study}
+    if args.study == "v2":
+        samples = harmonize_species(samples)
+        extra["effective_selection_sha256"] = selection_digest(samples)
+        corrections = json.loads((STUDY / "corrections-v2.json").read_bytes())
+        if extra["effective_selection_sha256"] != corrections["effective_selection_sha256"]:
+            raise ValueError("Translated taxon codes differ from the v2 lock.")
+    args.directory.mkdir(parents=True, exist_ok=True)
     print(f"Verified {len(samples)} samples across {len(lock['by_study'])} collections.", flush=True)
     if args.export_samples:
         export_samples(samples, args.directory)
@@ -529,6 +563,7 @@ def main():
         "policy": POLICY_VERSION,
         "reference_fingerprint": index.fingerprint,
         "selection_sha256": lock["selection_sha256"],
+        **extra,
         **summarize(rows, pooled),
     }
     for name, records in [("predictions", rows), ("replicates", pooled)]:

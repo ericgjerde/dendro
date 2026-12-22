@@ -33,10 +33,70 @@ SPECIES_CODES = [
     "PIRI",
     "THOC",
     "ACSA",
+    "ACSH",
     "FRAX",
+    "CADN",
 ]
 
-STATE_CODES = ["CT", "MA", "ME", "NH", "NY", "RI", "VT", "PA"]
+STATE_NAMES = {
+    "CONNECTICUT": "CT",
+    "MASSACHUSETTS": "MA",
+    "MAINE": "ME",
+    "NEW HAMPSHIRE": "NH",
+    "NEW YORK": "NY",
+    "RHODE ISLAND": "RI",
+    "VERMONT": "VT",
+    "PENNSYLVANIA": "PA",
+    "NEW JERSEY": "NJ",
+    "TENNESSEE": "TN",
+}
+STATE_CODES = list(STATE_NAMES.values())
+
+
+def reference_species(code: str, *, collection: str) -> str:
+    """Translate a source code into the NOAA reference vocabulary."""
+    # HF409 identifies A. saccharum as ACSA. NOAA ACSA means A. saccharinum.
+    return "ACSH" if (collection, code) == ("HF409", "ACSA") else code
+
+
+def _state_from_location(value: str) -> str:
+    location = value.strip().upper()
+    for name, code in STATE_NAMES.items():
+        if location == code or location == name or location.startswith((name + ",", name + " ")):
+            return code
+    return ""
+
+
+# Exact RWL bytes from docs/resources/reference-sources.csv. Old downloads lack
+# sidecars. A filename suffix alone cannot identify a measurement channel.
+AUDITED_STATE_CORRECTIONS = {
+    "30d849f0150119c0ffa07bd00cb85d63945ba77ca1fa8aaab79dafdc3a9405bb": "ME",  # Wonderland
+    "6f1d4fb75a23ec995e293f975e9898426745bb07d839ac8022c297f9d53af659": "NY",  # Mohonk Preserve
+}
+_AUDITED_CHANNELS = {
+    "e50f9fc26c42ac7e373219b86dcdade64640f0b597f08e14ca243342eda90ffd": "earlywood density",  # ME005E
+    "54c1065a08bc414076e8df6cf538aa6690da4b4b688a8d3878165138c9b1e863": "latewood width",  # ME005L
+    "e9db342d37030f3b3a574c11d30940bf69437666922e3d59a7ecb2e14171a26a": "minimum density",  # ME005N
+    "2ec382dab643172f2a96a2ec47395938d69e11aa9fdbc10f41aab93a562df571": "maximum density",  # ME005X
+    "a2eab026dda84a28f90d599a9bf96da07c0e529fd3c6bc2ce9b66bcc519618eb": "earlywood density",  # ME010E
+    "2154a47ae694eb7adb85a37a94e65da9d92908bedf476762354625ff95e9af84": "latewood width",  # ME010L
+    "6861f31ac06711bf6d79097e6427880477c3d7e287f75b68f0309421259f0ac2": "minimum density",  # ME010N
+    "9a131c0b066f582739b2c08f8bacf5f5198408035fa13e07abcbbc9fdf810009": "maximum density",  # ME010X
+    "b1771b378a268e564db100f3aecc2be275b065e0d7b06adcedadf784eceba34f": "earlywood density",  # ME015E
+    "91ccb94f119e455dfaf97a6fa0909cbc3d673e0fd32f74dd0d05633747e3de95": "latewood width",  # ME015L
+    "63ffdb865b97cffe3b7285c6d9ad07f7c47c4207a423b071a98447ba7110fe11": "minimum density",  # ME015N
+    "7a1f621a82ad175cb1021ddac3a52d1e6d508b9aeefe1568a454e0e3c57d6e0e": "maximum density",  # ME015X
+    "757e13456627b7dff6573e41e7e94452bd6b9a4afa6803aee4702d0dd147e2d0": "earlywood width",  # ME037E
+    "b30f92f0b56ee7b03d98219381ca29f1257db3555b6aed5f6e474d5c24f194ab": "latewood width",  # ME037L
+}
+
+
+def excluded_rwl_channel(source_sha256: str, parameter_keywords: str = "") -> str:
+    """Quarantine alternate measurements even when a variable row says total width."""
+    keywords = parameter_keywords.strip().lower()
+    if re.search(r"\b(?:(?:early|late)[ -]?wood|density|blue intensity)\b", keywords):
+        return keywords
+    return _AUDITED_CHANNELS.get(source_sha256, "")
 
 
 @dataclass
@@ -51,6 +111,7 @@ class ReferenceMetadata:
     provenance_url: str = ""
     study_metadata_url: str = ""
     source: str = ""
+    parameter_keywords: str = ""
     warnings: list[str] = field(default_factory=list)
 
     def merge(self, other: ReferenceMetadata) -> ReferenceMetadata:
@@ -59,7 +120,11 @@ class ReferenceMetadata:
             self.site_name = other.site_name
         if other.species and not self.species:
             self.species = other.species
-        if other.state and not self.state:
+        # A structured NOAA sidecar takes precedence over an embedded header.
+        authoritative = other.source == "sidecar" or (other.source == "remote" and "sidecar" not in self.source)
+        if other.parameter_keywords and (not self.parameter_keywords or authoritative):
+            self.parameter_keywords = other.parameter_keywords
+        if other.state and (not self.state or authoritative):
             self.state = other.state
         if other.latitude is not None and self.latitude is None:
             self.latitude = other.latitude
@@ -92,7 +157,7 @@ def parse_embedded_metadata(filepath: str | Path) -> ReferenceMetadata:
     try:
         with open(filepath, encoding="utf-8", errors="replace") as handle:
             lines = []
-            for _ in range(80):
+            for _ in range(120):
                 line = handle.readline()
                 if not line:
                     break
@@ -144,9 +209,21 @@ def parse_noaa_template(text: str, site_id: str = "", source: str = "") -> Refer
         if species_match and not metadata.species:
             metadata.species = species_match.group(1)
 
-        state_match = re.search(rf"\b({'|'.join(STATE_CODES)})\b", line.upper())
-        if state_match and not metadata.state:
-            metadata.state = state_match.group(1)
+        field_match = re.match(r"^#?\s*(Location|State|Parameter_Keywords):\s*(.*)", line, re.I)
+        if field_match:
+            key, value = field_match.groups()
+            if key.lower() == "parameter_keywords":
+                metadata.parameter_keywords = value.strip()
+            elif state := _state_from_location(value):
+                metadata.state = state
+            continue
+
+        # Tucson header record 2 places the state after the station ID.
+        # Record 1 can start with station "ME", and record 3 may name "Ma".
+        header = re.match(r"^\S{1,8}\s+2\s+(.+)", line)
+        if header and not metadata.state:
+            location = re.split(r"\s{2,}", header.group(1), maxsplit=1)[0]
+            metadata.state = _state_from_location(location)
 
         lat_match = re.search(r"(\d{2})[°\s](\d{2})['′\s]?\s*N", line, re.IGNORECASE)
         if lat_match and metadata.latitude is None:

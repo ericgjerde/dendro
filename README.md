@@ -2,13 +2,13 @@
 
 Dendro is a Python CLI for measuring tree rings and investigating possible calendar dates in the northeastern United States. It compares measured widths with site chronologies and reports a possible **outer-ring year**. An expert still needs to check the measurement path, biological plausibility, provenance and competing years.
 
-Start with the [tree-ring resource inventory and evidence gaps](docs/resources.md) to find saved datasets, the species coverage table, candidate surveys and offline recovery instructions. Check the notes on maple codes, state labels and measurement types before selecting references.
+Start with the [tree-ring resource inventory and evidence gaps](docs/resources.md) to find saved datasets, the species coverage table, candidate surveys and offline recovery instructions. The [paired validation](docs/validation/external-v2/README.md) covers the corrected maple codes, measurement types and states. The first choice was exact on 839 of 1,634 external series with species supplied. All 102 recommended years were exact.
 
 Read the [external test on 1,634 new samples](docs/external-validation.md), [internal validation results](docs/validation-results.md), [species tables](docs/species-validation.md), [modernization plan](docs/platform-plan.md) and [original assessment](docs/codebase-assessment.md). See [runtime measurements and commands](docs/runtime.md) for batch dating, parallel validation and the historical correlation speedup.
 
 ## Start with the offline example
 
-Use CPython 3.15 on macOS or Linux and [uv](https://docs.astral.sh/uv/). Run from the repository root. The tracked snapshot contains 165 precomputed Northeast masters. A fresh clone can run this example without downloading any tree-ring data.
+Use CPython 3.15 on macOS or Linux and [uv](https://docs.astral.sh/uv/). Run from the repository root. The tracked snapshot contains 151 precomputed whole-ring Northeast masters. The original 165-file snapshot remains available for historical replay. A fresh clone can run this example without downloading any tree-ring data.
 
 ```sh
 uv sync --locked --extra dev
@@ -35,6 +35,8 @@ dendro date beam.2.measurements.csv --orientation oldest_to_newest \
 3. A scan passed to `date` or `infer-materials` uses an existing measurement file next to it. Conflicting artifacts stop analysis. The software does not infer a species from the image.
 4. For your own CSV use consecutive `ring_index,width_mm` rows. Preserve a missing interior observation as an indexed row with a blank width. Blank endpoints, duplicate or skipped coordinates, negative widths and infinities are rejected. Zero widths count as missing during conditioning. Confirm biological missing rings with an independent radius.
 5. Choose the search interval from external evidence. Without context it defaults to 1600–1900. Supply both bounds together. Use `auto` only when order is uncertain. Specify `bark_to_pith` for widths in reverse order.
+
+Use NOAA codes with `--species`. Sugar maple (*Acer saccharum*) is `ACSH` and silver maple (*Acer saccharinum*) is `ACSA`. The external validation runner translates Harvard HF409's sugar maple code in the corrected study. For your own CSV, check the source's scientific name before supplying a code.
 
 ### Interpret the evidence
 

@@ -1,0 +1,15 @@
+noaa_collection,reference,parameter_keywords,location,series_ids,parent_series_ids,shared_series_ids,variable_label,variable_unit
+ME005,ME005E,earlywood density,Maine,36,36,36,total ring width,millimeter
+ME005,ME005L,latewood width,Maine,36,36,36,total ring width,millimeter
+ME005,ME005N,minimum density,Maine,36,36,36,total ring width,millimeter
+ME005,ME005X,maximum density,Maine,36,36,36,total ring width,millimeter
+ME010,ME010E,earlywood density,Maine,36,36,36,total ring width,millimeter
+ME010,ME010L,latewood width,Maine,36,36,36,total ring width,millimeter
+ME010,ME010N,minimum density,Maine,36,36,36,total ring width,millimeter
+ME010,ME010X,maximum density,Maine,36,36,36,total ring width,millimeter
+ME015,ME015E,earlywood density,Maine,28,28,28,total ring width,millimeter
+ME015,ME015L,latewood width,Maine,28,28,28,total ring width,millimeter
+ME015,ME015N,minimum density,Maine,28,28,28,total ring width,millimeter
+ME015,ME015X,maximum density,Maine,28,28,28,total ring width,millimeter
+ME037,ME037E,earlywood width,Maine,50,50,50,total ring width,millimeter
+ME037,ME037L,latewood width,Maine,50,50,50,total ring width,millimeter

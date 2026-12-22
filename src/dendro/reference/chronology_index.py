@@ -22,14 +22,20 @@ from ..crossdating.detrend import (
 )
 from ..materials.catalog import infer_material_group_from_species
 from .curated import CuratedChronology, parse_curated_chronology_file
-from .metadata import local_sidecar_path, resolve_reference_metadata
+from .metadata import (
+    AUDITED_STATE_CORRECTIONS,
+    ReferenceMetadata,
+    excluded_rwl_channel,
+    local_sidecar_path,
+    resolve_reference_metadata,
+)
 from .tucson_parser import Chronology, RWLFile, parse_crn_file, parse_rwl_file
 
 MANIFEST_FILENAME = ".dendro-reference-manifest.json"
 # Bump when the parser or the master-chronology conditioning changes what a
 # manifest entry contains. A manifest with a different version is rebuilt from
 # the raw files when they are present.
-MANIFEST_FORMAT_VERSION = 3
+MANIFEST_FORMAT_VERSION = 4
 
 
 @dataclass
@@ -179,6 +185,8 @@ class ChronologyIndex:
         self._by_material_group: dict[str, list[ReferenceManifestEntry]] = {}
         # Reference files that yielded no entry (for example a truncated download).
         self._skipped_files: list[str] = []
+        # Identified alternate channels are valid data, separate from parse failures.
+        self.excluded_channels: dict[str, str] = {}
         self._source_fingerprints: dict[str, str] = {}
         self._fingerprint_parent: str | None = None
         self.data_dir: Path | None = Path(data_dir).resolve() if data_dir is not None else None
@@ -283,6 +291,7 @@ class ChronologyIndex:
                     return False
                 indexed_paths = {entry["filepath"] for entry in raw["entries"]}
                 indexed_paths.update(raw.get("skipped", []))
+                indexed_paths.update(raw.get("excluded_channels", {}))
                 if indexed_paths != {str(path.relative_to(data_dir)) for path in disk_files}:
                     return False
                 if raw.get("source_fingerprints") != self._fingerprint_sources(data_dir):
@@ -322,6 +331,8 @@ class ChronologyIndex:
         *,
         entries: list[dict] | None = None,
         skipped: list[str] | None = None,
+        excluded_channels: dict[str, str] | None = None,
+        format_version: int = MANIFEST_FORMAT_VERSION,
         source_fingerprints: dict[str, str] | None = None,
         data_dir: Path | None = None,
     ) -> str:
@@ -347,18 +358,21 @@ class ChronologyIndex:
         if source_data is None:
             source_data = self._source_fingerprints
         payload = {
-            "format_version": MANIFEST_FORMAT_VERSION,
+            "format_version": format_version,
             "entries": normalized_entries,
             "skipped": sorted(self._skipped_files if skipped is None else skipped),
             "source_fingerprints": dict(sorted(source_data.items())),
         }
+        channels = self.excluded_channels if excluded_channels is None else excluded_channels
+        if channels:
+            payload["excluded_channels"] = channels
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
     @staticmethod
-    def _relative_or_original_path(filepath: str | Path, root: Path) -> str:
+    def _relative_or_original_path(filepath: str | Path, root: Path | None) -> str:
         path = Path(filepath)
-        if not path.is_absolute():
+        if root is None or not path.is_absolute():
             return str(path)
         try:
             return str(path.relative_to(root))
@@ -393,30 +407,40 @@ class ChronologyIndex:
         self._by_state = {}
         self._by_material_group = {}
         self._skipped_files = []
+        self.excluded_channels = {}
+        self._source_fingerprints = self._fingerprint_sources(data_dir)
 
         if not data_dir.exists():
             return 0
 
         count = 0
         for filepath in self._reference_files(data_dir):
-            entry = self._index_file(filepath, allow_remote_metadata=allow_remote_metadata)
+            relative = str(filepath.relative_to(data_dir))
+            resolved = None
+            if filepath.suffix.lower() in {".rwl", ".crn"}:
+                file_type = filepath.suffix[1:].lower()
+                resolved = resolve_reference_metadata(filepath, file_type, allow_remote=allow_remote_metadata)
+                if file_type == "rwl":
+                    channel = excluded_rwl_channel(self._source_fingerprints[relative], resolved.parameter_keywords)
+                    if channel:
+                        self.excluded_channels[relative] = channel
+                        continue
+            entry = self._index_file(filepath, resolved)
             if entry is None:
-                self._skipped_files.append(str(filepath.relative_to(data_dir)))
+                self._skipped_files.append(relative)
                 continue
             if prior_metadata:
-                self._carry_forward_metadata(entry, prior_metadata.get(str(filepath.relative_to(data_dir))))
+                self._carry_forward_metadata(entry, prior_metadata.get(relative))
             self._add_entry(entry)
             count += 1
 
-        self._source_fingerprints = self._fingerprint_sources(data_dir)
         self.fingerprint = self._compute_fingerprint()
         return count
 
     def _index_file(
         self,
         filepath: Path,
-        *,
-        allow_remote_metadata: bool = False,
+        resolved: ReferenceMetadata | None,
     ) -> ReferenceManifestEntry | None:
         name = filepath.name.lower()
         if name.endswith(".curated.json") or name.endswith(".chronology.json"):
@@ -457,7 +481,7 @@ class ChronologyIndex:
             )
 
         file_type = "crn" if filepath.suffix.lower() == ".crn" else "rwl"
-        resolved = resolve_reference_metadata(filepath, file_type, allow_remote=allow_remote_metadata)
+        assert resolved is not None
 
         warnings = list(resolved.warnings)
         master: MasterChronology | None = None
@@ -613,6 +637,7 @@ class ChronologyIndex:
         subset.manifest_name = self.manifest_name
         subset.entries = selected_entries
         subset._skipped_files = list(self._skipped_files)
+        subset.excluded_channels = self.excluded_channels.copy()
         subset._source_fingerprints = self._fingerprints_for_entries(selected_entries)
         subset._fingerprint_parent = self._fingerprint_parent or self.fingerprint
         subset._rebuild_lookup_indices()
@@ -636,9 +661,10 @@ class ChronologyIndex:
 
     def _fingerprints_for_entries(self, entries: Iterable[ReferenceManifestEntry]) -> dict[str, str]:
         """Select source hashes that contribute to this indexed view."""
-        selected_paths: set[str] = set(self._skipped_files)
+        selected_paths = set(self._skipped_files) | self.excluded_channels.keys()
+        selected_paths.update(str(local_sidecar_path(path, "rwl")) for path in self.excluded_channels)
         for entry in entries:
-            path = self._relative_or_original_path(entry.filepath, self.data_dir) if self.data_dir else entry.filepath
+            path = self._relative_or_original_path(entry.filepath, self.data_dir)
             selected_paths.add(path)
             if entry.file_type in {"rwl", "crn"}:
                 sidecar = local_sidecar_path(path, entry.file_type)
@@ -777,6 +803,8 @@ class ChronologyIndex:
             "source_fingerprints": dict(sorted(self._source_fingerprints.items())),
             "fingerprint": self.fingerprint,
         }
+        if self.excluded_channels:
+            payload["excluded_channels"] = self.excluded_channels
         if self._skipped_files:
             payload["skipped"] = sorted(self._skipped_files)
 
@@ -790,16 +818,20 @@ class ChronologyIndex:
             temp_path.unlink(missing_ok=True)
             raise
 
-    def load_manifest(self, filepath: str | Path):
-        self._restore_manifest(json.loads(Path(filepath).read_bytes()))
+    def load_manifest(self, filepath: str | Path, *, frozen: bool = False):
+        """Load a snapshot. Only historical study replay should opt out of migration."""
+        self._restore_manifest(json.loads(Path(filepath).read_bytes()), frozen=frozen)
 
-    def _restore_manifest(self, data: dict) -> None:
+    def _restore_manifest(self, data: dict, *, frozen: bool = False) -> None:
+        version = data.get("format_version", 0)
         fingerprint = self._compute_fingerprint(
+            format_version=version,
+            excluded_channels=data.get("excluded_channels", {}),
             entries=data["entries"],
             skipped=data.get("skipped", []),
             source_fingerprints=data.get("source_fingerprints", {}),
         )
-        if data.get("format_version") == MANIFEST_FORMAT_VERSION and data.get("fingerprint") != fingerprint:
+        if version >= 3 and data.get("fingerprint") != fingerprint:
             raise ValueError("Reference fingerprint mismatch. Restore the snapshot or rebuild from its sources.")
         entries = [self._entry_from_dict(raw) for raw in data["entries"]]
         self.entries = []
@@ -809,9 +841,19 @@ class ChronologyIndex:
         self._skipped_files = [str(relpath) for relpath in data.get("skipped", [])]
         self._source_fingerprints = dict(data.get("source_fingerprints", {}))
 
+        self.excluded_channels = dict(data.get("excluded_channels", {}))
+        migrate = version < MANIFEST_FORMAT_VERSION and not frozen
         for entry in entries:
+            if migrate and entry.file_type == "rwl":
+                # Offline v3 snapshots can lack both raw headers and sidecars.
+                path = self._relative_or_original_path(entry.filepath, self.data_dir)
+                digest = self._source_fingerprints.get(path, "")
+                if channel := excluded_rwl_channel(digest):
+                    self.excluded_channels[path] = channel
+                    continue
+                entry.state = AUDITED_STATE_CORRECTIONS.get(digest, entry.state)
             self._add_entry(entry)
-        self.fingerprint = fingerprint
+        self.fingerprint = self._compute_fingerprint() if migrate else fingerprint
 
     def enrich_missing_metadata(self) -> int:
         """
@@ -830,6 +872,11 @@ class ChronologyIndex:
                 continue
 
             resolved = resolve_reference_metadata(entry.filepath, entry.file_type, allow_remote=True)
+            if entry.file_type == "rwl" and (channel := excluded_rwl_channel("", resolved.parameter_keywords)):
+                path = self._relative_or_original_path(entry.filepath, self.data_dir)
+                self.excluded_channels[path] = channel
+                enriched += 1
+                continue
             if resolved.species and not entry.species:
                 entry.species = resolved.species
                 enriched += 1
@@ -838,8 +885,9 @@ class ChronologyIndex:
             if resolved.site_name and (not entry.site_name or entry.site_name == Path(entry.filepath).stem):
                 entry.site_name = resolved.site_name
                 enriched += 1
-            if resolved.state and not entry.state:
+            if resolved.state and resolved.state != entry.state:
                 entry.state = resolved.state
+                enriched += 1
             if resolved.latitude is not None and entry.latitude is None:
                 entry.latitude = resolved.latitude
             if resolved.longitude is not None and entry.longitude is None:

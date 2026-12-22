@@ -1,5 +1,7 @@
 # Northeast species validation
 
+**Historical results.** The [21 December rerun](validation/external-v2/README.md) compares these original data with the corrected 151-master bank on the same eligible inputs.
+
 ## Results
 
 This evaluation dates locally available Northeast RWL measurements while withholding every reference entry whose matcher-normalized site name matches the source family. It uses at most one deterministically selected series per RWL file at each of 50, 100 and 150 rings. Each window ends at the series' last measured year. Both modes search a fixed outer-ring era of 1500–2050 and try both input orientations.

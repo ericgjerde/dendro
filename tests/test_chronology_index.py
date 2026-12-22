@@ -266,3 +266,56 @@ def test_offline_manifest_detects_altered_master(tmp_path):
         ChronologyIndex(tmp_path)
     _write_rwl(raw_path)
     assert ChronologyIndex(tmp_path).entries[0].master_values[0] != 1234
+
+
+def test_state_comes_from_tucson_location_or_noaa_field_not_station_or_investigator(tmp_path):
+    from dendro.reference.metadata import parse_noaa_template, resolve_reference_metadata
+
+    wonderland = "WL     1 Wonderland   PIRI\nWL     2 Maine        Pitch Pine\nWL     3 Gannon Ma Raso"
+    mohonk = "ME     1 Mohonk Preserve    QUVE\nME     2 New York     Black Oak"
+    assert parse_noaa_template(wonderland).state == "ME"
+    assert parse_noaa_template(mohonk).state == "NY"
+    assert not parse_noaa_template("ME     1 Station\nME     3 Investigator Ma").state
+    raw = tmp_path / "example.rwl"
+    raw.write_text(mohonk)
+    (tmp_path / "example-rwl-noaa.txt").write_text("#   Location: New Hampshire\n")
+    assert resolve_reference_metadata(raw, "rwl").state == "NH"
+
+
+def test_channel_exclusions_survive_cache_and_do_not_enter_holdouts(tmp_path, monkeypatch):
+    from dendro.crossdating.benchmark import discover_benchmark_cases
+
+    for name in ("example", "examplex"):
+        _write_rwl(tmp_path / f"{name}.rwl", n_years=100, start_year=1750)
+    template = tmp_path / "example-rwl-noaa.txt"
+    template.write_text("#   Parameter_Keywords:  maximum density\n## AAA01_raw\ttotal ring width,,,millimeter")
+    first = ChronologyIndex(tmp_path)
+    assert first.excluded_channels == {"example.rwl": "maximum density"}
+    assert not first.skipped_files
+    assert [e.site_id for e in first.entries] == ["EXAMPLEX"]
+    scans = _count_scans(monkeypatch)
+    cached = ChronologyIndex(tmp_path)
+    assert not scans
+    assert cached.fingerprint == first.fingerprint
+    assert cached.excluded_channels == first.excluded_channels
+    assert [case.site_id for case in discover_benchmark_cases(tmp_path)] == ["EXAMPLEX"]
+    template.write_text("#   Parameter_Keywords:  ring width\n")
+    rebuilt = ChronologyIndex(tmp_path)
+    assert len(rebuilt) == 2 and not rebuilt.excluded_channels
+    assert rebuilt.fingerprint != first.fingerprint
+
+
+def test_offline_channel_record_is_covered_by_fingerprint(tmp_path):
+    import pytest
+
+    path = tmp_path / "example.rwl"
+    _write_rwl(path)
+    path.write_text("# Parameter_Keywords: latewood width\n" + path.read_text())
+    index = ChronologyIndex(tmp_path)
+    assert not index.entries and index.excluded_channels == {"example.rwl": "latewood width"}
+    raw = json.loads(index.manifest_path.read_text())
+    raw["excluded_channels"].clear()
+    index.manifest_path.write_text(json.dumps(raw))
+    path.unlink()
+    with pytest.raises(ValueError, match="fingerprint mismatch"):
+        ChronologyIndex(tmp_path)

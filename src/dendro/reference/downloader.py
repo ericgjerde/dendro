@@ -29,7 +29,8 @@ NORTHEAST_SPECIES = {
     "PCRU": "Picea rubens (Red Spruce)",
     "PIRE": "Pinus resinosa (Red Pine)",
     "THOC": "Thuja occidentalis (Northern White Cedar)",
-    "ACSA": "Acer saccharum (Sugar Maple)",
+    "ACSA": "Acer saccharinum (Silver Maple)",
+    "ACSH": "Acer saccharum (Sugar Maple)",
 }
 
 NORTHEAST_STATES = ["ct", "ma", "me", "nh", "ny", "ri", "vt"]

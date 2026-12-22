@@ -8,6 +8,7 @@ current reference inventory. It supports both an exploratory discovery mode
 (`--num-tests`) and a deterministic curated benchmark suite (`--suite-file`).
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -27,7 +28,7 @@ from dendro.crossdating.benchmark import (
 )
 from dendro.crossdating.matcher import POLICY_VERSION, CrossdateMatcher
 from dendro.reference.chronology_index import ChronologyIndex
-from dendro.reference.metadata import resolve_reference_metadata
+from dendro.reference.metadata import excluded_rwl_channel, resolve_reference_metadata
 from dendro.reference.tucson_parser import parse_rwl_file
 
 
@@ -54,6 +55,13 @@ def validate_with_known_sample(
 
     # Load the test series
     print(f"\nLoading test sample from: {test_file}")
+    source_metadata = resolve_reference_metadata(test_file, "rwl", allow_remote=False)
+    channel = excluded_rwl_channel(
+        hashlib.sha256(Path(test_file).read_bytes()).hexdigest(), source_metadata.parameter_keywords
+    )
+    if channel:
+        print(f"Cannot validate a whole-ring date from {channel} measurements.")
+        return False
     rwl = parse_rwl_file(test_file)
 
     if series_id not in rwl.series:
@@ -86,7 +94,7 @@ def validate_with_known_sample(
         index = index.subset_excluding(filepaths=[test_filename])
         print(f"Excluded source file. Using {len(index.entries)}/{original_count} reference files.")
 
-    metadata = source_entry or resolve_reference_metadata(test_file, "rwl", allow_remote=False)
+    metadata = source_entry or source_metadata
     species_filter = [metadata.species] if metadata.species else None
 
     # Run cross-dating
@@ -238,7 +246,11 @@ def run_multiple_validations(reference_dir: str, num_tests: int = 5):
     # Find RWL files with good coverage of our target era
     test_cases = []
 
-    for rwl_path in sorted(reference_dir.rglob("*.rwl")):
+    index = ChronologyIndex(reference_dir)
+    for entry in index.entries:
+        if entry.file_type != "rwl":
+            continue
+        rwl_path = Path(entry.filepath)
         try:
             rwl = parse_rwl_file(rwl_path)
             for series_id, series in rwl.series.items():

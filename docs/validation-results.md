@@ -1,5 +1,7 @@
 # Dendro 0.3 validation results
 
+**Historical results.** The [21 December rerun](validation/external-v2/README.md) compares these original data with the corrected 151-master bank on the same eligible inputs.
+
 The [follow-up external study](external-validation.md) tests these conclusions on previously unused measurements. Its results show substantially lower recovery on the new sample mix.
 
 **Use Dendro for supervised dating.** The strongest improvement came from measuring the same annual interval more than once. On 401 sets of three aligned series, pooling recovered 39 more exact dates than using one series, and 20 more than voting on the three individual dates. A single series still had the same recovery rate as in the [original assessment](codebase-assessment.md). Keep automatic wood identification off.

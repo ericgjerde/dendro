@@ -1,5 +1,7 @@
 # Checking Dendro against previously unused tree-ring collections
 
+**Historical results.** The [21 December rerun](validation/external-v2/README.md) compares these original data with the corrected 151-master bank on the same eligible inputs.
+
 **13 December 2026 | Dendro 0.3**
 
 The external study recovered the exact outer-ring year as the first choice in **837 of 1,634 cases (51.2%)** with the recorded taxon supplied. The software recommended only **102 dates (6.2%)**, all exact. Eastern hemlock accounted for 101 of them. Treat the first date as a lead for expert review, especially on short samples and historical oak.
