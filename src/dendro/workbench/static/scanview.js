@@ -416,16 +416,21 @@ export class ScanView {
   }
 
   drawEnds(context, path, points, active) {
-    const pith = pointAt(path.points, 0);
-    const bark = pointAt(path.points, pathLength(path.points));
-    const place = ([x, y], dx, dy, text) => {
-      const side = dx > 0.3 ? "right" : dx < -0.3 ? "left" : "center";
-      const visible = x >= 0 && x <= this.surface.width;
-      label(context, text, x + dx * 14, y + dy * 20, { align: side, strong: active, limit: visible ? this.surface.width : 0 });
+    const { width } = this.surface;
+    const place = ([x, y], { dx, dy }, way, text) => {
+      const out = dx * way;
+      const align = out > 0.3 ? "right" : out < -0.3 ? "left" : "center";
+      const limit = x >= 0 && x <= width ? width : 0;
+      const room = align === "center" ? Infinity : align === "right" ? width - x : x;
+      context.font = font(12, 600);
+      // Without room behind the end, the name stands beside the path, across from the ring numbers.
+      const beside = limit && room < context.measureText(text).width + 30;
+      const at = beside ? [x - dy * 26, y + dx * 26] : [x + out * 14, y + dy * way * 20];
+      label(context, text, ...at, { align, strong: active, limit });
     };
-    if (active) place(points[0], -pith.dx, -pith.dy, `${path.name}: pith side`);
+    if (active) place(points[0], pointAt(path.points, 0), -1, `${path.name}: pith side`);
     // Several paths often start close together at the pith, so the other names stand at the bark side.
-    place(points.at(-1), bark.dx, bark.dy, active ? "Bark side" : path.name);
+    place(points.at(-1), pointAt(path.points, pathLength(path.points)), 1, active ? "Bark side" : path.name);
   }
 
   drawHandles(context, path, points) {
