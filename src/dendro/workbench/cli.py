@@ -75,7 +75,6 @@ def workbench(project_dir: Path | None, port: int | None, no_browser: bool, bank
         pass
     finally:
         server.server_close()
-        application.jobs.close()
         run_file.unlink(missing_ok=True)
         click.echo("The workbench has stopped.")
 

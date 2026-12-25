@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 import threading
+import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
@@ -537,6 +542,13 @@ def decode(data: bytes) -> np.ndarray:
 # Jobs
 
 
+def wait_for(jobs: Jobs, *ids: str) -> list[dict]:
+    end = time.monotonic() + 20
+    while any(jobs.active(job_id) for job_id in ids) and time.monotonic() < end:
+        time.sleep(0.01)
+    return [jobs.get(job_id) for job_id in ids]
+
+
 def test_a_job_says_that_it_waits_for_another_one():
     jobs, may_end = Jobs(), threading.Event()
     try:
@@ -547,8 +559,8 @@ def test_a_job_says_that_it_waits_for_another_one():
         assert waiting["message"] == "Another calculation is running. This one starts after it."
     finally:
         may_end.set()
-        jobs._pool.shutdown(wait=True)
-    assert jobs.get(first)["state"] == "done" and jobs.get(second)["result"] == "answer"
+    done, answer = wait_for(jobs, first, second)
+    assert done["state"] == "done" and answer["result"] == "answer"
 
 
 def test_jobs_report_progress_results_and_problems():
@@ -562,10 +574,19 @@ def test_jobs_report_progress_results_and_problems():
         raise ValueError("The file is damaged")
 
     ids = [jobs.start(work) for work in (finish, fail)]
-    jobs._pool.shutdown(wait=True)
-    done, failed = (jobs.get(job_id) for job_id in ids)
+    done, failed = wait_for(jobs, *ids)
     assert done["state"] == "done" and done["result"] == {"answer": 1}
     assert failed["state"] == "failed" and failed["message"] == "The file is damaged."
     assert not jobs.active(ids[0]) and not jobs.active("unknown")
     with pytest.raises(NotFound):
         jobs.get("unknown")
+
+
+def test_a_running_job_does_not_keep_the_program_alive():
+    """After Ctrl+C the terminal must be free at once, and not when the calculation ends."""
+    program = (
+        "import threading; from dendro.workbench.jobs import Jobs; jobs, runs = Jobs(), threading.Event();"
+        "jobs.start(lambda progress: (runs.set(), threading.Event().wait(30))); assert runs.wait(10)"
+    )
+    source = str(Path(scans.__file__).parents[2])
+    subprocess.run([sys.executable, "-c", program], env={**os.environ, "PYTHONPATH": source}, check=True, timeout=15)

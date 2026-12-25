@@ -9,7 +9,6 @@ import time
 import traceback
 from collections import OrderedDict
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from .errors import NotFound, WorkbenchError, sentence
@@ -18,12 +17,16 @@ KEPT_JOBS = 50
 
 
 class Jobs:
-    """Runs one job at a time and remembers the last results."""
+    """Runs one job at a time and remembers the last results.
+
+    A running job ends with the program. It stores its result in one step, so
+    no half result is left.
+    """
 
     def __init__(self) -> None:
-        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="workbench-job")
         self._lock = threading.Lock()
         self._jobs: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._last: threading.Thread | None = None
 
     def start(self, work: Callable[[Callable[[str], None]], Any]) -> str:
         """Queue ``work``. It receives a function that reports progress as text."""
@@ -39,7 +42,8 @@ class Jobs:
             }
             while len(self._jobs) > KEPT_JOBS:
                 self._jobs.popitem(last=False)
-        self._pool.submit(self._run, job_id, work)
+            self._last = threading.Thread(target=self._run, args=(job_id, work, self._last), daemon=True)
+            self._last.start()
         return job_id
 
     def get(self, job_id: str) -> dict[str, Any]:
@@ -55,15 +59,16 @@ class Jobs:
         with self._lock:
             return self._jobs.get(job_id, {}).get("state") in ("waiting", "running")
 
-    def close(self) -> None:
-        self._pool.shutdown(wait=False, cancel_futures=True)
-
     def _update(self, job_id: str, **values: Any) -> None:
         with self._lock:
             if job_id in self._jobs:
                 self._jobs[job_id].update(values)
 
-    def _run(self, job_id: str, work: Callable[[Callable[[str], None]], Any]) -> None:
+    def _run(
+        self, job_id: str, work: Callable[[Callable[[str], None]], Any], before: threading.Thread | None
+    ) -> None:
+        if before:
+            before.join()
         self._update(job_id, state="running", message="Starting")
         try:
             result = work(lambda message: self._update(job_id, message=message))
