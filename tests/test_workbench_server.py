@@ -508,6 +508,39 @@ def test_earlier_versions_can_be_restored(client, sample):
         client.call("POST", "/api/samples/north-sill/restore", {"version": version}, status=404)
 
 
+def test_work_goes_on_from_an_older_file_that_the_user_put_back(client, sample):
+    path = client.folder / "sessions" / "north-sill.session.json"
+    history = client.folder / "sessions" / "history" / "north-sill"
+
+    def versions():
+        return client.call("GET", "/api/samples/north-sill/versions")["versions"]
+
+    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
+    backup = path.read_bytes()
+    for revision in range(2, 50):
+        save(client, with_marks(sample["session"], [10, 30, 55, 60 + revision]), revision)
+    path.write_bytes(backup)
+
+    # The page shows the first entry as the present version.
+    assert [(item["revision"], item["marks"]) for item in versions()[:2]] == [(2, 3), (50, 4)]
+    session = client.call("GET", "/api/samples/north-sill")["session"]
+    assert (session["revision"], len(session["paths"][0]["boundaries"])) == (2, 3)
+    save(client, with_marks(session, [11, 33]), 2)
+    save(client, with_marks(session, [12, 34]), 51)
+    assert [(item["revision"], item["marks"]) for item in versions()[:3]] == [(52, 2), (51, 2), (50, 4)]
+
+    path.write_bytes(b"{")
+    recovered = client.call("GET", "/api/samples/north-sill")["session"]
+    assert [mark["position_px"] for mark in recovered["paths"][0]["boundaries"]] == [12, 34]
+
+    # A version that is only in this file stays in the list when the user goes back to another one.
+    by_hand = json.loads(path.read_bytes())
+    by_hand["sample"]["notes"] = "Changed in a text editor"
+    path.write_text(json.dumps(by_hand))
+    client.call("POST", "/api/samples/north-sill/restore", {"version": versions()[1]["version"]})
+    assert any("Changed in a text editor" in item.read_text() for item in history.iterdir())
+
+
 def test_a_damaged_session_is_recovered_from_the_history(client, sample):
     save(client, with_marks(sample["session"], [10, 30, 55]), 1)
     path = client.folder / "sessions" / "north-sill.session.json"

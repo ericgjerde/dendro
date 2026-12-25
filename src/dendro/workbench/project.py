@@ -387,17 +387,14 @@ class Project:
             **payload,
             "software": sessions.SOFTWARE,
             "saved_at": utc_now(),
-            "revision": payload["revision"] + 1,
+            # The user can put back an older file. Its next version still comes after all others.
+            "revision": max(payload["revision"], self._newest_revision(sample_id)) + 1,
         }
         data = sessions.session_bytes(payload)
         sessions.atomic_write_bytes(self._session_path(sample_id), data)
         try:
-            history = self._history(sample_id)
-            history.mkdir(parents=True, exist_ok=True)
-            sessions.atomic_write_bytes(
-                history / f"{payload['revision']:06d}-{_stamp()}.json", data, durable=False
-            )
-            self._thin(history)
+            self._keep_version(sample_id, payload["revision"], data)
+            self._thin(self._history(sample_id))
         except (OSError, ValueError) as exc:
             # The change is saved. After an error the page would save it again and meet its own revision.
             self._tell(
@@ -406,17 +403,35 @@ class Project:
             )
         return payload
 
+    def _keep_version(self, sample_id: str, revision: int, data: bytes) -> None:
+        history = self._history(sample_id)
+        history.mkdir(parents=True, exist_ok=True)
+        sessions.atomic_write_bytes(history / f"{revision:06d}-{_stamp()}.json", data, durable=False)
+
+    def _newest_revision(self, sample_id: str) -> int:
+        files = self._version_files(sample_id)
+        return int(files[0].stem.split("-")[0]) if files else 0
+
+    def _present_is_kept(self, sample_id: str) -> bool:
+        """Whether the present file is the newest version in the history. A file that the user put there is not."""
+        files = self._version_files(sample_id)
+        return bool(files) and files[0].read_bytes() == self._session_path(sample_id).read_bytes()
+
     def _tell(self, text: str) -> None:
         """Show a text on the project page until the workbench stops."""
         if text not in self.notices:
             self.notices.append(text)
 
     def versions(self, sample_id: str) -> list[dict[str, Any]]:
-        """Earlier versions, newest first."""
-        if not self._session_path(sample_id).exists():
+        """The present version, then the earlier ones, newest first."""
+        present = self._session_path(sample_id)
+        if not present.exists():
             raise NotFound("There is no such sample in this project.")
+        files = self._version_files(sample_id)
+        if not self._present_is_kept(sample_id):
+            files.insert(0, present)
         listed = []
-        for path in self._version_files(sample_id):
+        for path in files:
             try:
                 payload = sessions.upgrade_session(sessions.read_session(path), sample_id=sample_id)
             except SessionError:
@@ -445,6 +460,9 @@ class Project:
                 payload = self._valid_session(path, sample_id)
             except SessionError as exc:
                 raise WorkbenchError(f"This version cannot be used. {exc}") from exc
+            if not self._present_is_kept(sample_id):
+                present = self._session_path(sample_id).read_bytes()
+                self._keep_version(sample_id, self._newest_revision(sample_id) + 1, present)
             log = [
                 *current["log"],
                 {"at": utc_now(), "action": f"Restored the version saved {payload['saved_at']}"},
