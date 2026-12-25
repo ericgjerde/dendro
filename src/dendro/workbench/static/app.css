@@ -78,7 +78,7 @@ input[type="text"], select, textarea {
   width: 100%; min-height: 2.2rem; padding: 0.3rem 0.6rem; border: 1px solid var(--line-strong); border-radius: var(--edge); background: var(--surface);
 }
 textarea { resize: vertical; }
-select { padding-right: 0.3rem; }
+select { height: 2.3rem; padding-right: 0.3rem; text-overflow: ellipsis; } /* Safari ignores the padding and the least height. */
 input[aria-invalid="true"] { border-color: var(--attention); border-width: 2px; }
 input[type="range"] { width: 100%; accent-color: var(--button); }
 input[type="checkbox"], input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0.2rem 0 0; flex: none; accent-color: var(--button); }
@@ -310,6 +310,12 @@ tbody th { font-weight: 550; }
 .bars .bar.placed, .bars .bar.candidate { border: 1px solid var(--button); color: var(--ink); background: repeating-linear-gradient(135deg, var(--accent-wash) 0 6px, var(--surface) 6px 12px); }
 .bars .bar.cutting { border-right: 6px solid var(--ink); }
 .bars .bar.open-end { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 25%, calc(100% - 9px) 50%, 100% 75%, calc(100% - 9px) 100%, 0 100%); }
+/* The border would end where the shape is cut. So the outline is the bar itself, and the stripes lie on it, one pixel smaller. */
+.bars .bar.open-end:is(.placed, .candidate) { border: 0; background: var(--button); }
+.bars .bar.open-end:is(.placed, .candidate)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(135deg, var(--accent-wash) 0 6px, var(--surface) 6px 12px);
+  clip-path: polygon(1px 1px, calc(100% - 9.4px) 1px, calc(100% - 1.6px) 25%, calc(100% - 10.6px) 50%, calc(100% - 1.6px) 75%, calc(100% - 9.4px) calc(100% - 1px), 1px calc(100% - 1px));
+}
 
 /* Dialogs, messages, tooltips */
 dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 3rem); padding: 1.4rem 1.6rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 60px rgb(10 20 35 / 0.35); }

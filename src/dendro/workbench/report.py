@@ -353,9 +353,8 @@ def _comparison(
         ]
         for item in comparisons
     ]
-    return _section(
-        "Paths compared", _table(["Paths", "r", "t", "Shared rings", "Finding"], rows, numbers={1, 2, 3})
-    )
+    table = _table(["Paths", "r", "t", "Shared rings", "Finding"], rows, numbers={1, 2, 3})
+    return _section("Paths compared", table, "compared")
 
 
 def _open_points(points: Sequence[Mapping[str, str]], dating: Mapping[str, Any] | None) -> str:
@@ -529,6 +528,7 @@ thead th { border-bottom-color: var(--ink); }
 .facts th { width: 12.5rem; font-weight: 600; }
 .facts td { overflow-wrap: anywhere; }
 .evidence td:not(:first-child) { white-space: nowrap; }
+.compared td:first-child { min-width: 6rem; }
 .measurements table { font-size: .8rem; table-layout: fixed; }
 .measurements td:first-child, .measurements th:first-child { font-weight: 600; }
 ul { margin: 0; padding-left: 1.2rem; }
@@ -539,8 +539,9 @@ ul { margin: 0; padding-left: 1.2rem; }
   section { margin-top: 1.5rem; }
   .scan { width: auto; max-width: 100%; max-height: 9.5cm; margin: 0 auto; }
   h2, h3, figcaption { break-after: avoid; }
+  p:has(+ figure), p:has(+ h3), p:has(+ table) { break-after: avoid; }
   th, td { padding-top: .2rem; padding-bottom: .2rem; }
-  figure, tr, .verdict { break-inside: avoid; }
+  figure, tr, p, .verdict { break-inside: avoid; }
   thead { display: table-header-group; }
 }
 @media (max-width: 40rem) { .verdict { grid-template-columns: 1fr; gap: .5rem; } main { padding-top: 1.5rem; }

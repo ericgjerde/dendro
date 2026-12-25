@@ -364,7 +364,7 @@ const otherTimbers = ({ sentences, matches, warnings }) =>
     h("h3", {}, "Other timbers of the building"),
     h("p", {}, sentences.join(" ")),
     matches.length > 0 && h("ul", { class: "relative" }, matches.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.probability)}`)))),
-    warnings.map((text) => notice("attention", text)),
+    warnings.length > 0 && notice("attention", ...warnings.map((text) => h("p", {}, text))),
     h("p", {}, h("a", { href: "#/building" }, "See all timbers together")),
   );
 
