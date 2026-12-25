@@ -153,7 +153,14 @@ function calibration(context) {
   }
   const pixels = Math.hypot(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]);
   const result = h("p", { class: "note", "aria-live": "polite" });
-  const distance = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: known.distance, oninput: () => describe() });
+  const distance = h("input", {
+    type: "text",
+    inputmode: "decimal",
+    autocomplete: "off",
+    value: known.distance,
+    oninput: () => describe(),
+    onkeydown: (event) => event.key === "Enter" && !use.disabled && use.click(),
+  });
   const unit = h(
     "select",
     { "aria-label": "Unit", onchange: () => describe() },
@@ -171,7 +178,11 @@ function calibration(context) {
     Object.assign(known, { distance: distance.value, unit: Number(unit.value) });
     const found = values();
     use.disabled = !found || found.dpi < 10 || found.dpi > 50000;
-    result.textContent = found ? `The points are ${number(pixels)} pixels apart. This gives ${number(found.dpi)} DPI.` : "";
+    if (!found) result.textContent = distance.value.trim() ? "Enter only the number. Choose the unit beside it." : "";
+    else {
+      const doubt = use.disabled ? " That cannot be right. Check the distance and the unit." : "";
+      result.textContent = `The points are ${number(pixels)} pixels apart. This gives ${number(found.dpi)} DPI.${doubt}`;
+    }
   }
   function save() {
     const { mm, dpi } = values();
@@ -189,6 +200,8 @@ function calibration(context) {
     });
   }
   describe();
+  // The scan still has the keyboard. A number that is typed there would start new points.
+  if (!known.distance) requestAnimationFrame(() => distance.focus());
   return [
     heading,
     h("p", {}, "Drag a point to correct it."),
