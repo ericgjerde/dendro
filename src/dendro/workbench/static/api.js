@@ -2,16 +2,19 @@
 
 const KEY = "dendro-token";
 
-let token = takeToken();
+let token = "";
 
-/** The address that the server prints holds the token once. It moves out of sight right away. */
-function takeToken() {
+/**
+ * The address that the server prints holds the token once. It moves out of sight right away.
+ * An open page also gets here when the user enters the address of a newer run in its tab.
+ */
+export function takeToken() {
   const found = location.hash.match(/^#token=([\w-]+)$/);
   if (found) {
     localStorage.setItem(KEY, found[1]);
     history.replaceState(null, "", "#/");
   }
-  return localStorage.getItem(KEY) ?? "";
+  token = localStorage.getItem(KEY) ?? "";
 }
 
 export class ApiError extends Error {
