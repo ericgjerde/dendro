@@ -80,7 +80,7 @@ A careful count is not always enough, because a tree does not form a ring everyw
 | Chance that two timbers come from one tree | 15 % before the comparison | assumption |
 | How well two timbers match | two levels of correlation: two trees of a site, two cores of a tree | the spread among 24,600 and 770 archive pairs |
 
-These values were chosen with open sites. [The blind test](../data/network/blind-test.md) uses other sites and a frozen engine.
+These values were chosen with open sites. [The blind test](validation/network-1/README.md#the-blind-test) used other sites and a frozen engine.
 
 ## The classic engine
 

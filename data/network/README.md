@@ -22,7 +22,7 @@ uv run python scripts/build_network_bank.py build            # write the bank of
 
 `fetch` never replaces a file and stops if the archive has changed. `build` drops series that occur twice, such as the same trees filed under two site codes. It names every file and series that it leaves out.
 
-Until the blind test is published, `audit` and `build` run only with `--held-out`. They then leave out the sealed files and the files of the external study.
+With `--held-out`, `audit` and `build` leave out the files of the blind test and of the external study. The studies below use such a bank.
 
 ## What the audit does
 
@@ -52,13 +52,15 @@ uv run python scripts/validate_network.py radii       # one core of a tree and t
 uv run python scripts/validate_network.py classic     # both engines on the same samples and sites
 ```
 
-Those results can be too good, because the same data shaped the engine. The blind test uses 36 families of sites that nobody had looked at. [Its rules](blind-test.md) were fixed before the first of these files was opened.
+Those results can be too good, because the same data shaped the engine. The blind test used 72 sites in 36 places that nobody had looked at. [Its rules](blind-test.md) were fixed before the first of these files was opened.
 
 ```bash
 uv run python scripts/blind_test.py freeze    # once
 uv run python scripts/blind_test.py run       # once; later runs only compare
 uv run python scripts/blind_test.py report
 ```
+
+The test ran on 25 December 2026 from commit `6fe8d0e`. The bank of the package, later corrections and later code had no part in it. To repeat it, check out that commit, run `fetch`, build the bank with `--held-out`, and run the test. Its CSV files must equal the published ones.
 
 Results: [docs/validation/network-1](../../docs/validation/network-1/README.md).
 

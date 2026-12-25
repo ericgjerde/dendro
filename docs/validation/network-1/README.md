@@ -11,7 +11,98 @@ The dates in the archive count as true. The number in parentheses is how many wr
 
 ## The blind test
 
-The blind test has not run yet. It uses 36 places that nobody in this project has looked at. [The rules](../../../data/network/blind-test.md) were written before the first of these files was opened. The result will stand here.
+The test used 72 sites in 36 places, with 2,217 series that nobody in this project had looked at. [The rules](../../../data/network/blind-test.md) were written before the first of these files was opened. The engine was [frozen](../../../data/network/protocol.json) on 25 December 2026. The test ran once ([log](sealed-log.jsonl)).
+
+The rules name one main result: pieces of 50 to 150 rings, counted with care.
+
+- **Exact year.** Shown: 301 of 301 claims were right. With 95 % confidence, at least 99 % are right.
+- **Within two years.** Met, but not proven: 223 of 223 claims were right. The test is too small to prove 99 %; the 95 % bound is 98.7 %.
+
+| Claim | Claims | Right | Share | 95 % bound | Places with a claim | Places without an error | 95 % bound |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exact year | 301 | 301 | 100.0 % | 99.0 % | 21 | 21 | 86.7 % |
+| Within two years | 223 | 223 | 100.0 % | 98.7 % | 28 | 28 | 89.8 % |
+| Exact year, with corrected archive dates | 301 | 301 | 100.0 % | 99.0 % | 21 | 21 | 86.7 % |
+| Within two years, with corrected archive dates | 223 | 223 | 100.0 % | 98.7 % | 28 | 28 | 89.8 % |
+
+The first bound treats every claim as independent. The second one counts whole places, and one wrong claim makes a place wrong.
+
+The main result holds no wrong claim.
+
+The other versions have no goal:
+
+| Rings | Samples | Exact year | Wrong (expected) | Within two years | Wrong (expected) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Whole series, every absent ring known | 2,217 | 26.2 % | 1 (1.1) | 3.6 % | 0 (0.3) |
+| Whole series, counted with care | 2,217 | 14.2 % | 1 (1.3) | 11.4 % | 1 (0.9) |
+| Pieces, every absent ring known | 3,284 | 16.5 % | 0 (1.2) | 1.4 % | 0 (0.2) |
+| **Pieces, counted with care** | 3,284 | 9.2 % | 0 (1.6) | 6.8 % | 0 (0.8) |
+| Pieces, counted with the usual errors | 3,284 | 7.5 % | 2 (1.3) | 6.7 % | 0 (0.8) |
+| Pieces, poor count, stated as automatic | 3,284 | 0.0 % | 0 (0.0) | 0.3 % | 0 (0.1) |
+| Control: pieces back to front | 3,284 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+
+- **Controls.** 0 of 3,284 controls got a claim. This is within the limit of 1 %. If half of all samples were controls, 100.0 % of the claims would be right.
+
+- **Archive dates.** Before the engine dated any sample, the checks in the rules found three series with a wrong date in the archive: IL006 571813 and IL006 571823 are one year too late, and CANA037 120031 is 15 years too late in the piece that ends in 1723.
+
+- **Left out.** [`sealed-notes.csv`](sealed-notes.csv) names 56 files and series that the rules leave out, with the reason.
+
+One simulated building for each site that allows it: six trees, cut within 30 years, with 50 to 80 rings each.
+
+| Buildings | Timbers | Exact year | Wrong (expected) | Within two years | Wrong (expected) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Every absent ring known | 324 | 34.0 % | 1 (0.2) | 3.1 % | 0 (0.0) |
+| Counted with care | 330 | 21.5 % | 0 (0.3) | 16.4 % | 0 (0.2) |
+| Counted with the usual errors | 348 | 16.7 % | 1 (0.3) | 14.4 % | 0 (0.2) |
+| Counted with care, search of 150 years | 324 | 22.8 % | 0 (0.3) | 20.4 % | 0 (0.3) |
+| The same without the true year | 336 | 0.0 % | 0 (0.0) | 0.6 % | 2 (0.0) |
+
+Every wrong claim outside the main result, with its cause:
+
+| Version | Sample | Wood | Archive year | Claimed year | Cause |
+| --- | --- | --- | ---: | ---: | --- |
+| Piece, usual errors | IL021 RBO17B | oak of unknown species | 2014 | 2013 | One ring edge was missed, 11 rings before the end. |
+| Piece, usual errors | VA021 BWR31A | baldcypress | 1809 | 1808 | One ring edge was missed, 2 rings before the end. |
+| Whole series, counted with care | VA021 BWR50D | baldcypress | 1940 | 1939 | One ring is absent on the core, 8 years before the end. |
+| Whole series, absent rings known | WV009 PIRI40B | pitch pine | 2014 | 1938 | By chance, the core fitted when it was read from bark to pith. The program gives a warning when it reads a core in that direction. |
+| Whole series, counted with care | WV009 PIRI40B | pitch pine | 2014 | 1938 | The same core. |
+| Building, absent rings known | IL006 571823 | shortleaf pine | 1906 | 1905 | The archive date of this core is wrong by one year. The claimed year is right. |
+| Building, usual errors | OH013 HUB08A | American beech | 1999 | 1998 | One ring is absent on the core, 3 years before the end. |
+| Building, without the true year | CANA668 1328b | Norway spruce | 2006 | 1871 | The search left out the true years. |
+| Building, without the true year | CANA668 1317a | Norway spruce | 2009 | 1874 | Another timber of the same building. |
+
+The main result for each kind of wood:
+
+| Species | Samples | Exact year | Wrong (expected) | Within two years | Wrong (expected) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tuliptree | 48 | 39.6 % | 0 (0.1) | 22.9 % | 0 (0.0) |
+| eastern hemlock | 422 | 26.5 % | 0 (0.5) | 17.1 % | 0 (0.2) |
+| black oak | 37 | 16.2 % | 0 (0.1) | 21.6 % | 0 (0.0) |
+| oak of unknown species | 201 | 18.4 % | 0 (0.2) | 11.9 % | 0 (0.1) |
+| American beech | 28 | 10.7 % | 0 (0.0) | 17.9 % | 0 (0.0) |
+| white oak | 593 | 15.8 % | 0 (0.5) | 10.3 % | 0 (0.2) |
+| shortleaf pine | 63 | 0.0 % | 0 (0.0) | 17.5 % | 0 (0.0) |
+| overcup oak | 51 | 5.9 % | 0 (0.0) | 9.8 % | 0 (0.0) |
+| chestnut oak | 93 | 5.4 % | 0 (0.0) | 6.5 % | 0 (0.0) |
+| pin oak | 21 | 9.5 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| shagbark hickory | 22 | 4.5 % | 0 (0.0) | 4.5 % | 0 (0.0) |
+| red pine | 144 | 4.2 % | 0 (0.0) | 2.1 % | 0 (0.0) |
+| sugar maple | 319 | 2.2 % | 0 (0.1) | 1.9 % | 0 (0.0) |
+| black spruce | 113 | 1.8 % | 0 (0.0) | 1.8 % | 0 (0.0) |
+| pitch pine | 69 | 0.0 % | 0 (0.0) | 2.9 % | 0 (0.0) |
+| baldcypress | 533 | 0.8 % | 0 (0.0) | 1.1 % | 0 (0.0) |
+| paper birch | 17 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| white ash | 13 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| European larch | 120 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| Dahurian larch | 19 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| dawn redwood | 14 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| Norway spruce | 37 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| white spruce | 70 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| Virginia pine | 33 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| balsam poplar | 17 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+| northern white cedar | 187 | 0.0 % | 0 (0.0) | 0.0 % | 0 (0.0) |
+
+**What it covers.** All 72 sites are stands of trees, sampled between 1965 and 2023: 29 in the Midwest, 28 in eastern Canada, 13 in the South and two in the Northeast (Pennsylvania and Rhode Island). None of them is an old building. The studies on open data below cover old buildings and New England.
 
 ## Single samples from open sites
 
@@ -270,6 +361,11 @@ Each CSV file holds one row for each sample and test.
 - [`stress.csv`](stress.csv): wrong descriptions and wrong counts
 - [`elsewhere.csv`](elsewhere.csv): wood from other parts of the world
 - [`classic.csv`](classic.csv): both engines on the same samples
+- [`sealed.csv`](sealed.csv): the blind test, samples
+- [`sealed-buildings.csv`](sealed-buildings.csv): the blind test, buildings
+- [`sealed-dates.csv`](sealed-dates.csv): the blind test, check of the archive dates
+- [`sealed-sites.csv`](sealed-sites.csv): the blind test, sites
+- [`sealed-notes.csv`](sealed-notes.csv): the blind test, what was left out
 - [`results.json`](results.json): all summaries
 
 [The page of the reference network](../../../data/network/README.md#tests) gives the commands. `plot_network_results.py` draws the figures.
