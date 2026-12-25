@@ -150,6 +150,33 @@ def test_tiles_join_without_a_seam_and_without_the_black_padding(tmp_path):
     assert canvas[5, :, 0].tolist() == [100] * 10 + [120] + [140] * 25 + [0]
 
 
+def test_paths_stay_inside_the_image(tmp_path):
+    # Some hardwood bark lines are drawn on the image border, one pixel below the last row.
+    cv2 = pytest.importorskip("cv2")
+    root = tmp_path / "hardwood/data/train-data"
+    (root / "label").mkdir(parents=True)
+    (root / "image").mkdir()
+    assert cv2.imwrite(str(root / "image/024-0-0-1.jpg"), np.full((300, 128, 3), 120, np.uint8))
+    rings = [40, 90, 150, 210, 260]
+    lines = "".join(f'<polyline label="Ring" points="0,{y};128,{y}"/>' for y in rings)
+    lines += '<polyline label="Bark Edge" points="0,300;128,300"/>'
+    name = f"slices/{next(iter(V.HARDWOOD_SPECIES))}/0/0/1/024-0-0-1.jpg"
+    (root / "label/annotations.xml").write_text(
+        f'<annotations><image name="{name}" width="128" height="300">{lines}</image></annotations>'
+    )
+    (case,) = V.hardwood(tmp_path)
+    (radius,) = V.radii(case, np.zeros((300, 128), np.uint8), 0)
+    assert radius.path.tolist() == [[64.0, 299.0], [64.0, 15.0]]
+    assert radius.truth.tolist() == [299.0 - y for y in reversed(rings)]
+
+    # The end of a core is rounded to column 200 of an image with 200 columns.
+    core = V.Case("spruce", "a", "a", "Picea abies", 3231.0, None, [np.array([[0.0, 5.0], [200.0, 5.0]])],
+                  [[(t, None) for t in (30.0, 80.0, 130.0, 170.0)]], [(12.0, 12.0)])
+    (radius,) = V.radii(core, np.zeros((10, 200), np.uint8), 0)
+    assert radius.path[-1].tolist() == [199.0, 5.0]
+    assert radius.truth == pytest.approx([30, 80, 130, 170], abs=1)
+
+
 def _rows(trees: int = 8) -> list[dict]:
     rows = []
     for tree in range(trees):

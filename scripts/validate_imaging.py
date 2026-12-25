@@ -303,6 +303,7 @@ def hardwood(data: Path) -> Iterator[Case]:
         x = 64.0
         rings = sorted(((level(p, x), p) for p in lines["Ring"]), key=lambda item: item[0])
         edge = min((level(p, x) for p in lines["Bark Edge"]), default=rings[-1][0] + 12)
+        edge = min(edge, float(element.get("height")) - 1)  # some lines are drawn on the image border
         top = max(0.0, rings[0][0] - 25)
         path = np.rint(np.array([[x, edge], [x, top]]))
         truth = sorted(((path[0, 1] - y, p) for y, p in rings), key=lambda item: item[0])
@@ -1026,7 +1027,8 @@ def radii(case: Case, gray: np.ndarray, dpi: int) -> Iterator[Radius]:
     limit = np.array([scaled.shape[1] - 1, scaled.shape[0] - 1], dtype=np.float64)
     for number, (path, truth, margin) in enumerate(zip(case.paths, case.truth, case.margins, strict=True)):
         # Resizing keeps the image frame fixed, so pixel centres move by half a pixel.
-        here = np.clip(np.rint((path + 0.5) * factor - 0.5), 0, limit) if factor != 1.0 else path
+        # Rounding can put an end of the path one pixel outside the image.
+        here = np.clip(np.rint((path + 0.5) * factor - 0.5) if factor != 1.0 else path, 0, limit)
         length = arc_length(here)[-1]
         if length < 20:
             continue
