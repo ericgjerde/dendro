@@ -457,6 +457,8 @@ class MeasurementViewer:
         self._update_path_display()
         if mode == "path":
             self._start_path()
+            if boundaries and not same_path:
+                self._compute_profile()  # Otherwise the marks appear along the path that was there before.
         elif self.mode != "rings" or not same_path:
             self._start_rings()
         self._update_ring_display()
