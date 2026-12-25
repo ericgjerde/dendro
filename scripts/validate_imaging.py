@@ -1,11 +1,13 @@
 """Measure ring detection against published, human-drawn ring boundaries.
 
+    python scripts/validate_imaging.py orient --data DIR
     python scripts/validate_imaging.py split --data DIR
     python scripts/validate_imaging.py score --data DIR --split dev --detector baseline
     python scripts/validate_imaging.py score --data DIR --split heldout --detector current
 
-``split`` assigns whole trees to development or held-out and was run once, before
-any tuning. ``score`` samples radii on annotated discs and cores, runs a detector
+``orient`` finds the pith in core images from the annotation. ``split`` assigns
+whole trees to development or held-out and was run once, before any tuning.
+``score`` samples radii on annotated discs and cores, runs a detector
 on each radius and matches the detections with the annotated boundaries. Images
 stay in DIR. Only small tables are written.
 
@@ -50,6 +52,7 @@ CORE_DPIS = (0, 1200, 600, 300)  # 0 keeps the stored resolution
 # narrower neighbouring ring, but never less than TOLERANCE_PX pixels or more
 # than TOLERANCE_MM millimetres from the annotated boundary.
 TOLERANCE_SHARE = 0.25
+WIDE_SHARE = 0.5  # Second score: a detection belongs to the nearest ring edge, however it is placed.
 TOLERANCE_PX = 3.0
 TOLERANCE_MM = 1.0
 
@@ -283,19 +286,136 @@ def hardwood(data: Path) -> Iterator[Case]:
         def level(points: np.ndarray, x: float) -> float:
             return float(np.interp(x, points[:, 0], points[:, 1]))
 
-        paths, truths, margins = [], [], []
-        for x in (64.0,):
-            rings = sorted(((level(p, x), p) for p in lines["Ring"]), key=lambda item: item[0])
-            edge = min((level(p, x) for p in lines["Bark Edge"]), default=rings[-1][0] + 12)
-            top = max(0.0, rings[0][0] - 25)
-            path = np.rint(np.array([[x, edge], [x, top]]))
-            paths.append(path)
-            truths.append(sorted(((path[0, 1] - y, p) for y, p in rings), key=lambda item: item[0]))
-            margins.append((8.0, 0.0))
+        x = 64.0
+        rings = sorted(((level(p, x), p) for p in lines["Ring"]), key=lambda item: item[0])
+        edge = min((level(p, x) for p in lines["Bark Edge"]), default=rings[-1][0] + 12)
+        top = max(0.0, rings[0][0] - 25)
+        path = np.rint(np.array([[x, edge], [x, top]]))
+        truth = sorted(((path[0, 1] - y, p) for y, p in rings), key=lambda item: item[0])
+        # Wood outside the annotated span has rings that nobody marked, so it is not scored.
+        length = arc_length(path)[-1]
+        margin = (max(8.0, truth[0][0] - TOLERANCE_PX), max(0.0, length - truth[-1][0] - TOLERANCE_PX))
         yield Case(
             "hardwood", name, name.split("-")[0], HARDWOOD_SPECIES[species], HARDWOOD_DPI,
-            lambda image=image: _read_image(image), paths, truths, margins,
+            lambda image=image: _read_image(image), [path], [truth], [margin],
         )
+
+
+# --------------------------------------------------------------------------- direction of growth in cores
+
+# Many cores run through the pith and on into the opposite radius. A radius must run from bark to pith.
+PITH_MARGIN_MM = 2.5  # Not measured on either side of the pith.
+MAX_RING_SLOPE = 1.2  # Rings tilted by more than 50 degrees against the core are not measured.
+FULL_ARC_RADIUS_MM = 12.5  # Arcs with this radius or less count as much as a clear brightness step.
+MIN_BOUNDARIES = 4
+
+
+@dataclass
+class Edge:
+    """An annotated boundary of a core, in pixels of the stored image."""
+
+    x: float
+    slope: float  # change of x per unit of y
+    curvature: float  # second derivative of x(y), positive when the centre of the arc is at larger x
+
+
+def _edge(points: np.ndarray) -> Edge | None:
+    """Fit x(y) with a parabola. ``points`` are (x, y) positions along one boundary."""
+    if len(points) < 6:
+        return None
+    y0 = points[:, 1].mean()
+    c, b, a = np.polyfit(points[:, 1] - y0, points[:, 0], 2)
+    return Edge(float(a), float(b), float(2 * c))
+
+
+def _outline_centre(outline: np.ndarray, levels: int = 9) -> np.ndarray:
+    """Middle of a closed boundary outline at several heights."""
+    closed = np.vstack([outline, outline[:1]])
+    a, b = closed[:-1], closed[1:]
+    low, high = outline[:, 1].min(), outline[:, 1].max()
+    middle = []
+    for y in np.linspace(low + 0.06 * (high - low), high - 0.06 * (high - low), levels):
+        hit = (a[:, 1] - y) * (b[:, 1] - y) < 0
+        if hit.sum() >= 2:
+            x = a[hit, 0] + (y - a[hit, 1]) / (b[hit, 1] - a[hit, 1]) * (b[hit, 0] - a[hit, 0])
+            middle.append(((x.min() + x.max()) / 2, y))
+    return np.array(middle).reshape(-1, 2)
+
+
+def brightness_steps(gray: np.ndarray, edges: list[Edge], level: np.ndarray, px_per_mm: float) -> np.ndarray:
+    """Brightness left of each boundary minus brightness right of it, divided by the median size of the step."""
+    x = np.array([e.x for e in edges])
+    reach = max(2, round(0.3 * px_per_mm))
+    column = np.arange(gray.shape[1])
+    rows = np.clip(np.rint(np.interp(column, *level)).astype(int), reach, gray.shape[0] - reach - 1)
+    profile = np.mean([gray[rows + d, column] for d in range(-reach, reach + 1)], axis=0)
+    gaps = np.diff(x)
+    near = np.minimum(np.concatenate([[np.inf], gaps]), np.concatenate([gaps, [np.inf]]))
+    step = np.zeros(len(x))
+    for i, (centre, narrow) in enumerate(zip(x, near, strict=True)):
+        skip, span = max(1, int(0.05 * narrow)), max(3, int(0.3 * min(narrow, 1e6)))
+        before = profile[max(0, int(centre) - skip - span) : max(1, int(centre) - skip + 1)]
+        after = profile[int(centre) + skip : int(centre) + skip + span + 1]
+        if len(before) and len(after):
+            step[i] = before.mean() - after.mean()
+    return step / max(1e-9, float(np.median(np.abs(step))))
+
+
+def growth_parts(edges: list[Edge], step: np.ndarray, width: int, px_per_mm: float) -> list[tuple[float, float]]:
+    """Return (bark side, pith side) as x positions for each radius in a core image.
+
+    ``edges`` are the annotated boundaries from left to right. Two signs show the
+    direction at each one. Conifers have bright earlywood on the bark side of a
+    boundary and dark latewood on its pith side (``step`` > 0 means that the pith
+    is on the right). And near the pith the arcs bend around it. One change of
+    direction is allowed. Only the annotation and the image decide, never a detector.
+    """
+    x = np.array([e.x for e in edges])
+    arc = np.array([e.curvature for e in edges]) * px_per_mm * FULL_ARC_RADIUS_MM
+    evidence = 0.5 * np.clip(step, -2, 2) + np.clip(arc, -1, 1)
+    before = np.concatenate([[0.0], np.cumsum(evidence)])
+    total = before[-1]
+    change = 2 * before - total
+    k = int(np.argmax(change))
+    margin = PITH_MARGIN_MM * px_per_mm
+    if change[k] - abs(total) > 4.0:
+        pith = (x[k - 1] + x[k]) / 2 if 0 < k < len(x) else x[min(k, len(x) - 1)]
+        parts = [(0.0, pith - margin), (float(width - 1), pith + margin)]
+    else:
+        parts = [(0.0, float(width - 1)) if total >= 0 else (float(width - 1), 0.0)]
+    tilt = np.abs([e.slope for e in edges])
+    kept = []
+    for bark, inner in parts:
+        inside = np.flatnonzero((x >= min(bark, inner)) & (x <= max(bark, inner)))
+        inside = inside if bark < inner else inside[::-1]
+        smooth = np.array([np.median(tilt[inside[max(0, i - 2) : i + 3]]) for i in range(len(inside))])
+        steep = np.flatnonzero(smooth > MAX_RING_SLOPE)
+        if len(steep):
+            inside, inner = inside[: steep[0]], x[inside[steep[0]]]
+        if len(inside) >= MIN_BOUNDARIES:
+            kept.append((float(bark), float(inner)))
+    return kept
+
+
+def _cut(path: np.ndarray, truth: list[float], bark: float, inner: float) -> tuple[np.ndarray, list[tuple[float, None]]]:
+    """Part of a left-to-right path between two x positions, directed from ``bark`` to ``inner``."""
+    low, high = sorted((bark, inner))
+    s = arc_length(path)
+    a, b = np.interp([low, high], path[:, 0], s)
+    middle = path[(path[:, 0] > low) & (path[:, 0] < high)]
+    piece = np.rint(np.vstack([point_at(path, a), middle, point_at(path, b)]))
+    marks = [t - a for t in truth if a <= t <= b]
+    if bark > inner:
+        piece, marks = piece[::-1], [(b - a) - t for t in reversed(marks)]
+    return piece, [(t, None) for t in marks]
+
+
+def load_parts() -> dict[tuple[str, str], list[tuple[float, float]]]:
+    parts = defaultdict(list)
+    with (STUDY / "core-radii.csv").open(newline="") as handle:
+        for row in csv.DictReader(handle):
+            parts[row["dataset"], row["image"]].append((float(row["bark_x"]), float(row["pith_x"])))
+    return parts
 
 
 # --------------------------------------------------------------------------- spruce core tiles
@@ -331,8 +451,9 @@ def _merge_intervals(intervals: list[tuple[float, float, int]]) -> list[tuple[fl
     return sorted((lo, hi) for lo, hi, _ in merged)
 
 
-def spruce(data: Path, min_length_mm: float = 12.0) -> Iterator[Case]:
+def spruce(data: Path, min_length_mm: float = 12.0, orient: bool = False) -> Iterator[Case]:
     """Sanded or cut *Picea abies* cores, rebuilt from adjacent microscope tiles."""
+    known = {} if orient else load_parts()
     small = data / "polacek_small"
     annotations = {}
     for part in ("train", "val"):
@@ -371,7 +492,9 @@ def spruce(data: Path, min_length_mm: float = 12.0) -> Iterator[Case]:
             if len(polygons) < 6:
                 continue
             tops = np.array([[p[:, 0].mean(), p[:, 1].min(), p[:, 1].max()] for p, _ in polygons])
-            paths, truths, margins = [], [], []
+            name = f"{short}.{number}"
+            spans = known.get(("spruce", name), [])
+            whole, paths, truths, margins = [], [], [], []
             for share in CORE_OFFSETS:
                 xs = np.linspace(0, length - 1, max(2, round(length / 6000) + 1))
                 ys = []
@@ -388,10 +511,19 @@ def spruce(data: Path, min_length_mm: float = 12.0) -> Iterator[Case]:
                     elif len(s) == 1:  # The outline is cut by the end of the path.
                         inside = s[0] < arc_length(path)[-1] / 2
                         intervals.append((0.0, s[0], index) if inside else (s[0], arc_length(path)[-1], index))
-                truth = [((lo + hi) / 2 / TILE_REDUCTION, None) for lo, hi in _merge_intervals(intervals)]
-                paths.append(np.rint(path / TILE_REDUCTION))
-                truths.append(truth)
-                margins.append((12.0, 12.0))
+                truth = [(lo + hi) / 2 / TILE_REDUCTION for lo, hi in _merge_intervals(intervals)]
+                path = path / TILE_REDUCTION
+                whole.append(path)
+                for bark, inner in spans:
+                    piece, marks = _cut(path, truth, bark, inner)
+                    if len(marks) >= MIN_BOUNDARIES:
+                        paths.append(piece)
+                        truths.append(marks)
+                        margins.append((12.0, 12.0))
+            extra = {}
+            if orient:
+                centres = [_outline_centre(p) for p, _ in polygons if np.ptp(p[:, 1]) > 0.2 * max(t["h"] for t in run)]
+                extra = {"edges": [e for c in centres if (e := _edge(c / TILE_REDUCTION))], "level": whole[1].T}
 
             def load(run=run, origin=origin, length=length) -> np.ndarray:
                 height = max(t["h"] for t in run) // TILE_REDUCTION + 1
@@ -403,17 +535,19 @@ def spruce(data: Path, min_length_mm: float = 12.0) -> Iterator[Case]:
                     canvas[: piece.shape[0], x : x + piece.shape[1]] = piece
                 return canvas
 
-            yield Case(
-                "spruce", f"{short}.{number}", tree, "Picea abies", MM_PER_INCH / (TILE_PIXEL_MM * TILE_REDUCTION),
-                load, paths, truths, margins, CORE_DPIS, pith_known=False,
-            )
+            if paths or orient:
+                yield Case(
+                    "spruce", name, tree, "Picea abies", MM_PER_INCH / (TILE_PIXEL_MM * TILE_REDUCTION),
+                    load, paths, truths, margins, CORE_DPIS, extra=extra,
+                )
 
 
 SYLVESTRIS_DPI = 5000.0  # Nominal: the images are resized so that a 5.15 mm core is about 1,000 px high.
 
 
-def sylvestris(data: Path) -> Iterator[Case]:
+def sylvestris(data: Path, orient: bool = False) -> Iterator[Case]:
     """*Pinus sylvestris* cores from a debris-flow site, with drawn boundary masks."""
+    known = {} if orient else load_parts()
     root = data / "disturbed/dataset/primary_dataset/1024pxData/dataset_not_normalized"
     for image in sorted(root.glob("*/images/*.png")):
         mask_path = image.parents[1] / "masks" / f"{image.stem}_mask.png"
@@ -433,24 +567,59 @@ def sylvestris(data: Path) -> Iterator[Case]:
             high = low + np.median(use[:, cv2.CC_STAT_HEIGHT]) if len(use) else mask.shape[0]
             ys.append((low, high))
         ys = np.array(ys)
-        paths, truths, margins = [], [], []
+        spans = known.get(("sylvestris", image.stem), [])
+        whole, paths, truths, margins = [], [], [], []
         for share in CORE_OFFSETS:
             path = np.rint(np.column_stack([xs, ys[:, 0] + share * (ys[:, 1] - ys[:, 0])]))
-            length = arc_length(path)[-1]
-            s = np.arange(0, length, 0.5)
             grid = arc_length(path)
+            s = np.arange(0, grid[-1], 0.5)
             px = np.rint(np.interp(s, grid, path[:, 0])).astype(int)
             py = np.rint(np.interp(s, grid, path[:, 1])).astype(int)
             on = np.concatenate([[False], mask[py, px], [False]])
             starts, stops = np.flatnonzero(np.diff(on.astype(int)) == 1), np.flatnonzero(np.diff(on.astype(int)) == -1)
-            paths.append(path)
-            truths.append([(float(s[a] + s[b - 1]) / 2, None) for a, b in zip(starts, stops, strict=True)])
-            margins.append((20.0, 20.0))
+            truth = [float(s[a] + s[b - 1]) / 2 for a, b in zip(starts, stops, strict=True)]
+            whole.append(path)
+            for bark, inner in spans:
+                # The image may extend past the annotated wood.
+                bark, inner = np.clip([bark, inner], xs[0], xs[-1])
+                piece, marks = _cut(path, truth, bark, inner)
+                if len(marks) >= MIN_BOUNDARIES:
+                    paths.append(piece)
+                    truths.append(marks)
+                    margins.append((20.0, 20.0))
         parts = image.stem.split("_")
-        yield Case(
-            "sylvestris", image.stem, "_".join(parts[:2]), "Pinus sylvestris", SYLVESTRIS_DPI,
-            lambda image=image: _read_image(image), paths, truths, margins, CORE_DPIS, pith_known=False,
-        )
+        extra = {}
+        if orient:
+            extra = {"edges": _mask_edges(mask, whole[1]), "level": whole[1].T}
+        if paths or orient:
+            yield Case(
+                "sylvestris", image.stem, "_".join(parts[:2]), "Pinus sylvestris", SYLVESTRIS_DPI,
+                lambda image=image: _read_image(image), paths, truths, margins, CORE_DPIS, extra=extra,
+            )
+
+
+def _mask_edges(mask: np.ndarray, path: np.ndarray) -> list[Edge]:
+    """Follow each drawn line away from the path. Lines can touch, so walk row by row from the crossing."""
+    x = np.arange(mask.shape[1])
+    level = np.clip(np.rint(np.interp(x, path[:, 0], path[:, 1])).astype(int), 0, mask.shape[0] - 1)
+    on = np.concatenate([[False], mask[level, x], [False]]).astype(int)
+    edges = []
+    for a, b in zip(np.flatnonzero(np.diff(on) == 1), np.flatnonzero(np.diff(on) == -1), strict=True):
+        points = []
+        for direction in (-1, 1):
+            low, high, y = a, b, int(level[(a + b) // 2])
+            for _ in range(250):
+                y += direction
+                if not 0 <= y < mask.shape[0]:
+                    break
+                run = np.flatnonzero(mask[y, max(0, low - 3) : high + 3]) + max(0, low - 3)
+                if len(run) == 0 or np.ptp(run) > 3 * (b - a) + 20:
+                    break
+                low, high = int(run[0]), int(run[-1]) + 1
+                points.append(((low + high - 1) / 2, y))
+        if len(points) > 150 and (edge := _edge(np.array(points, dtype=np.float64))):
+            edges.append(edge)
+    return edges
 
 
 LOADERS: dict[str, Callable[[Path], Iterator[Case]]] = {
@@ -542,14 +711,14 @@ DETECTORS = {"baseline": baseline_detector, "current": current_detector}
 # --------------------------------------------------------------------------- scoring
 
 
-def tolerance_px(truth: np.ndarray, dpi: float) -> np.ndarray:
+def tolerance_px(truth: np.ndarray, dpi: float, share: float = TOLERANCE_SHARE) -> np.ndarray:
     """Matching tolerance for each annotated boundary, in pixels of the scored image."""
     if len(truth) < 2:
         return np.full(len(truth), TOLERANCE_PX)
     gaps = np.diff(truth)
     narrower = np.minimum(np.concatenate([[np.inf], gaps]), np.concatenate([gaps, [np.inf]]))
-    limit = TOLERANCE_MM * dpi / MM_PER_INCH
-    return np.maximum(TOLERANCE_PX, np.minimum(TOLERANCE_SHARE * narrower, limit))
+    limit = TOLERANCE_MM * dpi / MM_PER_INCH * share / TOLERANCE_SHARE
+    return np.maximum(TOLERANCE_PX, np.minimum(share * narrower, limit))
 
 
 def match_boundaries(truth: np.ndarray, found: np.ndarray, tolerance: np.ndarray) -> list[tuple[int, int]]:
@@ -581,7 +750,11 @@ def score_radius(truth: np.ndarray, detection: dict, window: tuple[float, float]
             widths.append((float(truth[i2] - truth[i]), float(found[j2] - found[j])))
     widths = np.asarray(widths, dtype=np.float64).reshape(-1, 2)
     offsets = np.array([found[j] - truth[i] for i, j in hits])
+    wide = match_boundaries(truth, found, tolerance_px(truth, dpi, WIDE_SHARE))
+    wide_truth, wide_found = {i for i, _ in wide}, {j for _, j in wide}
     row = {
+        "wide_missed": sum(1 for i in np.flatnonzero(inside_truth) if i not in wide_truth),
+        "wide_false": sum(1 for j in np.flatnonzero(inside_found) if j not in wide_found),
         "annotated": int(inside_truth.sum()),
         "detected": int(len(hits) + len(false)),
         "correct": len(hits),
@@ -688,6 +861,7 @@ def summarize(rows: list[dict]) -> dict:
         return {}
     total = {k: sum(r[k] for r in rows) for k in ("annotated", "detected", "correct", "missed", "false", "width_pairs")}
     errors = np.array([r["missed"] + r["false"] for r in rows])
+    wide = np.array([r["wide_missed"] + r["wide_false"] for r in rows])
     net = np.array([r["detected"] - r["annotated"] for r in rows])
     relative = np.concatenate([np.asarray(r["width_rel"], dtype=np.float64) for r in rows])
     offsets = np.concatenate([np.asarray(r["offset_px"], dtype=np.float64) for r in rows])
@@ -703,21 +877,28 @@ def summarize(rows: list[dict]) -> dict:
         "abs_net_count_error": float(np.abs(net).mean()),
         "zero_errors": float((errors == 0).mean()),
         "at_most_one": float((errors <= 1).mean()),
+        "wide_errors_per_100": 100 * float(wide.sum()) / max(1, total["annotated"]),
+        "wide_zero_errors": float((wide == 0).mean()),
+        "wide_at_most_one": float((wide <= 1).mean()),
         "width_error_mm": sum(r["width_abs_mm"] for r in rows) / max(1, total["width_pairs"]),
         "width_error_median_rel": float(np.median(relative)) if len(relative) else float("nan"),
         "offset_median_px": float(np.median(np.abs(offsets))) if len(offsets) else float("nan"),
     }
 
 
-HEADLINE = ("radii", "annotated", "recall", "precision", "errors_per_100", "abs_net_count_error", "zero_errors", "at_most_one", "width_error_median_rel")
+HEADLINE = (
+    "radii", "annotated", "recall", "precision", "errors_per_100", "wide_errors_per_100", "abs_net_count_error",
+    "zero_errors", "at_most_one", "wide_zero_errors", "wide_at_most_one", "width_error_median_rel",
+)
+SHORT = ("radii", "annotated", "recall", "precision", "err/100", "err/100 w", "|net|", "zero", "<=1", "zero w", "<=1 w", "width err")
 
 
 def print_table(title: str, groups: dict[str, list[dict]]) -> None:
-    print(f"\n{title}\n{'group':34s}" + "".join(f"{h[:12]:>13s}" for h in HEADLINE))
+    print(f"\n{title}\n{'group':30s}" + "".join(f"{h:>10s}" for h in SHORT))
     for name, rows in groups.items():
         s = summarize(rows)
-        print(f"{name[:34]:34s}" + "".join(
-            f"{s[h]:13.3f}" if isinstance(s[h], float) else f"{s[h]:13d}" for h in HEADLINE
+        print(f"{name[:30]:30s}" + "".join(
+            f"{s[h]:10.3f}" if isinstance(s[h], float) else f"{s[h]:10d}" for h in HEADLINE
         ))
 
 
@@ -726,6 +907,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     make = commands.add_parser("split", help="Write the development and held-out assignment")
     make.add_argument("--data", type=Path, required=True)
+    orient = commands.add_parser("orient", help="Find the pith and the direction of growth in core images")
+    orient.add_argument("--data", type=Path, required=True)
     score = commands.add_parser("score", help="Score a detector on annotated radii")
     score.add_argument("--data", type=Path, required=True)
     score.add_argument("--split", choices=("dev", "heldout", "external"), required=True)
@@ -738,6 +921,18 @@ def main(argv: list[str] | None = None) -> int:
     score.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
 
+    if args.command == "orient":
+        with (STUDY / "core-radii.csv").open("w", newline="") as handle:
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(["dataset", "image", "bark_x", "pith_x"])
+            for dataset in ("spruce", "sylvestris"):
+                for case in LOADERS[dataset](args.data, orient=True):
+                    edges = sorted(case.extra["edges"], key=lambda e: e.x)
+                    gray, scale = to_gray(case.load()), case.dpi / MM_PER_INCH
+                    step = brightness_steps(gray, edges, case.extra["level"], scale)
+                    for bark, inner in growth_parts(edges, step, gray.shape[1], scale):
+                        writer.writerow([dataset, case.image_id, round(bark), round(inner)])
+        return 0
     if args.command == "split":
         trees = {}
         for dataset in DATASETS:
