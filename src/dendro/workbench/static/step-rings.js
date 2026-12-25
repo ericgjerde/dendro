@@ -202,7 +202,7 @@ function finding(context) {
       : [
           h("p", {}, "The program looks for the edge between one ring and the next. You then correct its result on the strip."),
           controls,
-          !searching && whereRingsEnd(),
+          !searching && [h("p", {}, "You can also mark the rings by hand. Double-click on the strip at each ring edge."), whereRingsEnd()],
         ],
     doubt &&
       notice(
