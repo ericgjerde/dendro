@@ -9,7 +9,7 @@ uv sync --locked --extra dev
 source .venv/bin/activate
 uv lock --check
 ruff check src scripts tests
-MPLBACKEND=Agg python -m pytest -q --cov=dendro --cov-branch
+OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg python -m pytest -q -n 4 --dist loadfile --cov=dendro --cov-branch
 ```
 
 Some tests need Node or the raw archive files under `data/reference`. Without them they are skipped.

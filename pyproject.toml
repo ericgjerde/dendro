@@ -24,6 +24,7 @@ dependencies = [
 dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.17.7",
     "setuptools>=80.0",
     "wheel>=0.45.1",
