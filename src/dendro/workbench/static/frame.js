@@ -50,7 +50,7 @@ const KEYS = [
       ["A, Shift + A", "One absent ring more or less"],
       ["G", "Mark a gap"],
       ["S", "Sapwood starts at this mark"],
-      ["Home, End", "Go to the pith side or the bark side"],
+      ["Home, End", "Go to the first or the last mark"],
     ],
   ],
   [

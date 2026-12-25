@@ -282,7 +282,8 @@ def test_an_interrupted_upload_leaves_nothing_behind(client, small_scan):
         )
         connection.sendall(head.encode() + data[: len(data) // 2])
         connection.shutdown(socket.SHUT_WR)
-        assert b"stopped early" in connection.recv(65536)
+        reply = b"".join(iter(lambda: connection.recv(65536), b""))  # Head and body can arrive separately.
+    assert b"stopped early" in reply
     assert list((client.folder / "scans").iterdir()) == []
 
 
@@ -465,7 +466,29 @@ def test_a_session_of_another_scan_is_refused(client, small_scan):
     old |= {"image_sha256": "", "image_shape": [500, 500]}
     client.call("POST", "/api/samples", body, status=409)
     client.call("POST", "/api/samples", {**body, "session": {"schema_version": "x"}}, status=400)
+    message = client.call("POST", "/api/samples", {**body, "session": {"name": "a list"}}, status=400)["message"]
+    assert message == "This session cannot be used. This file does not hold a Dendro session."
     assert client.call("GET", "/api/project")["samples"] == []
+
+
+def test_an_older_session_that_names_another_file_needs_the_word_of_the_user(client, small_scan):
+    scan = client.upload(small_scan)
+    old = {"schema_version": 1, "image_path": "/old/rafter.tif", "dpi": 300}
+    old |= {"image_shape": [scan["height"], scan["width"]], "path_points": [[200, 100], [20, 100]]}
+    old["ring_boundaries_px"] = [10, 40, 80]
+    body = {"scan_id": scan["id"], "name": "Rafter", "session": old}
+    for answer in ({}, {"same_scan": False}, {"same_scan": "yes"}):
+        error = client.call("POST", "/api/samples", {**body, **answer}, status=409)
+        assert error["code"] == "other_scan_name" and "made from rafter.tif, not from beam.tif" in error["message"]
+    assert client.call("GET", "/api/project")["samples"] == []
+
+    session = client.call("POST", "/api/samples", {**body, "same_scan": True})["session"]
+    assert session["scan"]["binding"] == "unverified" and session["scan"]["file_name"] == "beam.tif"
+
+    # The user cannot answer for a scan of another size.
+    old["image_shape"] = [scan["height"], scan["width"] + 1]
+    error = client.call("POST", "/api/samples", {**body, "same_scan": True}, status=409)
+    assert error["code"] == "scan_unavailable"
 
 
 def test_earlier_versions_can_be_restored(client, sample):
@@ -789,7 +812,7 @@ def test_a_failed_calculation_is_reported_in_words(client, sample, monkeypatch, 
 
     monkeypatch.setattr(dating, "date_sample", fail)
     job = client.finish(client.call("POST", "/api/samples/north-sill/date", date_request())["job"])
-    assert (job["state"], job["message"]) == ("failed", "The reference file is damaged")
+    assert (job["state"], job["message"]) == ("failed", "The reference file is damaged.")
     assert client.call("GET", "/api/jobs/unknown", status=404)
 
 

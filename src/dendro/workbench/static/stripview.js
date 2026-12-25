@@ -588,9 +588,11 @@ export class StripView {
       const tenth = level < 3;
       context.font = font(tenth ? 13 : 11.5, tenth ? 700 : 400);
       const half = context.measureText(number).width / 2 + 4;
+      // At the edge, a part of a number would read as another number.
+      const complete = x >= half - 4 && x <= width - half + 4;
       const from = Math.max(0, Math.floor(x - half));
       const to = Math.min(taken.length, Math.ceil(x + half));
-      if (!taken.subarray(from, to).includes(1)) {
+      if (complete && !taken.subarray(from, to).includes(1)) {
         taken.fill(1, from, to);
         context.fillStyle = themeColor(tenth ? "ink" : "ink-soft");
         context.fillText(number, x, base - 22);
@@ -630,10 +632,11 @@ export class StripView {
         const wide = Math.max(1, x1 - x0 - 2 * gap);
         context.fillRect(x0 + gap, base - tall, wide, tall);
         if (ring.width > limit) context.clearRect(x0 + gap, base - full + 5, wide, 2.5);
-        if (x1 - x0 >= 30 && this.mm && (spacing >= 40 || selected)) {
+        const middle = (x0 + x1) / 2;
+        if (x1 - x0 >= 30 && this.mm && (spacing >= 40 || selected) && middle >= 14 && middle <= width - 14) {
           context.font = font(11.5, selected ? 700 : 400);
           context.fillStyle = themeColor(selected ? "ink" : "ink-soft");
-          context.fillText(ring.width.toFixed(2), (x0 + x1) / 2, base + 13);
+          context.fillText(ring.width.toFixed(2), middle, base + 13);
         }
       } else if (ring.kind === "missing") {
         hatch(context, x0, base - full, x1 - x0, full, themeColor("line-strong"));

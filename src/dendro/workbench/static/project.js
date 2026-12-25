@@ -3,7 +3,7 @@
 import * as api from "./api.js";
 import { topBar } from "./frame.js";
 import { statusBadge } from "./step-date.js";
-import { badge, button, bytes, complain, dialog, field, h, icon, notice, numberField, plural, replace } from "./ui.js";
+import { badge, button, bytes, complain, dialog, field, h, icon, notice, numberField, plural, replace, toast } from "./ui.js";
 
 // Small pictures of the scans. They are kept while the page is open.
 const pictures = new Map();
@@ -196,17 +196,19 @@ export class ProjectPage {
   async addFiles(files) {
     if (!files.length) return;
     const added = [];
+    const refused = [];
     this.uploads = files.map((file) => ({ file, name: file.name, bar: h("progress", { max: 1, value: 0, "aria-label": `Adding ${file.name}` }) }));
     this.build();
     for (const { file, bar } of this.uploads) {
       try {
         added.push(await api.upload(file, (share) => (bar.value = share)));
       } catch (error) {
-        complain(error);
+        refused.push(error.message);
       }
     }
     this.uploads = [];
     await this.load().catch(complain);
+    if (refused.length) toast(refused.join(" "), { seconds: 12 });
     if (added.length === 1) this.startSample(added[0]);
   }
 
@@ -239,11 +241,20 @@ export class ProjectPage {
         try {
           session = JSON.parse(await earlier.files[0].text());
         } catch {
-          throw new Error(`${earlier.files[0].name} is not a session file.`);
+          throw new api.ApiError(400, "invalid", `${earlier.files[0].name} is not a session file.`);
         }
       }
-      const sample = await api.post("/api/samples", { scan_id: scan.id, name: name.value, session });
-      location.hash = `#/sample/${sample.session.sample.id}/scale`;
+      const wanted = { scan_id: scan.id, name: name.value, session };
+      const sample = await api.post("/api/samples", wanted).catch(async (error) => {
+        if (error.code !== "other_scan_name") throw error;
+        const same = await dialog(
+          "Is this the same scan?",
+          [h("p", {}, error.message), h("p", {}, "Use the marks only if the scan has a new name now. On another scan they would be wrong.")],
+          [["Cancel", false, "primary"], ["It is the same scan", true]],
+        );
+        return same ? api.post("/api/samples", { ...wanted, same_scan: true }) : null;
+      });
+      if (sample) location.hash = `#/sample/${sample.session.sample.id}/scale`;
     } catch (error) {
       complain(error);
     }

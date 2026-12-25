@@ -12,7 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from .errors import NotFound
+from .errors import NotFound, sentence
 
 KEPT_JOBS = 50
 
@@ -61,11 +61,9 @@ class Jobs:
         try:
             result = work(lambda message: self._update(job_id, message=message))
         except NotImplementedError as exc:
-            self._update(job_id, state="unavailable", message=str(exc), ended=time.monotonic())
+            self._update(job_id, state="unavailable", message=sentence(exc), ended=time.monotonic())
         except Exception as exc:
             traceback.print_exc(file=sys.stderr)
-            self._update(
-                job_id, state="failed", message=str(exc) or type(exc).__name__, ended=time.monotonic()
-            )
+            self._update(job_id, state="failed", message=sentence(exc), ended=time.monotonic())
         else:
             self._update(job_id, state="done", message="Finished", result=result, ended=time.monotonic())

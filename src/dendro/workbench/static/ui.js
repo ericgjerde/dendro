@@ -227,6 +227,7 @@ export function dialog(title, content, buttons = [["Close", null]], { wide = fal
     );
     document.body.append(node);
     node.showModal();
+    if (!node.querySelector("input, select, textarea")) node.querySelector(".dialog-buttons button").focus({ preventScroll: true });
   });
 }
 

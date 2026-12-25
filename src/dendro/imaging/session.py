@@ -63,6 +63,10 @@ class ScanMismatchError(SessionError):
     """A session belongs to a different scan."""
 
 
+class ScanNameError(ScanMismatchError):
+    """A session without a fingerprint names another file. A person can know that it is the same scan."""
+
+
 class NewerSessionError(SessionError):
     """A newer program wrote this session, so it must not be changed here."""
 
@@ -248,9 +252,9 @@ def check_scan(
             f"The open scan has {width} x {height} pixels."
         )
     if file_name and recorded_name and recorded_name != file_name:
-        raise ScanMismatchError(
-            f"This session was made from {recorded_name}, not from {file_name}, "
-            "and it is too old to hold a fingerprint of its scan."
+        raise ScanNameError(
+            f"This session was made from {recorded_name}, not from {file_name}. "
+            "Older sessions identify their scan only by its file name."
         )
     return "unverified"
 
@@ -581,6 +585,8 @@ def upgrade_session(payload: Mapping[str, Any], *, sample_id: str = "sample", na
     """
     if not isinstance(payload, Mapping):
         raise SessionError("A session must be a JSON object")
+    if not {"format", "schema_version", "path_points"} & payload.keys():
+        raise SessionError("This file does not hold a Dendro session")
     if _schema_version(payload) >= SCHEMA_VERSION:
         return validate_session(payload)
     old = MeasurementSession.from_dict(payload)

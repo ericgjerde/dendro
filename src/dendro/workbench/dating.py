@@ -7,6 +7,7 @@ describes. The rest of the workbench does not know which engine is in use.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -92,7 +93,7 @@ def date_sample(
         "rings_to_check": [],
         "local_support": [],
         "evidence": evidence[:15],
-        "warnings": [str(warning) for warning in report.warnings],
+        "warnings": [_plain_warning(str(warning)) for warning in report.warnings],
         "sample": {
             "name": sample.name,
             "rings": len(sample.widths_mm),
@@ -172,6 +173,35 @@ _NEXT_STEPS = (
         "The match is weak. Check the ring marks, then measure a second radius and compare the two.",
     ),
 )
+
+_WARNINGS = (
+    (
+        r"(\d+) missing or zero widths",
+        "Rings without a width: {}. They keep their place in the ring count.",
+    ),
+    (
+        r"Same-species coverage .*\((\d+) references\)",
+        "References for this species and these years: {}. That is too few for a reliable date.",
+    ),
+    (r"No same-species references", "There are no references for this species and these years."),
+    (r"second same-taxon site", "No second site of the same species supports exactly this year."),
+    (r"no alignment cleared the recommendation", "No year passes the limits for a reliable date."),
+    (r"No usable candidate alignments", "No year gives enough shared rings to compare."),
+    (r"No reference chronologies matched", "No reference covers the possible years."),
+    (r"Sample too short", "The sample has fewer than 10 rings."),
+    (
+        r"(\d+) reference files could not be indexed",
+        "Reference files that cannot be read: {}. The command dendro info lists them.",
+    ),
+)
+
+
+def _plain_warning(text: str) -> str:
+    """The current engine writes for specialists. An unknown warning stays as it is."""
+    for pattern, plain in _WARNINGS:
+        if found := re.search(pattern, text):
+            return plain.format(*found.groups())
+    return text
 
 
 def _next_step(failures: Sequence[str]) -> str:

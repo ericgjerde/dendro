@@ -71,6 +71,7 @@ export class SamplePage {
       const scan = await api.get(`/api/scans/${store.scan.id}`);
       if (store.closed) return;
       store.scan = { ...scan, available: true };
+      clearToast();
       context.bench = new Bench(store);
       context.bench.addEventListener("change", context.update);
     } catch (error) {
@@ -214,13 +215,14 @@ export class SamplePage {
 
   bannerState() {
     const { store } = this;
-    return [store.notice, store.others > 0, store.outdated, store.session.scan.binding, store.state === "failed" && store.message];
+    return [store.notice, store.others > 0, store.outdated, store.session.scan.binding, store.state, store.message, store.lost];
   }
 
   buildBanners() {
     const { store } = this;
     const list = [];
     if (store.state === "failed") list.push(notice("attention", `Your last change is not saved. ${store.message} Undo it, or reload the page.`));
+    if (store.lost) list.push(notice("attention", `Your last changes are kept in this browser, but not in the project yet. ${store.message}`));
     if (store.notice) {
       list.push(
         notice("info", store.notice, " ", button("Close", () => {
@@ -386,7 +388,7 @@ export class SamplePage {
       h("h2", {}, "The scan cannot be opened"),
       notice("attention", this.scanProblem),
       h("p", {}, "Your measurements are safe. The steps Compare, Date and Report work without the scan, except for the picture in the report."),
-      store.scan && [field("Where is the scan now?", location, { note: "Enter the full location of the file." }), button("Use this file", find, { kind: "primary" })],
+      store.scan && [field("Where is the scan now?", location, { note: "Enter the full location of the file." }), h("div", { class: "row" }, button("Use this file", find, { kind: "primary" }))],
       field("Or add the same file again", file),
       h("p", {}, button("Try again", () => this.openScan())),
     );

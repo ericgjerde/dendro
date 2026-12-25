@@ -44,7 +44,7 @@ export const reportStep = {
           "section",
           { class: "make" },
           h("h3", {}, "Report"),
-          h("p", {}, "One page file with the scan, the path, the ring widths, the date and its evidence. It needs no internet. Open it and print it from the browser."),
+          h("p", {}, "One file with the scan, the path, the ring widths, the date and its evidence. It opens in every browser without the internet, and you can print it."),
           button("Create the report", () => create(context, "report"), { kind: "primary" }),
           made(files.report),
         ),

@@ -39,7 +39,7 @@ from . import dating as engine
 from .charts import Line, line_chart, offset_chart, probability_chart, support_chart
 from .compare import compare_series
 from .contract import complete_result
-from .errors import NotFound, ScanUnavailable, WorkbenchError
+from .errors import NotFound, ScanUnavailable, WorkbenchError, sentence
 from .exports import confirmed_years, widths_csv, widths_tucson
 from .jobs import Jobs
 from .project import Project, check_number, check_years
@@ -159,7 +159,7 @@ class Workbench:
             try:
                 session, notice = self.project.load_sample(sample_id)
             except WorkbenchError as exc:
-                samples.append({"id": sample_id, "name": sample_id, "problem": str(exc)})
+                samples.append({"id": sample_id, "name": sample_id, "problem": sentence(exc)})
                 continue
             description = describe_sample(session, self.project.load_dating(sample_id))
             scan = available.get(session["scan"]["sha256"])
@@ -291,7 +291,12 @@ class Workbench:
         imported = values.get("session")
         if imported is not None and not isinstance(imported, dict):
             raise WorkbenchError("This is not a Dendro session file.")
-        session = self.project.create_sample(values.get("name"), str(values.get("scan_id", "")), imported)
+        session = self.project.create_sample(
+            values.get("name"),
+            str(values.get("scan_id", "")),
+            imported,
+            same_scan=values.get("same_scan") is True,
+        )
         return self._sample(session)
 
     @route("GET", "/samples/:id")
@@ -713,7 +718,7 @@ class Handler(BaseHTTPRequestHandler):
         except WorkbenchError as exc:
             if not isinstance(exc, AccessError):
                 self._discard_rest()
-            reply = json_reply({"error": {"code": exc.code, "message": str(exc)}}, exc.status)
+            reply = json_reply({"error": {"code": exc.code, "message": sentence(exc)}}, exc.status)
         except ConnectionError, TimeoutError:
             self.close_connection = True
             return

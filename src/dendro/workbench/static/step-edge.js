@@ -40,15 +40,19 @@ export const edgeStep = {
       live(() => [Boolean(path()), path()?.boundaries.length > 1], () =>
         path()?.boundaries.length > 1 ? [] : notice("info", "Mark the rings first. ", h("a", { href: context.link("rings") }, "Go to Rings")),
       ),
-      live(() => path() && [path().id, path().edge, path().boundaries.length > 1], () => (path()?.boundaries.length > 1 ? questions(context, change) : [])),
       live(() => path() && [path().id, lastRingProblem(context)], () => lastRing(context)),
+      live(() => path() && [path().id, path().edge, path().boundaries.length > 1], () => (path()?.boundaries.length > 1 ? questions(context, change) : [])),
       live(() => path() && [path().id, path().sapwood_px, bench.tool, bench.mm], () => (path()?.boundaries.length > 1 ? sapwood(context) : [])),
-      live(
-        () => [path()?.id, store.description.paths[path()?.id]?.series.at(-1)?.meaning],
-        () => meaning(context),
-      ),
     ];
   },
+
+  // What the answers mean for a date stays in view while the answers change.
+  action: (context) =>
+    live(
+      () => [context.bench.pathId, context.store.description.paths[context.bench.pathId]?.series.at(-1)?.meaning],
+      () => meaning(context),
+      "live statement",
+    ),
 };
 
 function questions({ bench }, change) {

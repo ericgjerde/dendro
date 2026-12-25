@@ -208,8 +208,8 @@ def open_points(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, A
         if (rest := wood_outside_last_mark(session, path)) is not None:
             add(
                 "edge",
-                f"Path {name}: {rest:.2f} mm of wood lie outside the last mark. If this is the last ring, it is "
-                "not counted yet, and the date will be one year too early.",
+                f"Path {name}: there is {rest:.2f} mm of wood outside the last mark. If this is the last ring, "
+                "it is not counted yet, and the date will be one year too early.",
                 path_id,
                 last_ring=True,
             )

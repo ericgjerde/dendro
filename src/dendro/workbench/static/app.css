@@ -162,6 +162,9 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 /* The way onward stays in view when the panel is longer than the window. */
 .next { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .panel .next { position: sticky; bottom: -1.4rem; margin: auto -1.15rem -1.4rem; padding: 0.8rem 1.15rem; border-top: 1px solid var(--line); background: var(--surface); }
+.next > .live:empty { display: none; }
+.next > .statement { flex: 1 0 100%; }
+.next .meaning { padding-top: 0; border-top: 0; }
 .box { display: grid; gap: 0.6rem; justify-items: start; padding-top: 0.9rem; border-top: 1px solid var(--line); }
 .box > * { max-width: 100%; }
 .box .stepper, .box .facts { width: 100%; }
@@ -232,7 +235,8 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 .working progress, .opening progress { width: 16rem; accent-color: var(--button); }
 .empty { padding-block: 1rem; font-family: var(--serif); font-size: 1.08rem; }
 .empty h2 { font-size: 1.7rem; }
-.make { padding-top: 1rem; border-top: 1px solid var(--line); }
+.make, .make ~ h3 { padding-top: 1rem; border-top: 1px solid var(--line); }
+h3 + .make { padding-top: 0; border-top: 0; }
 .files { display: grid; gap: 0.3rem; }
 .files li, .files a { display: flex; align-items: center; gap: 0.35rem; }
 .files li { flex-wrap: wrap; gap: 0.2rem 1.1rem; }
@@ -309,9 +313,11 @@ dialog.wide { width: min(62rem, calc(100vw - 2rem)); }
 dialog::backdrop { background: rgb(10 18 30 / 0.5); }
 .dialog-body { display: grid; gap: 0.9rem; align-content: start; overflow: auto; margin-inline: -0.3rem; padding: 0.15rem 0.3rem; }
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: 0.6rem; }
-.key-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 2.2rem; }
+.key-lists { columns: 2 24rem; column-gap: 2.6rem; }
+.key-lists section { break-inside: avoid; margin-bottom: 1rem; }
+.key-lists h4 { margin-bottom: 0.35rem; }
 .keys, .words { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 1rem; }
-.keys { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); }
+.keys { grid-template-columns: 9.4rem minmax(0, 1fr); }
 .keys dt, .words dt { font-weight: 600; }
 .versions { display: grid; gap: 0.5rem; }
 /* At the top, because the strip and its overview at the bottom must stay visible. */

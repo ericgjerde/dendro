@@ -124,9 +124,16 @@ export class Bench extends EventTarget {
       return [h("label", { for: `display-${name}` }, title), sliders[name]];
     };
     apply();
-    return h(
+    this.menu = h(
       "details",
-      { class: "menu" },
+      {
+        class: "menu",
+        onkeydown: (event) => {
+          if (event.key !== "Escape" || !this.menu.open) return;
+          this.menu.open = false;
+          this.menu.querySelector("summary").focus();
+        },
+      },
       h("summary", { class: "button plain", title: "Brightness and contrast", "aria-label": "Brightness and contrast" }, icon("adjust")),
       h(
         "div",
@@ -141,9 +148,15 @@ export class Bench extends EventTarget {
         }),
       ),
     );
+    this.leaveMenu = (event) => {
+      if (!this.menu.contains(event.target)) this.menu.open = false;
+    };
+    document.addEventListener("pointerdown", this.leaveMenu);
+    return this.menu;
   }
 
   close() {
+    document.removeEventListener("pointerdown", this.leaveMenu);
     this.store.removeEventListener("change", this.refresh);
     this.scanView.close();
     this.stripView.close();
@@ -171,6 +184,7 @@ export class Bench extends EventTarget {
     this.element.classList.toggle("strip-first", edit);
     this.gapButton.parentElement.hidden = !edit;
     this.pointIndex = -1;
+    this.menu.open = false;
     this.setTool(null);
     this.setScanTool(null);
     this.refresh();
@@ -340,6 +354,13 @@ export class Bench extends EventTarget {
     this.stripView.reveal(marks[this.selection.index].position_px);
   }
 
+  /** Go to one end of the path and choose the mark there. */
+  toEnd(barkSide) {
+    const count = this.path?.boundaries.length ?? 0;
+    if (count) this.select({ type: "mark", index: barkSide ? count - 1 : 0 });
+    this.stripView.scrollTo(barkSide ? this.stripView.length : 0);
+  }
+
   /** Go to the previous or the next place to check. */
   next(direction = 1) {
     const { places } = this;
@@ -486,8 +507,8 @@ export class Bench extends EventTarget {
     const actions = {
       ArrowLeft: () => (shift && editing ? this.nudge(-far) : this.step(-1)),
       ArrowRight: () => (shift && editing ? this.nudge(far) : this.step(1)),
-      Home: () => this.stripView.scrollTo(-Infinity),
-      End: () => this.stripView.scrollTo(this.stripView.length),
+      Home: () => this.toEnd(false),
+      End: () => this.toEnd(true),
       "+": () => this.stripView.zoom(1.6),
       "=": () => this.stripView.zoom(1.6),
       "-": () => this.stripView.zoom(1 / 1.6),

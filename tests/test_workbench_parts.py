@@ -210,8 +210,17 @@ def test_meaning_stays_conditional_until_the_year_is_recommended(edge, status, h
     assert result["headline"] == headline and words in result["text"]
 
 
-def test_an_undated_sample_has_no_year():
-    assert meaning({"outer_edge": "bark"}, year=None, status="undated")["year"] is None
+@pytest.mark.parametrize(
+    ("complete", "words"),
+    [
+        ("yes", "after this ring grew and before growth began in the next year"),
+        ("no", "while this ring was growing"),
+        ("unknown", "in the year of this ring or in the winter after it"),
+    ],
+)
+def test_an_undated_sample_has_no_year(complete, words):
+    result = meaning({"outer_edge": "bark", "last_ring_complete": complete}, year=None, status="undated")
+    assert result["year"] is None and words in result["text"]
 
 
 def test_a_part_inside_an_unknown_gap_never_gives_a_cutting_date():
@@ -335,7 +344,7 @@ def test_wood_outside_the_last_mark_is_an_open_point(values, found):
     points = [item for item in open_points(session, []) if item.get("last_ring")]
     assert len(points) == found
     if found:
-        assert "2.00 mm of wood lie outside the last mark" in points[0]["text"] and points[0]["path"] == "a"
+        assert "2.00 mm of wood outside the last mark" in points[0]["text"] and points[0]["path"] == "a"
 
 
 def test_a_mark_at_the_end_of_the_path_leaves_no_open_point():
@@ -526,6 +535,24 @@ def test_adapter_respects_the_possible_years(references):
     assert result["outer_ring_year"] != 1787
 
 
+@pytest.mark.parametrize(
+    ("warning", "plain"),
+    [
+        (
+            "2 missing or zero widths retained in calendar order.",
+            "Rings without a width: 2. They keep their place in the ring count.",
+        ),
+        (
+            "Same-species coverage is extremely sparse (3 references). Recommendation is disabled.",
+            "References for this species and these years: 3. That is too few for a reliable date.",
+        ),
+        ("Detrending failed.", "Detrending failed."),
+    ],
+)
+def test_adapter_words_the_warnings_of_the_engine_plainly(warning, plain):
+    assert dating._plain_warning(warning) == plain
+
+
 def test_building_dating_waits_for_the_new_engine(references):
     with pytest.raises(NotImplementedError):
         dating.date_building([dating_input(pattern(60))], references)
@@ -573,8 +600,8 @@ def test_jobs_report_progress_results_and_problems():
     jobs._pool.shutdown(wait=True)
     done, failed, missing = (jobs.get(job_id) for job_id in ids)
     assert done["state"] == "done" and done["result"] == {"answer": 1}
-    assert failed["state"] == "failed" and failed["message"] == "The file is damaged"
-    assert missing["state"] == "unavailable" and missing["message"] == "Not yet"
+    assert failed["state"] == "failed" and failed["message"] == "The file is damaged."
+    assert missing["state"] == "unavailable" and missing["message"] == "Not yet."
     with pytest.raises(NotFound):
         jobs.get("unknown")
 

@@ -180,12 +180,13 @@ export function font(size, weight = 400) {
 let family;
 const fontFamily = () => (family ??= getComputedStyle(document.body).fontFamily);
 
-/** A small label on the wood. `align` is the side of the point on which it stands. */
-export function label(context, text, x, y, { align = "center", size = 12, strong = false } = {}) {
+/** A small label on the wood. `align` is the side of the point on which it stands, `limit` the width in which it must fit. */
+export function label(context, text, x, y, { align = "center", size = 12, strong = false, limit = 0 } = {}) {
   context.font = font(size, 600);
   const width = context.measureText(text).width + 12;
   const height = size + 9;
-  const left = align === "center" ? x - width / 2 : align === "right" ? x : x - width;
+  let left = align === "center" ? x - width / 2 : align === "right" ? x : x - width;
+  if (limit) left = Math.max(3, Math.min(limit - width - 3, left));
   context.beginPath();
   context.roundRect(left, y - height / 2, width, height, 4);
   context.fillStyle = strong ? WOOD.mark : "rgba(255, 255, 255, 0.94)";

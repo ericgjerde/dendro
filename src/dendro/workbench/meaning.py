@@ -60,7 +60,7 @@ def outer_ring_meaning(
 
     last = None if year is None or status == "undated" else year + beyond
     if last is None:
-        headline, text = _undated(edge["outer_edge"], cutting, count_known)
+        headline, text = _undated(edge, cutting, count_known)
     else:
         headline, text = _dated(edge, cutting, count_known, last)
         if status == "placed":
@@ -114,16 +114,19 @@ def _dated(edge: Mapping[str, Any], cutting: bool, count_known: bool, last: int)
     )
 
 
-def _undated(outer_edge: str, cutting: bool, count_known: bool) -> tuple[str, str]:
+def _undated(edge: Mapping[str, Any], cutting: bool, count_known: bool) -> tuple[str, str]:
     if cutting:
-        return "The date will be a cutting date", (
-            "The last ring is directly under the bark. The year of this ring is the year in which the tree was cut."
-        )
+        return "The date will be a cutting date", "The last ring is directly under the bark. " + {
+            "yes": "It is complete, so the tree was cut after this ring grew and before growth began in the next year.",
+            "no": "It is not complete, so the tree was cut while this ring was growing.",
+            "unknown": "The tree was cut in the year of this ring or in the winter after it.",
+        }[edge["last_ring_complete"]]
+    outer_edge = edge["outer_edge"]
     headline = "The date will be a “not before” date"
     if not count_known:
         return (
             headline,
-            "The tree was cut in the year of the last dated ring or later. Nobody can say how much later.",
+            "The tree was cut in the year of the last dated ring or later. This sample cannot say how much later.",
         )
     if outer_edge == "waney":
         return headline, (

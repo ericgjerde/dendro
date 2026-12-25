@@ -30,7 +30,7 @@ from typing import Any, BinaryIO
 
 from ..imaging import session as sessions
 from ..imaging.session import SessionError, utc_now
-from .errors import Conflict, NotFound, ScanUnavailable, WorkbenchError
+from .errors import Conflict, NotFound, OtherScanName, ScanUnavailable, WorkbenchError
 from .scans import file_stamp
 
 PROJECT_FORMAT = "dendro-project"
@@ -295,9 +295,18 @@ class Project:
         return sorted(name for name in names if _is_identifier(name))
 
     def create_sample(
-        self, name: str, scan_id: str, imported: Mapping[str, Any] | None = None
+        self,
+        name: str,
+        scan_id: str,
+        imported: Mapping[str, Any] | None = None,
+        *,
+        same_scan: bool = False,
     ) -> dict[str, Any]:
-        """Start a sample on a scan, or bring in a session from an earlier version."""
+        """Start a sample on a scan, or bring in a session from an earlier version.
+
+        An older session that names another file is refused, unless the user
+        says that it is the same scan.
+        """
         scan = self.scan(scan_id)
         name = _text(name, "The sample name", 120, required=True)
         with self._lock:
@@ -319,13 +328,19 @@ class Project:
                 else:
                     payload = sessions.upgrade_session(imported, sample_id=sample_id, name=name)
                     binding = sessions.check_scan(
-                        payload["scan"], sha256=scan["sha256"], width=scan["width"], height=scan["height"]
+                        payload["scan"],
+                        sha256=scan["sha256"],
+                        width=scan["width"],
+                        height=scan["height"],
+                        file_name="" if same_scan else scan["file_name"],
                     )
                     payload["scan"] = {**identity, "binding": binding}
                     payload["sample"].update(id=sample_id, name=name)
                     payload["scale"]["metadata_dpi"] = scan["dpi_x"]
                     payload["revision"] = 0
                     payload = sessions.validate_session(payload)
+            except sessions.ScanNameError as exc:
+                raise OtherScanName(str(exc)) from exc
             except sessions.ScanMismatchError as exc:
                 raise ScanUnavailable(str(exc)) from exc
             except SessionError as exc:

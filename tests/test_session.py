@@ -108,8 +108,13 @@ def test_scan_check_opens_older_sessions_as_unverified_unless_something_disagree
     assert sessions.check_scan(scan, sha256=SHA, width=10, height=20, file_name="beam.tif") == "unverified"
     with pytest.raises(ScanMismatchError, match="10 x 20"):
         sessions.check_scan(scan, sha256=SHA, width=20, height=10)
-    with pytest.raises(ScanMismatchError, match="not from other.tif"):
+    with pytest.raises(sessions.ScanNameError, match="not from other.tif"):
         sessions.check_scan(scan, sha256=SHA, width=10, height=20, file_name="other.tif")
+
+
+def test_a_file_that_is_no_session_is_named_as_such():
+    with pytest.raises(SessionError, match="does not hold a Dendro session"):
+        sessions.upgrade_session({"name": "a list", "items": []})
 
 
 @pytest.mark.parametrize("name", ["scan.tif", "scan.png", "scan.jpg", "scan.bmp"])

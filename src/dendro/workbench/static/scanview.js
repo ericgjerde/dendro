@@ -112,12 +112,13 @@ export class ScanView {
 
   /** Bring a place into the view. Nothing moves when it is already well inside. */
   reveal(x, y) {
+    if (this.fitted) return; // The whole scan is in view.
     const [sx, sy] = this.toScreen([x, y]);
     const { width, height } = this.surface;
-    if (sx > width * 0.12 && sx < width * 0.88 && sy > height * 0.12 && sy < height * 0.88) return;
-    this.view.x = x - width / this.view.scale / 2;
-    this.view.y = y - height / this.view.scale / 2;
-    this.fitted = false;
+    if (sx > 40 && sx < width - 40 && sy > 40 && sy < height - 40) return;
+    const inner = (value, size) => Math.min(Math.max(value, size * 0.2), size * 0.8);
+    this.view.x += (sx - inner(sx, width)) / this.view.scale;
+    this.view.y += (sy - inner(sy, height)) / this.view.scale;
     this.limit();
     this.surface.redraw(true);
   }
@@ -414,7 +415,8 @@ export class ScanView {
     const bark = pointAt(path.points, pathLength(path.points));
     const place = ([x, y], dx, dy, text) => {
       const side = dx > 0.3 ? "right" : dx < -0.3 ? "left" : "center";
-      label(context, text, x + dx * 14, y + dy * 20, { align: side, strong: active });
+      const visible = x >= 0 && x <= this.surface.width;
+      label(context, text, x + dx * 14, y + dy * 20, { align: side, strong: active, limit: visible ? this.surface.width : 0 });
     };
     if (active) place(points[0], -pith.dx, -pith.dy, `${path.name}: pith side`);
     // Several paths often start close together at the pith, so the other names stand at the bark side.

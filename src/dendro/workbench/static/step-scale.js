@@ -39,10 +39,11 @@ export const scaleStep = {
 };
 
 /** The same rule as `scale_disagreement` in summary.py. */
-function disagreement({ dpi, metadata_dpi: stated }) {
+function disagreement({ dpi, metadata_dpi: stated, source }) {
   if (!dpi || !stated || Math.abs(dpi / stated - 1) <= 0.01) return "";
   const factor = (Math.max(dpi, stated) / Math.min(dpi, stated)).toFixed(2);
-  return `The file says ${number(stated)} DPI, but you entered ${number(dpi)} DPI. If the file is right, every width will be wrong by a factor of ${factor}.`;
+  const other = source === "calibrated" ? `your two points give ${number(dpi)} DPI` : `you entered ${number(dpi)} DPI`;
+  return `The file says ${number(stated)} DPI, but ${other}. If the file is right, every width will be wrong by a factor of ${factor}.`;
 }
 
 function enteredScale({ store }) {
@@ -65,14 +66,15 @@ function enteredScale({ store }) {
 
   function describe() {
     const dpi = numberIn(input);
-    use.disabled = !valid(dpi);
+    const known = scale.confirmed && valid(dpi) && Math.abs(dpi - scale.dpi) < 0.05;
+    use.disabled = !valid(dpi) || known;
     use.querySelector("span").textContent = valid(dpi) ? `Use ${number(dpi)} DPI` : "Use this value";
     if (valid(dpi)) {
       const inches = [width, height].map((pixels) => (pixels / dpi).toFixed(1)).join(" × ");
       const mm = [width, height].map((pixels) => Math.round((pixels / dpi) * MM_PER_INCH)).join(" × ");
       size.textContent = `The scan is then ${inches} inches, or ${mm} mm. Compare this with the real piece of wood.`;
     } else size.textContent = "Enter a number from 10 to 50,000.";
-    const text = valid(dpi) ? disagreement({ dpi, metadata_dpi: stated }) : "";
+    const text = valid(dpi) ? disagreement({ dpi, metadata_dpi: stated, source: known ? scale.source : "entered" }) : "";
     warning.replaceChildren(...(text ? [notice("attention", text)] : []));
   }
 
@@ -119,8 +121,10 @@ function enteredScale({ store }) {
   ];
 }
 
-function calibration({ store, bench }) {
+function calibration(context) {
+  const { store, bench } = context;
   const { pair } = bench;
+  const known = (context.known ??= { distance: "", unit: 1 }); // Stays when a point moves.
   const active = bench.scanView.tool === "pair";
   const heading = h("h3", {}, "Measure a known distance");
   if (!active) {
@@ -128,6 +132,7 @@ function calibration({ store, bench }) {
       heading,
       h("p", {}, "Use this when a ruler is on the scan, or when you know the size of the wood."),
       button("Choose two points", () => {
+        context.known = null;
         bench.pair = [];
         bench.scanView.pair = [];
         bench.setScanTool("pair");
@@ -148,8 +153,12 @@ function calibration({ store, bench }) {
   }
   const pixels = Math.hypot(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]);
   const result = h("p", { class: "note", "aria-live": "polite" });
-  const distance = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", oninput: () => describe() });
-  const unit = h("select", { "aria-label": "Unit", onchange: () => describe() }, h("option", { value: 1 }, "mm"), h("option", { value: MM_PER_INCH }, "inches"));
+  const distance = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: known.distance, oninput: () => describe() });
+  const unit = h(
+    "select",
+    { "aria-label": "Unit", onchange: () => describe() },
+    [[1, "mm"], [MM_PER_INCH, "inches"]].map(([value, text]) => h("option", { value, selected: value === known.unit }, text)),
+  );
   const use = button("Use this scale", () => save(), { kind: "primary", disabled: true });
 
   function values() {
@@ -159,6 +168,7 @@ function calibration({ store, bench }) {
     return { mm, dpi: Math.round((pixels / mm) * MM_PER_INCH * 10) / 10 };
   }
   function describe() {
+    Object.assign(known, { distance: distance.value, unit: Number(unit.value) });
     const found = values();
     use.disabled = !found || found.dpi < 10 || found.dpi > 50000;
     result.textContent = found ? `The points are ${number(pixels)} pixels apart. This gives ${number(found.dpi)} DPI.` : "";
@@ -178,6 +188,7 @@ function calibration({ store, bench }) {
       };
     });
   }
+  describe();
   return [
     heading,
     h("p", {}, "Drag a point to correct it."),

@@ -135,6 +135,8 @@ function finding(context) {
     }
     context.searching = false;
     bench.tell();
+    // The button that started the search is gone, so the keyboard goes on at the strip.
+    if (path.id === bench.pathId) bench.stripView.surface.marks.focus({ preventScroll: true });
   }
 
   const sensitivity = h("input", {

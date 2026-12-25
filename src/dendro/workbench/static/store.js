@@ -54,6 +54,11 @@ export class SampleStore extends EventTarget {
     this.dispatchEvent(new Event("change"));
   }
 
+  /** The server has not answered for some seconds. */
+  get lost() {
+    return this.state === "waiting" && this.delay > 2000;
+  }
+
   path(id) {
     return this.session.paths.find((path) => path.id === id) ?? null;
   }

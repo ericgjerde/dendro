@@ -8,6 +8,12 @@ class WorkbenchError(Exception):
     code = "invalid"
 
 
+def sentence(problem: BaseException) -> str:
+    """The message of a problem, with its full stop."""
+    text = str(problem).strip() or type(problem).__name__
+    return text if text.endswith((".", "!", "?")) else f"{text}."
+
+
 class NotFound(WorkbenchError):
     status = 404
     code = "not_found"
@@ -18,6 +24,13 @@ class Conflict(WorkbenchError):
 
     status = 409
     code = "conflict"
+
+
+class OtherScanName(WorkbenchError):
+    """An older session names another file. The user can say that it is the same scan."""
+
+    status = 409
+    code = "other_scan_name"
 
 
 class ScanUnavailable(WorkbenchError):
