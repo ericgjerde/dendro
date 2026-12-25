@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { topBar } from "./frame.js";
-import { BUILDING_NOTE, relativeList, statusBadge } from "./step-date.js";
+import { BUILDING_NOTE, relativeList, remarks, statusBadge } from "./step-date.js";
 import { badge, button, h, live, notice, percent, plural, replace, when, working } from "./ui.js";
 
 const NAMED = 5; // Up to this many supporting timbers stand in the table. More would make every row high.
@@ -92,7 +92,7 @@ function result({ rows, matches, left_out: missing, warnings, at }) {
     changed.length > 0 &&
       notice("attention", `The rings of ${changed.join(", ")} changed after this result. Date all timbers again, because each result here depends on the others.`),
     // They can explain a row without a date, so they stand above the table.
-    warnings.length > 0 && notice("attention", ...warnings.map((text) => h("p", {}, text))),
+    remarks(warnings),
     rows.length > 0 && timeline(rows),
     missing.length > 0 && notice("info", ...missing.map(({ name, reason }) => h("p", {}, `${name} is not part of this result. ${reason}`))),
     rows.length > 1 && relativeDates(matches),

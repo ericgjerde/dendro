@@ -665,6 +665,9 @@ def test_timbers_of_one_tree_are_named(engine, tree):
     (warning,) = found["warnings"]
     assert warning == "Sill and Plate probably come from one tree. They count as one witness."
     assert [view["company"]["warnings"] for view in views] == [[warning], [warning], [warning], []]
+    # Nothing is wrong here. The page knows the end of this sentence and leaves out the warning sign.
+    page = (ROOT / "src" / "dendro" / "workbench" / "static" / "step-date.js").read_text(encoding="utf-8")
+    assert f'const FACT = "{warning.split(". ")[1]}";' in page
 
 
 @pytest.mark.parametrize(

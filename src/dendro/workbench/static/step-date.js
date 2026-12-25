@@ -363,6 +363,15 @@ const ringsToCheck = (context, checks) =>
 export const relativeList = (matches) =>
   h("ul", { class: "relative" }, matches.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.text_probability)}`))));
 
+const FACT = "They count as one witness."; // The end of a remark that asks for nothing.
+
+/** What the program says about all timbers together. Only a remark that asks for something looks like a warning. */
+export const remarks = (texts) =>
+  ["attention", "info"].map((kind) => {
+    const these = texts.filter((text) => text.endsWith(FACT) === (kind === "info"));
+    return these.length > 0 && notice(kind, ...these.map((text) => h("p", {}, text)));
+  });
+
 /** The result of a joint dating: who supports the date, and the years between the timbers. */
 const otherTimbers = ({ sentences, matches, warnings }) =>
   h(
@@ -372,7 +381,7 @@ const otherTimbers = ({ sentences, matches, warnings }) =>
     h("p", {}, sentences.join(" ")),
     matches.length > 0 && relativeList(matches.slice(0, SHOWN_MATCHES)),
     matches.length > SHOWN_MATCHES && h("details", { class: "fold" }, h("summary", {}, `${matches.length - SHOWN_MATCHES} more`), relativeList(matches.slice(SHOWN_MATCHES))),
-    warnings.length > 0 && notice("attention", ...warnings.map((text) => h("p", {}, text))),
+    remarks(warnings),
     h("p", {}, h("a", { href: "#/building" }, "See all timbers together")),
   );
 
