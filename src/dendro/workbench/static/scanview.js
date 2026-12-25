@@ -319,11 +319,11 @@ export class ScanView {
 
   drawMarks(context, width, height) {
     const active = this.active();
+    if (this.tool && this.pointer) this.drawCross(context, width, height); // under every word
     for (const path of this.state.paths) if (path.id !== active?.id) this.drawPath(context, path, false);
     if (active) this.drawPath(context, active, true);
     if (this.tool === "draw") this.drawDraft(context);
     if (this.pair.length) this.drawPair(context);
-    if (this.tool && this.pointer) this.drawCross(context, width, height);
     this.drawScaleBar(context, height);
   }
 
@@ -472,7 +472,7 @@ export class ScanView {
       label(context, "Pith side", points[0][0], points[0][1] - 20, { strong: true });
     }
     if (next) {
-      label(context, points.length ? "Next point or bark side" : "Pith side", next[0], next[1] + 24);
+      label(context, points.length ? "Next point or bark side" : "Pith side", next[0], next[1] + 24, { limit: this.surface.width });
     }
   }
 
