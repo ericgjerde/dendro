@@ -26,7 +26,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme
 
 /** The bar with the project name, the title of the page and its tools. */
 export function topBar(project, { title = [], tools = [] } = {}) {
-  document.title = title.length ? `${title[0].textContent}, ${project.name}` : `${project.name}, Dendro workbench`;
+  const name = title.length > 0 && (title[0].querySelector("h1") ?? title[0]).textContent; // A sample has a button beside its name.
+  document.title = name ? `${name}, ${project.name}` : `${project.name}, Dendro workbench`;
   return h(
     "header",
     { class: "top" },
