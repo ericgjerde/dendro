@@ -73,7 +73,7 @@ export const compareStep = {
             h("p", { class: "summary" }, item.text),
             places(context, item),
           ),
-          h("p", {}, countText(combined, comparisons)),
+          h("p", {}, countText(context, combined, comparisons)),
           notCompared(combined),
         ];
       },
@@ -187,9 +187,15 @@ function places(context, item) {
 }
 
 /** What the comparison means for the date. */
-function countText({ ring_count: count }, comparisons) {
+function countText({ link }, { ring_count: count, series }, comparisons) {
   if (count === "verified") return "The ring count of this sample is confirmed on two paths.";
-  if (count === "automatic") return "The ring count of this sample is not confirmed yet, because nobody checked every ring of these paths.";
+  const open = series.find((item) => item.used && !item.reviewed);
+  if (open) {
+    return [
+      `The ring count of this sample is not confirmed yet, because the review of path ${open.name} is not finished. `,
+      h("a", { href: link("rings", { path: open.path }) }, `Go to the rings of path ${open.name}`),
+    ];
+  }
   if (comparisons.every((item) => item.status === "agree")) return "The ring count is not confirmed for the last rings, because only one path reaches them.";
   return "The ring count of this sample is not confirmed yet.";
 }
