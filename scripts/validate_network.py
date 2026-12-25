@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
@@ -88,6 +89,7 @@ class Scenario:
     version: str = "archive"
     stranger: bool = False  # one more timber from a site at least 300 km away
     remote: float = 0.0  # no references within this distance in km
+    cores: int = 1  # how many timbers come from one tree
 
 
 SCENARIOS = {
@@ -98,6 +100,7 @@ SCENARIOS = {
     "three-timbers": Scenario(timbers=3),
     "stranger": Scenario(timbers=5, stranger=True),
     "remote-700": Scenario(remote=700.0),
+    "same-trees": Scenario(cores=2),
 }
 
 
@@ -301,15 +304,23 @@ def run(sites: list[Site], cases, bank: ReferenceBank, jobs: int) -> pd.DataFram
     return pd.DataFrame(rows).astype(dict.fromkeys(years, "Int64"))
 
 
+def tree(core: str) -> str:
+    """The tree of a core. Most names end with a letter or two for the core, or with one more digit."""
+    found = re.fullmatch(r"(.*\d)[A-Za-z]{1,2}\d{0,2}", core)
+    return found[1] if found else core[:-1]
+
+
 def simulate(site: Site, scenario: Scenario, rng: np.random.Generator):
     """Pick timbers of different trees that were cut within some years of each other."""
-    trees: dict[str, str] = {}
+    trees: dict[str, list[str]] = {}
     for name, (_, widths) in sorted(site.series.items()):
         if len(widths) >= 55:
-            trees.setdefault(name[:-1], name)
-    if len(trees) < scenario.timbers + 2:
+            trees.setdefault(tree(name), []).append(name)
+    trees = {key: cores[: scenario.cores] for key, cores in trees.items() if len(cores) >= scenario.cores}
+    if len(trees) < scenario.timbers // scenario.cores + 2:
         return [], {}
-    chosen = [trees[key] for key in rng.permutation(sorted(trees))[: scenario.timbers]]
+    picked = rng.permutation(sorted(trees))[: scenario.timbers // scenario.cores]
+    chosen = [name for key in picked for name in trees[key]]
     firsts = [site.series[name][0] for name in chosen]
     lasts = [site.series[name][0] + len(site.series[name][1]) - 1 for name in chosen]
     if min(lasts) < max(firsts) + 50:
@@ -328,9 +339,10 @@ def simulate(site: Site, scenario: Scenario, rng: np.random.Generator):
     while scenario.stranger:
         other = _sites[rng.integers(len(_sites))]
         name = sorted(other.series)[rng.integers(len(other.series))]
-        widths = trimmed(*other.series[name])[0]
+        widths, last_ring = trimmed(*other.series[name])
         if distance_km(*other.place, *site.place) >= 300 and len(widths) >= 80:
             timbers.append(Timber("stranger", widths[-80:], site.species, ring_count="verified"))
+            truth["stranger"] = last_ring
             break
     return timbers, truth
 

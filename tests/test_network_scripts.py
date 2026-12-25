@@ -175,6 +175,45 @@ def test_simulated_timbers_carry_their_true_years():
         )
 
 
+@pytest.mark.parametrize(
+    ("core", "tree"),
+    [
+        ("T10A", "T10"),
+        ("BFM13AA1", "BFM13"),  # two cores of one tree in ME043
+        ("BFM13BB2", "BFM13"),
+        ("BP2SW", "BP2"),
+        ("BP2N", "BP2"),
+        ("093191", "09319"),
+        ("2  61", "2  6"),
+        ("NGR07a", "NGR07"),
+    ],
+)
+def test_the_tree_of_a_core(core, tree):
+    assert study.tree(core) == tree
+
+
+def test_two_cores_of_one_tree_count_as_two_timbers_only_on_purpose():
+    world = World(seed=3)
+    series = {f"T{number:02d}{core}": (1700, world.tree(1899, 200)) for number in range(12) for core in "AB"}
+    site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
+    for kind, trees in (("archive", 6), ("same-trees", 3)):
+        timbers, _ = study.simulate(site, study.SCENARIOS[kind], study.generator("AA001"))
+        assert len(timbers) == 6
+        assert len({study.tree(timber.name) for timber in timbers}) == trees
+
+
+def test_a_stranger_keeps_its_true_year():
+    """A stranger may get its right date from the references. Only another year is wrong."""
+    world = World(seed=3)
+    series = {f"T{number}A": (1700, world.tree(1899, 200)) for number in range(12)}
+    site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
+    far = {"S1A": (1801, np.append(world.tree(1999, 199), 0.0))}  # no ring in 2000
+    study._start(world.bank, [site, study.Site("BB001", "Far", "TSCA", PLACE[0] - 6, PLACE[1], far)])
+    timbers, truth = study.simulate(site, study.SCENARIOS["stranger"], study.generator("AA001"))
+    assert (timbers[-1].name, truth["stranger"]) == ("stranger", 1999)
+    np.testing.assert_array_equal(timbers[-1].widths, far["S1A"][1][-81:-1])
+
+
 def rows(*claims) -> pd.DataFrame:
     keys = ("site", "status", "true_year", "year", "probability", "placement")
     data = pd.DataFrame([dict(zip(keys, claim, strict=True)) for claim in claims])

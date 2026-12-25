@@ -47,7 +47,7 @@ The development of the engine used the 411 open sites and the 1,634 measurements
 6. The archive dates count as true, also where the engine disagrees.
 7. **Main result:** the share of right claims over all four versions. `recommended` is right if the year is exact. `placed` is right within two years. The goal is at least 99 % for each. The report gives exact 95 % bounds per claim and per site, because series of one site are not independent.
 8. **Second result:** the same without contested dates. A site is contested if the audit described above puts all its trees together at another date with a probability of 99 %. A series is contested if the other trees of its own site, without the network, put it at the engine's year with the same probability. All contested dates are listed.
-9. Groups of six timbers from one sealed site test `date-building` in the same way, with both results.
+9. Groups of six timbers from six trees of one sealed site test `date-building` in the same way, with both results.
 10. The sealed sites are scored once. No threshold or parameter changes because of the result. A later run of `sealed` compares the new predictions with the published ones and changes nothing.
 
 ```bash
