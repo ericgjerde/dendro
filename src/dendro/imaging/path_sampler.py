@@ -316,67 +316,34 @@ def widths_to_tucson(
 
     Args:
         widths_mm: Ring widths in mm.
-        series_id: Series identifier (max 8 characters).
+        series_id: Series identifier (max 8 characters, or 6 before the year -999).
         end_year: Year of the outermost ring (bark).
         orientation: Input orientation, one of "oldest_to_newest" or "bark_to_pith".
         output_path: Optional path to write the file.
 
     Returns:
-        Tucson format string.
+        Tucson format string. Widths are rounded to 0.01 mm, or to 0.001 mm when
+        a width rounds to 9.99 mm, which the 0.01 mm format uses as stop marker.
     """
-    # Convert mm to 0.01mm units (standard Tucson, rounded rather than truncated).
-    # If any rounded measurement equals 999 (the 0.01mm stop marker), switch to
-    # 0.001mm precision with -9999 stop marker so the file round-trips losslessly.
+    from ..reference.tucson_parser import RingWidthSeries
+    from ..reference.tucson_writer import format_rwl
+
     widths_arr = np.asarray(widths_mm, dtype=np.float64)
     if not np.all(np.isfinite(widths_arr)) or np.any(widths_arr < 0):
         raise ValueError("Ring widths must be finite and non-negative for Tucson export")
-    widths_001mm = np.rint(widths_arr * 100.0).astype(int)
-    if np.any(widths_001mm == 999):
-        widths_int = np.rint(widths_arr * 1000.0).astype(int)
-        stop_marker_str = " -9999"
-    else:
-        widths_int = widths_001mm
-        stop_marker_str = "   999"
-
+    if orientation not in ("oldest_to_newest", "bark_to_pith"):
+        raise ValueError(f"Unknown orientation {orientation!r}")
     if orientation == "bark_to_pith":
-        widths_int = widths_int[::-1]
+        widths_arr = widths_arr[::-1]
 
-    start_year = end_year - len(widths_int) + 1
-
-    # Format series ID
-    series_id = series_id[:8].ljust(8)
-
-    # Build output lines
-    lines = []
-
-    # Process in decades
-    year = start_year
-    idx = 0
-
-    while idx < len(widths_int):
-        # How many values fit in this decade
-        values_in_decade = min(10 - (year % 10), len(widths_int) - idx)
-
-        # Build line
-        line = f"{series_id}{year:4d}"
-
-        for i in range(values_in_decade):
-            val = widths_int[idx + i]
-            line += f"{val:6d}"
-
-        # Add stop marker at end
-        if idx + values_in_decade >= len(widths_int):
-            line += stop_marker_str
-
-        lines.append(line)
-
-        idx += values_in_decade
-        year += values_in_decade
-
-    result = "\n".join(lines)
+    start_year = end_year - len(widths_arr) + 1
+    series = RingWidthSeries(series_id, start_year, end_year, widths_arr, unit_mm=1.0)
+    result, ids = format_rwl([series], unit_mm=0.01)
+    if ids[series_id] != series_id:
+        raise ValueError(f"The series ID {series_id!r} does not fit the ID columns of a Tucson file")
 
     if output_path:
-        Path(output_path).write_text(result)
+        Path(output_path).write_text(result, encoding="utf-8")
 
     return result
 

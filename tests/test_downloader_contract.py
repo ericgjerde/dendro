@@ -1,6 +1,6 @@
 from pathlib import Path
-from types import SimpleNamespace
 
+import pytest
 import requests
 
 from dendro.reference.downloader import (
@@ -37,14 +37,22 @@ SIDECAR_TEXT = """
 """
 
 
+def answer(content: str | bytes = b"", status: int = 200, **headers: str) -> requests.Response:
+    response = requests.Response()
+    response.status_code = status
+    response._content = content.encode() if isinstance(content, str) else content
+    response.headers.update({name.replace("_", "-"): value for name, value in headers.items()})
+    return response
+
+
 def test_list_available_files_discovers_rwl_and_crn(monkeypatch):
-    def fake_get(url, timeout=60):
+    def fake_get(url, **_):
         if url.endswith("/measurements/northamerica/usa/"):
-            return SimpleNamespace(text=MEASUREMENTS_HTML, status_code=200, raise_for_status=lambda: None)
+            return answer(MEASUREMENTS_HTML)
         if url.endswith("/chronologies/northamerica/usa/"):
-            return SimpleNamespace(text=CHRONOLOGIES_HTML, status_code=200, raise_for_status=lambda: None)
+            return answer(CHRONOLOGIES_HTML)
         if url.endswith("nh001-rwl-noaa.txt") or url.endswith("nh001-crn-noaa.txt"):
-            return SimpleNamespace(text=SIDECAR_TEXT, status_code=200, raise_for_status=lambda: None)
+            return answer(SIDECAR_TEXT)
         raise AssertionError(f"Unexpected URL {url}")
 
     monkeypatch.setattr("dendro.reference.downloader.requests.get", fake_get)
@@ -66,18 +74,14 @@ def test_list_available_files_discovers_rwl_and_crn(monkeypatch):
 def test_listing_sidecar_is_reused_for_download(monkeypatch, tmp_path: Path):
     calls: list[str] = []
 
-    def fake_get(url, timeout=60):
+    def fake_get(url, **_):
         calls.append(url)
         if url.endswith("/measurements/northamerica/usa/"):
-            return SimpleNamespace(text=MEASUREMENTS_HTML, raise_for_status=lambda: None)
+            return answer(MEASUREMENTS_HTML)
         if url.endswith("nh001-rwl-noaa.txt"):
-            return SimpleNamespace(
-                text=SIDECAR_TEXT,
-                content=SIDECAR_TEXT.encode(),
-                raise_for_status=lambda: None,
-            )
+            return answer(SIDECAR_TEXT)
         if url.endswith("nh001.rwl"):
-            return SimpleNamespace(content=b"rwl-data", raise_for_status=lambda: None)
+            return answer(b"rwl-data")
         raise AssertionError(f"Unexpected URL {url}")
 
     monkeypatch.setattr("dendro.reference.downloader.requests.get", fake_get)
@@ -110,10 +114,11 @@ def test_download_report_separates_cached_and_failed_and_preserves_destination(m
         sidecar_url="https://example.invalid/nh001-rwl-noaa.txt",
     )
 
-    def fail_get(url, timeout=60):
+    def fail_get(url, **_):
         raise requests.ConnectionError("network unavailable")
 
     monkeypatch.setattr("dendro.reference.downloader.requests.get", fail_get)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
     cached = download_file(item, tmp_path)
     failed = download_file(item, tmp_path, overwrite=True)
 
@@ -132,14 +137,14 @@ def test_download_report_separates_cached_and_failed_and_preserves_destination(m
 def test_failed_sidecar_blocks_unverified_species_and_is_reported_once(monkeypatch, tmp_path: Path):
     calls: list[str] = []
 
-    def fake_get(url, timeout=60):
+    def fake_get(url, **_):
         calls.append(url)
         if url.endswith("/measurements/northamerica/usa/"):
-            return SimpleNamespace(text=MEASUREMENTS_HTML, raise_for_status=lambda: None)
+            return answer(MEASUREMENTS_HTML)
         if url.endswith("nh001-rwl-noaa.txt"):
             raise requests.HTTPError("sidecar unavailable")
         if url.endswith("nh001.rwl"):
-            return SimpleNamespace(content=b"rwl-data", raise_for_status=lambda: None)
+            return answer(b"rwl-data")
         raise AssertionError(f"Unexpected URL {url}")
 
     monkeypatch.setattr("dendro.reference.downloader.requests.get", fake_get)
@@ -159,8 +164,6 @@ def test_failed_sidecar_blocks_unverified_species_and_is_reported_once(monkeypat
 
 
 def test_file_type_validation_and_duplicate_download_filters(monkeypatch, tmp_path: Path):
-    import pytest
-
     with pytest.raises(ValueError, match="Unsupported chronology file type"):
         list_available_files(states=["nh"], file_type="csv")
 
@@ -173,7 +176,7 @@ def test_file_type_validation_and_duplicate_download_filters(monkeypatch, tmp_pa
         file_type="rwl",
     )
 
-    def one_file(*, states, species, file_type, local_directory):
+    def one_file(*, states, species, file_type, local_directory, **_):
         calls.append(file_type)
         return [artifact]
 

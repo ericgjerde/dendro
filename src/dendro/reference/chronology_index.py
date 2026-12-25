@@ -23,19 +23,20 @@ from ..crossdating.detrend import (
 from ..materials.catalog import infer_material_group_from_species
 from .curated import CuratedChronology, parse_curated_chronology_file
 from .metadata import (
+    AUDITED_SITE_NAMES,
     AUDITED_STATE_CORRECTIONS,
     ReferenceMetadata,
     excluded_rwl_channel,
     local_sidecar_path,
     resolve_reference_metadata,
 )
-from .tucson_parser import Chronology, RWLFile, parse_crn_file, parse_rwl_file
+from .tucson_parser import Chronology, RWLFile, TucsonFormatError, parse_crn_file, parse_rwl_file
 
 MANIFEST_FILENAME = ".dendro-reference-manifest.json"
 # Bump when the parser or the master-chronology conditioning changes what a
 # manifest entry contains. A manifest with a different version is rebuilt from
 # the raw files when they are present.
-MANIFEST_FORMAT_VERSION = 4
+MANIFEST_FORMAT_VERSION = 5
 
 
 @dataclass
@@ -185,7 +186,8 @@ class ChronologyIndex:
         self._by_material_group: dict[str, list[ReferenceManifestEntry]] = {}
         # Reference files that yielded no entry (for example a truncated download).
         self._skipped_files: list[str] = []
-        # Identified alternate channels are valid data, separate from parse failures.
+        # Valid data that is no reference for dating: other measurement channels and
+        # floating chronologies. A parse failure is in _skipped_files.
         self.excluded_channels: dict[str, str] = {}
         self._source_fingerprints: dict[str, str] = {}
         self._fingerprint_parent: str | None = None
@@ -230,15 +232,20 @@ class ChronologyIndex:
         return count
 
     def _read_prior_metadata(self, manifest_path: Path | None, data_dir: Path) -> dict[str, dict]:
-        """Return the existing manifest's entries keyed by path relative to ``data_dir``."""
+        """Return the entries and exclusions of the existing manifest, keyed by path relative to ``data_dir``."""
         if manifest_path is None or not manifest_path.exists():
             return {}
         try:
-            raw_entries = json.loads(manifest_path.read_text()).get("entries", [])
+            manifest = json.loads(manifest_path.read_text())
+            raw_entries = manifest.get("entries", [])
+            digests = dict(manifest.get("source_fingerprints", {}))
+            prior: dict[str, dict] = {
+                path: {"excluded": reason, "sha256": digests.get(path)}
+                for path, reason in manifest.get("excluded_channels", {}).items()
+            }
         except Exception:
             return {}
 
-        prior: dict[str, dict] = {}
         for raw_entry in raw_entries:
             raw_path = raw_entry.get("filepath") if isinstance(raw_entry, dict) else None
             if not raw_path:
@@ -249,12 +256,12 @@ class ChronologyIndex:
                     path = path.relative_to(data_dir)
                 except ValueError:
                     continue
-            prior[str(path)] = raw_entry
+            prior[str(path)] = raw_entry | {"sha256": digests.get(str(path))}
         return prior
 
-    def _carry_forward_metadata(self, entry: ReferenceManifestEntry, prior: dict | None) -> None:
+    def _carry_forward_metadata(self, entry: ReferenceManifestEntry, prior: dict, *, unchanged: bool) -> None:
         """Fill metadata this scan could not resolve from the previous manifest entry."""
-        if not prior or entry.file_type not in {"rwl", "crn"}:
+        if entry.file_type not in {"rwl", "crn"}:
             return
         # A changed local sidecar is authoritative. Carrying old remote fields
         # forward here would make removal or correction of a field ineffective.
@@ -265,21 +272,25 @@ class ChronologyIndex:
         ):
             return
 
+        # A NOAA template fetched earlier is better than the header of the data file.
+        overrule = "remote" in prior_sources and "remote" not in entry.metadata_source.split(",")
         carried = False
         stem = Path(entry.filepath).stem
         prior_site_name = prior.get("site_name")
-        if entry.site_name in ("", stem) and prior_site_name not in (None, "", stem):
+        if (overrule or entry.site_name in ("", stem)) and prior_site_name not in (None, "", stem):
             entry.site_name = prior_site_name
             carried = True
         for name in _CARRIED_METADATA_FIELDS:
-            if getattr(entry, name) in (None, "") and prior.get(name) not in (None, ""):
+            if (overrule or getattr(entry, name) in (None, "")) and prior.get(name) not in (None, ""):
                 setattr(entry, name, prior[name])
                 carried = True
 
-        if not entry.material_group:
-            entry.material_group = infer_material_group_from_species(entry.species)
+        entry.material_group = infer_material_group_from_species(entry.species)
         if carried and prior.get("metadata_source"):
             entry.metadata_source = prior["metadata_source"]
+        if carried and unchanged:
+            # Some of these come from the comparison with the template.
+            entry.parser_warnings = list(dict.fromkeys([*prior.get("parser_warnings", []), *entry.parser_warnings]))
 
     def _load_cached_manifest(self, manifest_path: Path, data_dir: Path) -> bool:
         """Verify and hydrate one snapshot without decoding its master arrays twice."""
@@ -416,26 +427,50 @@ class ChronologyIndex:
         count = 0
         for filepath in self._reference_files(data_dir):
             relative = str(filepath.relative_to(data_dir))
+            digest = self._source_fingerprints[relative]
+            prior = (prior_metadata or {}).get(relative, {})
+            unchanged = prior.get("sha256") == digest
             resolved = None
             if filepath.suffix.lower() in {".rwl", ".crn"}:
                 file_type = filepath.suffix[1:].lower()
                 resolved = resolve_reference_metadata(filepath, file_type, allow_remote=allow_remote_metadata)
-                if file_type == "rwl":
-                    channel = excluded_rwl_channel(self._source_fingerprints[relative], resolved.parameter_keywords)
-                    if channel:
-                        self.excluded_channels[relative] = channel
-                        continue
+                channel = excluded_rwl_channel(digest, resolved.parameter_keywords)
+                # Without a template, the file header may not show what an earlier template did.
+                has_template = {"sidecar", "remote"} & set(resolved.source.split(","))
+                if unchanged and not has_template:
+                    channel = channel or prior.get("excluded", "")
+                if channel:
+                    self.excluded_channels[relative] = channel
+                    continue
             entry = self._index_file(filepath, resolved)
             if entry is None:
                 self._skipped_files.append(relative)
                 continue
-            if prior_metadata:
-                self._carry_forward_metadata(entry, prior_metadata.get(relative))
+            if resolved and (floating := self._floating_years(entry, resolved)):
+                self.excluded_channels[relative] = floating
+                continue
+            if prior:
+                self._carry_forward_metadata(entry, prior, unchanged=unchanged)
             self._add_entry(entry)
             count += 1
 
         self.fingerprint = self._compute_fingerprint()
         return count
+
+    @staticmethod
+    def _floating_years(entry: ReferenceManifestEntry, resolved: ReferenceMetadata) -> str:
+        """
+        Say why the years in a file are not calendar years, or return "".
+
+        WI013 (Two Creeks) grew about 12,000 years ago. Its file counts the rings
+        from 1 to 252, and a match against it would give a date in the first centuries.
+        """
+        if not resolved.has_calendar_years:
+            return f"floating chronology, years in {resolved.time_unit}"
+        first, last = resolved.first_year, resolved.last_year
+        if first is None or last is None or (first <= entry.end_year and last >= entry.start_year):
+            return ""
+        return f"floating chronology, header years {first} to {last}, ring years {entry.start_year} to {entry.end_year}"
 
     def _index_file(
         self,
@@ -497,17 +532,30 @@ class ChronologyIndex:
             start_year = chronology.start_year
             end_year = chronology.end_year
             num_years = chronology.length
+            ring_years = (start_year, end_year)
             num_series = int(np.nanmax(chronology.sample_depth)) if len(chronology.sample_depth) else 1
             master = self._build_crn_master(chronology)
         else:
-            rwl = parse_rwl_file(filepath)
-            if not rwl.series:
+            # One damaged series must not remove the site. The entry records what was left out.
+            try:
+                rwl = parse_rwl_file(filepath, strict=False)
+            except TucsonFormatError:
                 return None
+            warnings.extend(rwl.warnings)
+            ring_years = (
+                min(series.start_year for series in rwl.series.values()),
+                max(series.end_year for series in rwl.series.values()),
+            )
             start_year, end_year, num_years, num_series, master, build_warnings = self._build_rwl_entry(rwl)
             warnings.extend(build_warnings)
 
         if master is None or not master.values:
             warnings.append("No usable master chronology could be constructed.")
+        if resolved.first_year is not None and ring_years != (resolved.first_year, resolved.last_year):
+            warnings.append(
+                f"The header gives the years {resolved.first_year} to {resolved.last_year}, "
+                f"the rings have {ring_years[0]} to {ring_years[1]}."
+            )
 
         site_name = resolved.site_name or filepath.stem
         species = resolved.species
@@ -792,7 +840,7 @@ class ChronologyIndex:
             return parse_curated_chronology_file(filepath)
         if metadata.file_type == "crn":
             return parse_crn_file(filepath)
-        return parse_rwl_file(filepath)
+        return parse_rwl_file(filepath, strict=False)
 
     def save_manifest(self, filepath: str | Path):
         filepath = Path(filepath)
@@ -852,6 +900,7 @@ class ChronologyIndex:
                     self.excluded_channels[path] = channel
                     continue
                 entry.state = AUDITED_STATE_CORRECTIONS.get(digest, entry.state)
+                entry.site_name = AUDITED_SITE_NAMES.get(digest, entry.site_name)
             self._add_entry(entry)
         self.fingerprint = self._compute_fingerprint() if migrate else fingerprint
 
@@ -867,40 +916,29 @@ class ChronologyIndex:
                 refreshed_entries.append(entry)
                 continue
 
-            if entry.species and entry.site_name and entry.site_name != Path(entry.filepath).stem:
+            stem = Path(entry.filepath).stem
+            if entry.species and entry.site_name not in ("", stem) and entry.latitude is not None:
                 refreshed_entries.append(entry)
                 continue
 
             resolved = resolve_reference_metadata(entry.filepath, entry.file_type, allow_remote=True)
-            if entry.file_type == "rwl" and (channel := excluded_rwl_channel("", resolved.parameter_keywords)):
+            reason = excluded_rwl_channel("", resolved.parameter_keywords) or self._floating_years(entry, resolved)
+            if reason:
                 path = self._relative_or_original_path(entry.filepath, self.data_dir)
-                self.excluded_channels[path] = channel
+                self.excluded_channels[path] = reason
                 enriched += 1
                 continue
-            if resolved.species and not entry.species:
-                entry.species = resolved.species
-                enriched += 1
-            if not entry.material_group and entry.species:
-                entry.material_group = infer_material_group_from_species(entry.species)
-            if resolved.site_name and (not entry.site_name or entry.site_name == Path(entry.filepath).stem):
-                entry.site_name = resolved.site_name
-                enriched += 1
-            if resolved.state and resolved.state != entry.state:
-                entry.state = resolved.state
-                enriched += 1
-            if resolved.latitude is not None and entry.latitude is None:
-                entry.latitude = resolved.latitude
-            if resolved.longitude is not None and entry.longitude is None:
-                entry.longitude = resolved.longitude
-            if resolved.elevation is not None and entry.elevation is None:
-                entry.elevation = resolved.elevation
-            if resolved.provenance_url and not entry.provenance_url:
-                entry.provenance_url = resolved.provenance_url
-            if resolved.study_metadata_url and not entry.study_metadata_url:
-                entry.study_metadata_url = resolved.study_metadata_url
+            has_template = bool({"sidecar", "remote"} & set(resolved.source.split(",")))
+            for name in ("site_name", *_CARRIED_METADATA_FIELDS):
+                old, new = getattr(entry, name), getattr(resolved, name)
+                missing = old in (None, "") or (name == "site_name" and old == stem)
+                if new not in (None, "", old) and (missing or has_template):
+                    setattr(entry, name, new)
+                    enriched += 1
+            entry.material_group = infer_material_group_from_species(entry.species)
             if resolved.source:
                 entry.metadata_source = resolved.source
-            entry.parser_warnings.extend(resolved.warnings)
+            entry.parser_warnings.extend(text for text in resolved.warnings if text not in entry.parser_warnings)
             refreshed_entries.append(entry)
 
         if enriched:
