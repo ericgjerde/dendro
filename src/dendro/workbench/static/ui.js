@@ -226,9 +226,17 @@ export function dialog(title, content, buttons = [["Close", null]], { wide = fal
         ),
       ),
     );
+    node.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || !event.target.matches("input[type=text]")) return;
+      event.preventDefault();
+      event.target.blur(); // A field reports its value when the user leaves it.
+      node.querySelector(".dialog-buttons .primary")?.click();
+    });
     document.body.append(node);
     node.showModal();
-    if (!node.querySelector("input, select, textarea")) node.querySelector(".dialog-buttons button").focus({ preventScroll: true });
+    const first = node.querySelector("input, select, textarea");
+    if (!first) node.querySelector(".dialog-buttons button").focus({ preventScroll: true });
+    else if (first.type === "text") first.select(); // Typing replaces the proposed name.
   });
 }
 
