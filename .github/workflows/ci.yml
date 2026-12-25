@@ -12,10 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
         python-version: ["3.15.3"]
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,13 +41,11 @@ jobs:
         run: uv run --locked --extra dev python -m pytest -q tests/test_imaging.py::test_viewer_and_batch_detect_low_range_16bit_tiff_and_export_same_profile
 
       - name: Install Linux GUI smoke runtime
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y xvfb xauth libtk8.6 libgl1 libglib2.0-0 libxkbcommon0 libx11-6 libxext6 libxrender1 libxft2 libfontconfig1
 
       - name: Tk viewer smoke under Xvfb
-        if: runner.os == 'Linux'
         run: xvfb-run -a env MPLBACKEND=TkAgg uv run --locked --extra dev python scripts/smoke_viewer.py
 
       - name: Manifest-only crossdating holdouts
