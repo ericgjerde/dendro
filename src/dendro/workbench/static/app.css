@@ -98,6 +98,7 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 .choices { margin: 0; padding: 0; border: 0; display: grid; gap: 0.4rem; min-width: 0; }
 .choices legend { margin-bottom: 0.35rem; }
 .choice { display: flex; gap: 0.55rem; align-items: start; cursor: pointer; }
+.choice:has(:disabled) { cursor: default; }
 .choice > span { display: grid; }
 .choice-name { font-weight: 500; }
 .stepper { display: flex; align-items: center; gap: 0.3rem; }
@@ -218,6 +219,7 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 .verdict .badge { font-family: var(--sans); font-size: 1rem; }
 .verdict h2 { font-size: clamp(1.7rem, 1.2rem + 1.3vw, 2.5rem); font-weight: 700; line-height: 1.15; text-wrap: balance; }
 .verdict .summary { font-size: 1.14rem; line-height: 1.55; }
+.next-step .button { margin-top: 0.6rem; }
 .next-step { width: 100%; max-width: 46rem; margin-top: 0.4rem; padding: 0.8rem 1rem; border-left: 4px solid var(--accent); background: var(--accent-wash); font-family: var(--sans); }
 .figures { display: flex; flex-wrap: wrap; gap: 0.6rem 2.6rem; margin-top: 0.6rem; font-family: var(--sans); }
 .figures dt { color: var(--ink-soft); font-size: 0.92rem; }
@@ -230,6 +232,8 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 .charts h3:not(:first-child) { margin-top: 1rem; }
 .chart-place { min-height: 4rem; padding: 0.6rem 0.4rem 0.3rem; border: 1px solid var(--line); border-radius: var(--edge); background: var(--surface); }
 .chart-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.relative { display: grid; gap: 0.25rem; }
+.wood::first-letter { text-transform: uppercase; }
 .years { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; font-variant-numeric: tabular-nums; }
 .working { padding: 1.2rem 0; }
 .working progress, .opening progress { width: 16rem; accent-color: var(--button); }
@@ -291,11 +295,10 @@ tbody th { font-weight: 550; }
 
 /* All timbers on one time axis */
 .building { flex: 1; max-width: none; overflow: auto; padding: 1.7rem clamp(1.2rem, 4vw, 4rem) 3rem; grid-template-columns: minmax(0, 100rem); grid-auto-rows: max-content; justify-content: center; }
-.timbers + .note { margin-top: 0.8rem; }
 .timbers th[scope="row"] { width: 11rem; }
 .timbers th[scope="row"] a { display: block; font-weight: 650; }
 .timbers td, .timbers th { padding-block: 0.7rem; }
-.timbers .time { position: relative; width: 50%; min-width: 20rem; padding-right: 3rem; }
+.timbers .time { position: relative; width: 44%; min-width: 20rem; padding-right: 3rem; }
 .timbers thead th { vertical-align: bottom; }
 .axis { position: relative; height: 1.5em; }
 .axis span { position: absolute; transform: translateX(-50%); }

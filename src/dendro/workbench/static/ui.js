@@ -141,12 +141,12 @@ export function choices(legend, name, options, value, onchange) {
 }
 
 /** A switch with its label. */
-export function check(label, checked, onchange, note = null) {
+export function check(label, checked, onchange, note = null, disabled = false) {
   const id = `check-${slug(label)}`;
   return h(
     "label",
     { class: "choice", for: id },
-    h("input", { type: "checkbox", id, checked, onchange: (event) => onchange(event.target.checked) }),
+    h("input", { type: "checkbox", id, checked, disabled, onchange: (event) => onchange(event.target.checked) }),
     h("span", {}, h("span", { class: "choice-name" }, label), note && h("span", { class: "note" }, note)),
   );
 }
@@ -260,14 +260,23 @@ document.addEventListener("pointermove", (event) => {
 export const plural = (count, one, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 export const millimeters = (value, digits = 2) => `${value.toFixed(digits)} mm`;
 
-/** The same words as `percent` in charts.py. Near 100% a number is never rounded up. */
+/** The same words as `percent` in dating.py. A probability is never rounded up to certainty. */
 export function percent(value) {
   if (value === null || value === undefined) return "not known";
-  if (value > 0.999) return "more than 99.9%";
-  if (value < 0.001) return "less than 0.1%";
-  if (value >= 0.985) return `${(Math.floor(value * 1000 + 1e-6) / 10).toFixed(1)}%`;
-  return `${(value * 100).toFixed(value < 0.0095 ? 1 : 0)}%`;
+  if (value >= 0.9995) return "over 99.9%";
+  if (value >= 0.99) return `${(Math.floor(value * 1000) / 10).toFixed(1)}%`;
+  return value < 0.01 ? "under 1%" : `${Math.floor(value * 100)}%`;
 }
+
+/** A calculation that runs. The bar does not show how much is left, because nobody can know it. */
+export const working = ({ message, seconds }) =>
+  h(
+    "section",
+    { class: "working", role: "status" },
+    h("progress", { "aria-label": "Dating" }),
+    h("p", {}, message),
+    h("p", { class: "note" }, seconds > 2 ? `${plural(Math.round(seconds), "second")} so far. You can go on working on the other pages.` : ""),
+  );
 
 export function when(text) {
   const date = new Date(text);

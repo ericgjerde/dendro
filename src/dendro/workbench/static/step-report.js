@@ -5,7 +5,7 @@ import { STEP_TITLES } from "./step-names.js";
 import { badge, button, complain, h, icon, live, plural } from "./ui.js";
 
 const FILES = [
-  ["csv", "Ring widths as a table", "A CSV file for each series, for a spreadsheet."],
+  ["csv", "Ring widths as a table", "A CSV file for each path, for a spreadsheet, and one for the average of all paths that fit together."],
   ["tucson", "Ring widths as Tucson file", "An .rwl file for dendrochronology programs such as COFECHA and CDendro."],
   ["session", "All measurements", "The session file with paths, marks and settings. It opens in this program again."],
 ];
@@ -52,7 +52,7 @@ export const reportStep = {
         FILES.map(([kind, title, text]) =>
           h("section", { class: "make" }, h("h4", {}, title), h("p", {}, text), button("Create the file", () => create(context, kind), { "aria-label": `Create the file: ${title}` }), made(files[kind])),
         ),
-        h("p", { class: "note" }, "Every file is also stored in the project folder."),
+        h("p", { class: "note" }, "The files have calendar years only when the date is certain and no ring count is in doubt. Otherwise they have ring numbers. Every file is also stored in the project folder."),
       ],
     );
     context.onupdate = () => {

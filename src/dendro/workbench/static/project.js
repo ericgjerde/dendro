@@ -105,16 +105,17 @@ export class ProjectPage {
       h(
         "div",
         { class: "sample-date" },
-        dating ? [statusBadge(dating.status, dating.label), dating.year !== null && h("p", { class: "headline" }, dating.headline), dating.stale && badge("attention", "Rings changed since then")] : badge("open", "Not dated"),
+        dating ? [statusBadge(dating.status, dating.label), dating.status !== "undated" && h("p", { class: "headline" }, dating.headline), dating.stale && badge("attention", "Rings changed since then")] : badge("open", "Not dated"),
         sample.open_points > 0 && h("p", { class: "note" }, `${plural(sample.open_points, "open point")}`),
       ),
     );
   }
 
-  woodName(code) {
-    if (!code) return "";
-    const name = this.references?.species.find((item) => item.code === code)?.name ?? code;
-    return `${name}, `;
+  /** The name of a kind of wood. A type of wood has a long name, so only its first words are shown. */
+  woodName(wood) {
+    if (!wood) return "";
+    const known = this.references?.wood.flatMap((group) => group.choices).find((item) => item.value === wood);
+    return `${(known?.name ?? wood).split(/[:,]/)[0]}, `;
   }
 
   /** A small picture of a scan. Large scans take some seconds the first time. */
@@ -305,9 +306,9 @@ export class ProjectPage {
       "footer",
       { class: "foot" },
       references &&
-        (references.count
-          ? h("p", {}, `${plural(references.count, "reference chronology", "reference chronologies")} from ${references.first_year} to ${references.last_year}, `, references.folder ? ["in ", h("span", { class: "path" }, references.folder)] : "included in the program")
-          : h("p", {}, "There are no reference chronologies in ", h("span", { class: "path" }, references.folder), ". Samples can be measured but not dated.")),
+        (references.problem
+          ? h("p", {}, `Samples can be measured but not dated. ${references.problem}`)
+          : h("p", {}, `${plural(references.count, "reference site")} from ${references.first_year} to ${references.last_year}, `, references.file ? ["from the file ", h("span", { class: "path" }, references.file)] : "included in the program", ".")),
       h("p", {}, "Project folder: ", h("span", { class: "path" }, project.folder), ". Copy this folder to make a backup."),
       h("p", {}, `${project.software}. It runs on this computer only. `, button("Stop the workbench", () => this.quit(), { kind: "small" })),
     );

@@ -89,7 +89,6 @@ export async function finish(job, onProgress = () => {}) {
     const state = await get(`/api/jobs/${job}`);
     if (state.state === "done") return state.result;
     if (state.state === "failed") throw new ApiError(500, "failed", state.message);
-    if (state.state === "unavailable") throw new ApiError(501, "unavailable", state.message);
     onProgress(state.message, state.seconds);
     await new Promise((resolve) => setTimeout(resolve, wait));
   }

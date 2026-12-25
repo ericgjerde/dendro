@@ -1,8 +1,17 @@
-// Step 5: two paths of one tree must show the same rings.
+// Step 5: two paths of one tree must show the same rings. The dating engine compares them.
 
 import { Chart, badge, button, h, iconButton, live, notice, plural } from "./ui.js";
 
 const measured = (store) => store.session.paths.filter((path) => path.boundaries.length > 1);
+
+/** State and words for one comparison, from the most to the least urgent. */
+const VERDICTS = [
+  [(item) => item.status === "unmatched", "attention", "No match"],
+  [(item) => item.status === "differ", "attention", "Counts differ"],
+  [(item) => item.status === "agree" && item.open, "attention", "Ends differ"],
+  [(item) => item.status === "unclear", "unsure", "Not certain"],
+  [(item) => item.status === "agree", "done", "Same count"],
+];
 
 export const compareStep = {
   key: "compare",
@@ -11,8 +20,8 @@ export const compareStep = {
   state({ store }) {
     if (measured(store).length < 2) return ["none", "Needs two paths"];
     const { comparisons } = store.description;
-    if (!comparisons.length) return ["open", "Not ready"];
-    return comparisons.every((item) => item.agrees) ? ["done", "Same count"] : ["attention", "Counts differ"];
+    const found = VERDICTS.find(([fits]) => comparisons.some(fits));
+    return found ? found.slice(1) : ["open", "Not ready"];
   },
 
   page(context) {
@@ -24,32 +33,24 @@ export const compareStep = {
     context.closing.push(() => (pair.close(), shifts.close()));
 
     const current = () => store.description.comparisons[context.pairIndex] ?? store.description.comparisons[0];
-    const shift = () => context.shift ?? current()?.best_offset ?? 0;
-    const name = (id) => store.path(id)?.name ?? id;
+    const shift = () => context.shift ?? current()?.offset ?? 0;
     const move = (value) => {
       context.shift = value;
       context.update();
     };
 
     const text = live(
-      () => [store.description.comparisons, measured(store).length, context.pairIndex],
+      () => [store.description.comparisons, store.description.combined, measured(store).length, context.pairIndex],
       () => {
+        const { comparisons, combined } = store.description;
         const item = current();
-        if (!item) {
-          return notice(
-            "info",
-            measured(store).length < 2
-              ? "Measure a second path on this sample. Two paths that show the same rings are the best check of a ring count. "
-              : "Set the scale and mark the rings on both paths first. ",
-            h("a", { href: context.link(measured(store).length < 2 ? "path" : "rings") }, measured(store).length < 2 ? "Go to Path" : "Go to Rings"),
-          );
-        }
+        if (!item) return nothing(context);
         return [
-          store.description.comparisons.length > 1 &&
+          comparisons.length > 1 &&
             h(
               "div",
               { class: "segments", role: "group", "aria-label": "Two paths" },
-              store.description.comparisons.map((other, index) =>
+              comparisons.map((other, index) =>
                 h(
                   "button",
                   {
@@ -60,32 +61,19 @@ export const compareStep = {
                       move(null);
                     },
                   },
-                  `${name(other.a)} and ${name(other.b)}`,
+                  `${name(store, other.first)} and ${name(store, other.second)}`,
                 ),
               ),
             ),
           h(
             "section",
             { class: "verdict" },
-            item.agrees ? badge("done", "Same ring count") : badge("attention", item.correlation === null ? "Not enough rings" : "Look again"),
+            badge(...VERDICTS.find(([fits]) => fits(item)).slice(1)),
             h("p", { class: "summary" }, item.text),
-            item.steps.length > 0 &&
-              h(
-                "ul",
-                { class: "links" },
-                item.steps.flatMap((step) =>
-                  [item.a, item.b].map((id, index) => {
-                    const [from, to] = index ? step.rings_b : step.rings_a;
-                    const series = store.description.paths[id].series.at(-1);
-                    const more = step.more_on === "b" ? item.b : item.a;
-                    const why = id === more
-                      ? `The other path has ${plural(step.count, "ring")} less near here. Look for a false mark.`
-                      : `The other path has ${plural(step.count, "ring")} more near here. Look for a missed ring or an absent one.`;
-                    return h("li", {}, h("a", { href: context.link("rings", { series: series.key, from, to, why }) }, `Look at rings ${from} to ${to} of path ${name(id)}`));
-                  }),
-                ),
-              ),
+            places(context, item),
           ),
+          h("p", {}, countText(combined, comparisons)),
+          notCompared(combined),
         ];
       },
     );
@@ -94,23 +82,24 @@ export const compareStep = {
       () => [context.shift, current()],
       () => {
         const item = current();
-        if (!item?.offsets.length) return [];
+        if (!item?.shifts.length) return [];
         const now = shift();
-        const [first, last] = [item.offsets[0].offset, item.offsets.at(-1).offset];
-        const at = item.offsets.find((offset) => offset.offset === now);
+        const [first, last] = [item.shifts[0].offset, item.shifts.at(-1).offset];
+        const at = item.shifts.find((row) => row.offset === now);
+        const [a, b] = [name(store, item.first), name(store, item.second)];
         const end =
           now === 0
-            ? `Path ${name(item.b)} ends at the same ring as path ${name(item.a)}`
-            : `Path ${name(item.b)} ends ${plural(Math.abs(now), "ring")} ${now > 0 ? "later" : "earlier"} than path ${name(item.a)}`;
+            ? `Path ${b} ends at the same ring as path ${a}`
+            : `Path ${b} ends ${plural(Math.abs(now), "ring")} ${now > 0 ? "later" : "earlier"} than path ${a}`;
         return h(
           "div",
           { class: "chart-tools" },
           h(
             "div",
-            { class: "group", role: "group", "aria-label": `Shift path ${name(item.b)}` },
+            { class: "group", role: "group", "aria-label": `Shift path ${b}` },
             iconButton("minus", "One ring earlier", () => move(Math.max(first, now - 1)), { disabled: now <= first }),
             iconButton("plus", "One ring later", () => move(Math.min(last, now + 1)), { disabled: now >= last }),
-            button("Best fit", () => move(null), { kind: "plain", disabled: context.shift === null }),
+            button("Back to the match", () => move(null), { kind: "plain", disabled: context.shift === null }),
           ),
           h("p", { "aria-live": "polite" }, h("strong", {}, `${end}. `), at && `r = ${at.correlation.toFixed(2)}, t = ${at.t.toFixed(1)}, ${plural(at.overlap, "shared ring")}.`),
         );
@@ -128,21 +117,21 @@ export const compareStep = {
       h(
         "p",
         { class: "note" },
-        "r is the correlation of the year-to-year changes: 1 is a perfect match and 0 is no match. t also counts the shared rings. Two paths of one tree usually give a t far above 3.5.",
+        "r is the correlation of the year-to-year changes: 1 is a perfect match and 0 is no match. t also counts the shared rings. These values allow no missing or false ring. The sentence above does, so it can also match paths with a low r.",
       ),
     );
 
     context.onupdate = () => {
       const item = current();
-      const usable = Boolean(item?.offsets.length);
+      const usable = Boolean(item?.shifts.length);
       charts.hidden = !usable;
       text.update();
       controls.update();
       if (!usable) return;
       // The revision makes the address new after each saved change.
-      const query = `a=${item.a}&b=${item.b}&shift=${shift()}&revision=${store.revision}`;
+      const query = `first=${item.first}&second=${item.second}&shift=${shift()}&revision=${store.revision}`;
       pair.show(`/api/samples/${store.id}/chart/pair?${query}`);
-      shifts.show(`/api/samples/${store.id}/chart/shifts?${query}`);
+      shifts.show(`/api/samples/${store.id}/chart/shifts?${query}&middle=${item.offset ?? 0}`);
     };
 
     return [
@@ -153,3 +142,57 @@ export const compareStep = {
     ];
   },
 };
+
+const name = (store, key) => store.description.combined.series.find((item) => item.key === key).name;
+
+function nothing(context) {
+  const { store } = context;
+  const few = measured(store).length < 2;
+  const { combined } = store.description;
+  return [
+    notice(
+      "info",
+      few
+        ? "Measure a second path on this sample. Two paths that show the same rings are the best check of a ring count. "
+        : combined
+          ? "Two paths with at least 20 measured rings each are needed. "
+          : "Set the scale and mark the rings on both paths first. ",
+      h("a", { href: context.link(few ? "path" : combined ? "rings" : "scale") }, few ? "Go to Path" : combined ? "Go to Rings" : "Go to Scale"),
+    ),
+    !few && combined && notCompared(combined),
+  ];
+}
+
+/** Links to the rings that a person should look at, on both paths. */
+function places(context, item) {
+  const { store } = context;
+  const link = (key, [from, to], why) =>
+    h("li", {}, h("a", { href: context.link("rings", { series: key, from, to, why }) }, `Look at rings ${from} to ${to} of path ${name(store, key)}`));
+  const list = item.differences.flatMap(({ longer, longer_rings: more, shorter, shorter_rings: fewer }) => [
+    link(longer, more, `Path ${name(store, shorter)} has one ring less near here. Look for a mark that is not a ring boundary.`),
+    link(shorter, fewer, `Path ${name(store, longer)} has one ring more near here. Look for a ring without a mark, or an absent ring.`),
+  ]);
+  if (item.open && item.offset) {
+    const [early, late] = item.offset < 0 ? [item.second, item.first] : [item.first, item.second];
+    const why = `Path ${name(store, early)} ends ${plural(Math.abs(item.offset), "ring")} before path ${name(store, late)}. If both paths reach the same outer edge, one of them has a wrong count here.`;
+    for (const key of [early, late]) {
+      const { rings } = store.description.combined.series.find((series) => series.key === key);
+      list.push(link(key, [Math.max(1, rings - 9), rings], why));
+    }
+  }
+  return list.length > 0 && h("ul", { class: "links" }, list);
+}
+
+/** What the comparison means for the date. */
+function countText({ ring_count: count }, comparisons) {
+  if (count === "verified") return "The ring count of this sample is confirmed on two paths.";
+  if (count === "automatic") return "The ring count of this sample is not confirmed yet, because nobody checked every ring of these paths.";
+  if (comparisons.every((item) => item.status === "agree")) return "The ring count is not confirmed for the last rings, because only one path reaches them.";
+  return "The ring count of this sample is not confirmed yet.";
+}
+
+/** Paths that the program could not compare. */
+const notCompared = (combined) =>
+  combined.series
+    .filter((item) => ["gap", "short", "flat"].includes(item.role))
+    .map((item) => h("p", { class: "note" }, `Path ${item.name}: ${item.note}.`));

@@ -16,9 +16,9 @@
 .chart .missing { fill: var(--chart-ink-soft); opacity: 0.16; }
 .chart .range { fill: var(--chart-1); opacity: 0.12; }
 .chart .bar { fill: var(--chart-1); opacity: 0.55; }
-.chart .bar.best, .chart .bar.for { opacity: 1; }
-.chart .bar.against { fill: url(#against); opacity: 1; }
-.chart .against-fill { fill: var(--chart-surface); }
-.chart .against-stripe { fill: var(--chart-2); }
+.chart .bar.best { opacity: 1; }
+.chart .weak { fill: url(#weak); }
+.chart .weak-stripe { fill: var(--chart-ink-soft); opacity: 0.45; }
+.chart .weak-name { font-style: italic; }
 .chart .hit { fill: transparent; }
 .chart .hit:hover { fill: var(--chart-ink-soft); fill-opacity: 0.14; }
