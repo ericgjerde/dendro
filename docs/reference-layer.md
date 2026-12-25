@@ -1,6 +1,6 @@
 # Reference layer
 
-**Checked 25 December 2026 · manifest format 5 · 151 masters**
+**Checked 25 December 2026 · manifest format 5 · 149 masters**
 
 The reference layer downloads tree-ring files from NOAA, reads them and builds the [reference manifest](../data/reference/.dendro-reference-manifest.json). The matcher dates samples against this manifest, so a wrong year, width or site name here can cause a wrong date later. The layer has one rule: it reads a value exactly, or it reports a problem. It never guesses in silence.
 
@@ -24,7 +24,7 @@ Each fact comes from the first source that has it: the NOAA template next to the
 | Species | `Tree_Species_Code`. If the title and the data file agree on another code, that code is used. |
 | Measurement type | One source that names density, earlywood, latewood or blue intensity is enough to exclude the file. No single field is reliable. |
 
-If two sources disagree, `parser_warnings` in the manifest entry says so. This covers the species, the state, a position that differs by more than 0.25° and an elevation that differs by more than 100 m. The live manifest has a position for all 151 references and an elevation for 136. NOAA gives no elevation for the other 15.
+If two sources disagree, `parser_warnings` in the manifest entry says so. This covers the species, the state, a position that differs by more than 0.25° and an elevation that differs by more than 100 m. The live manifest has a position for all 149 references and an elevation for 134. NOAA gives no elevation for the other 15.
 
 ### The site name shows which references are independent
 
@@ -51,7 +51,7 @@ The rule has limits. It cannot see a copy that is shorter than 30 to 39 years, a
 
 ### Effect on the internal benchmarks
 
-We ran each benchmark with the old and the new names, on one computer with the same matcher. The masters are equal in both runs. No run has a wrong recommendation.
+We ran each benchmark with the old and the new names, on one computer with the same matcher. The masters are equal in both runs. They are the 151 masters from before ME015 and ME041 were excluded. No run has a wrong recommendation.
 
 | Benchmark | Result | 124 families | 119 families |
 | --- | --- | ---: | ---: |
@@ -168,10 +168,14 @@ A new manifest gets a new fingerprint. The external replays do not use it: each 
 
 ## Known problems in NOAA's files
 
-We keep the raw values and give a warning. The masters use the relative change from year to year, so a constant unit error in a series has no effect on them.
+We keep the raw values and give a warning. The masters use the relative change from year to year, so a constant unit error in a series has no effect on them. Two files are excluded from the manifest, because their content is wrong. The [list of archive errors](archive-errors.md) has the evidence.
 
 | Files | Problem |
 | --- | --- |
+| ME015 | Excluded. The file is labelled as ring width but holds a density. |
+| ME041 | Excluded. Its years are one too late: 19 of 21 other cedar sites fit best one year earlier. |
+| NH006 | Before about 1665 its years are three too late. The later rings are right. |
+| MA012 phd6a, phd6b, phd7 | Their years are 74 too early. |
 | ME033, ME034, ME035 | The marker says 0.01 mm, but the widths are in 0.001 mm. NOAA corrected this in June 2026. |
 | MA023 ACU04A, MA028 MBL20A, MA033 UTF18A, MA034 WHD17C, ME040 SAC15B, SAC22B and SAC23A, ME041 TLH17B | The unit changes at a break in the core. The median width before the break is 6 to 20 times the one after it. In other broken cores it is at most 3 times. |
 | MA003, MA004, MA012, ME005, ME010, NY018, NY028, VT012 | The years in the header differ from the ring years. The ring years are used. |

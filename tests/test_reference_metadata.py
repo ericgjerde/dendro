@@ -381,7 +381,7 @@ def test_tracked_manifest_has_positions_and_one_family_for_each_place():
 
     index = ChronologyIndex()
     index.load_manifest(Path(__file__).parents[1] / "data/reference/.dendro-reference-manifest.json")
-    assert len(index) == 151
+    assert len(index) == 149
     for entry in index.entries:
         assert 40.4 < entry.latitude < 47.5 and -79.8 < entry.longitude < -66.9, entry.site_id
     # The matcher needs two families. Collections from one place must not count as two.

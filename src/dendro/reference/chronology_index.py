@@ -23,6 +23,7 @@ from ..crossdating.detrend import (
 from ..materials.catalog import infer_material_group_from_species
 from .curated import CuratedChronology, parse_curated_chronology_file
 from .metadata import (
+    AUDITED_DATING_ERRORS,
     AUDITED_SITE_NAMES,
     AUDITED_STATE_CORRECTIONS,
     ReferenceMetadata,
@@ -450,7 +451,7 @@ class ChronologyIndex:
             if filepath.suffix.lower() in {".rwl", ".crn"}:
                 file_type = filepath.suffix[1:].lower()
                 resolved = resolve_reference_metadata(filepath, file_type, allow_remote=allow_remote_metadata)
-                channel = excluded_rwl_channel(digest, resolved.parameter_keywords)
+                channel = excluded_rwl_channel(digest, resolved.parameter_keywords) or AUDITED_DATING_ERRORS.get(digest, "")
                 # Without a template, the file header may not show what an earlier template did.
                 has_template = {"sidecar", "remote"} & set(resolved.source.split(","))
                 if unchanged and not has_template:
@@ -947,7 +948,7 @@ class ChronologyIndex:
                 # Offline v3 snapshots can lack both raw headers and sidecars.
                 path = self._relative_or_original_path(entry.filepath, self.data_dir)
                 digest = self._source_fingerprints.get(path, "")
-                if channel := excluded_rwl_channel(digest):
+                if channel := excluded_rwl_channel(digest) or AUDITED_DATING_ERRORS.get(digest, ""):
                     self.excluded_channels[path] = channel
                     continue
                 entry.state = AUDITED_STATE_CORRECTIONS.get(digest, entry.state)

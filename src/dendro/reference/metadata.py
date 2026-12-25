@@ -112,12 +112,19 @@ _AUDITED_CHANNELS = {
     "2154a47ae694eb7adb85a37a94e65da9d92908bedf476762354625ff95e9af84": "latewood width",  # ME010L
     "6861f31ac06711bf6d79097e6427880477c3d7e287f75b68f0309421259f0ac2": "minimum density",  # ME010N
     "9a131c0b066f582739b2c08f8bacf5f5198408035fa13e07abcbbc9fdf810009": "maximum density",  # ME010X
+    # ME015. NOAA labels it "total ring width". It runs against earlywood plus latewood width of the same trees.
+    "d51f772ac8b74ca9c0c01062f566b792e513368f7123ee630b72e04d5f32fd74": "density, labelled as ring width",
     "b1771b378a268e564db100f3aecc2be275b065e0d7b06adcedadf784eceba34f": "earlywood density",  # ME015E
     "91ccb94f119e455dfaf97a6fa0909cbc3d673e0fd32f74dd0d05633747e3de95": "latewood width",  # ME015L
     "63ffdb865b97cffe3b7285c6d9ad07f7c47c4207a423b071a98447ba7110fe11": "minimum density",  # ME015N
     "7a1f621a82ad175cb1021ddac3a52d1e6d508b9aeefe1568a454e0e3c57d6e0e": "maximum density",  # ME015X
     "757e13456627b7dff6573e41e7e94452bd6b9a4afa6803aee4702d0dd147e2d0": "earlywood width",  # ME037E
     "b30f92f0b56ee7b03d98219381ca29f1257db3555b6aed5f6e474d5c24f194ab": "latewood width",  # ME037L
+}
+# Files whose published years are wrong. docs/archive-errors.md has the evidence.
+AUDITED_DATING_ERRORS = {
+    # ME041. 19 of 21 independent cedar sites match best one year earlier.
+    "89fb087ee3478b2057cb988692604564655b034e6dd0d420a794b6ca256927be": "its years are one too late",
 }
 
 

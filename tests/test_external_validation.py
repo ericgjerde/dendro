@@ -225,7 +225,10 @@ def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
             frozen, name = corrected[entry.site_id]
             assert entry.site_name == frozen
             entry.site_name = name
-    assert migrated.entries == current.entries and migrated.excluded_channels == current.excluded_channels
+    # It also leaves out two files with wrong content, which the frozen study still has.
+    errors = {"me/me015.rwl": "density, labelled as ring width", "me/me041.rwl": "its years are one too late"}
+    assert migrated.excluded_channels == current.excluded_channels | errors
+    assert migrated.entries == [e for e in current.entries if e.site_id not in ("ME015", "ME041")]
     assert current.fingerprint != original.fingerprint
     assert not current.skipped_files
     with (study.ROOT / "docs/resources/reference-sources.csv").open() as stream:

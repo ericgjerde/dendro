@@ -4,7 +4,7 @@
 
 Start with the [34 collections considered](resources/external-collections.csv), [165 reference files](resources/reference-sources.csv) or [coverage by taxon code](resources/taxon-coverage.csv). These tables link the measurements to the [published results](external-validation.md). The December 13 study is complete. Its 1,634 measurements are now regression cases. Keep future test projects separate from calibration data and the reference bank.
 
-The [21 December correction and rerun](validation/external-v2/README.md) fixed the three metadata issues below. The active index contains 151 whole-ring masters. Since 25 December it also has positions, more elevations and corrected site names. See the [reference layer](reference-layer.md). The master values did not change. The source inventory and its first-choice counts describe v1 so the original decisions remain auditable.
+The [21 December correction and rerun](validation/external-v2/README.md) fixed the three metadata issues below. It left 151 whole-ring masters. Since 25 December the active index also has positions, more elevations and corrected site names, and two of these masters are excluded because their files are wrong. See the [reference layer](reference-layer.md). The values of the other 149 masters did not change. The source inventory and its first-choice counts describe v1 so the original decisions remain auditable.
 
 ## What is saved
 

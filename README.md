@@ -8,7 +8,7 @@ Read the [external test on 1,634 new samples](docs/external-validation.md), [int
 
 ## Start with the offline example
 
-Use CPython 3.15 on macOS or Linux and [uv](https://docs.astral.sh/uv/). Run from the repository root. The tracked snapshot contains 151 precomputed whole-ring Northeast masters. The original 165-file snapshot remains available for historical replay. A fresh clone can run this example without downloading any tree-ring data.
+Use CPython 3.15 on macOS or Linux and [uv](https://docs.astral.sh/uv/). Run from the repository root. The tracked snapshot contains 149 precomputed whole-ring Northeast masters. The original 165-file snapshot remains available for historical replay. A fresh clone can run this example without downloading any tree-ring data.
 
 ```sh
 uv sync --locked --extra dev
