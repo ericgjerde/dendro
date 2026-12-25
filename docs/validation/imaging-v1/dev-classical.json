@@ -1,0 +1,1160 @@
+{
+ "all": {
+  "all sources @stored": {
+   "radii": 810,
+   "images": 340,
+   "trees": 99,
+   "annotated": 21746,
+   "detected": 21588,
+   "correct": 17940,
+   "missed": 3806,
+   "false": 3648,
+   "width_pairs": 14318,
+   "recall": 0.825,
+   "precision": 0.831,
+   "errors_per_100": 34.2776,
+   "net_count_error": -0.1951,
+   "abs_net_count_error": 4.5309,
+   "zero_errors": 0.1037,
+   "at_most_one": 0.2235,
+   "wide_errors_per_100": 26.7911,
+   "wide_zero_errors": 0.1272,
+   "wide_at_most_one": 0.2753,
+   "width_error_mm": 0.2138,
+   "width_error_median_rel": 0.0319,
+   "offset_median_px": 1.2205,
+   "interval_95": {
+    "recall": [
+     0.8007,
+     0.8472
+    ],
+    "precision": [
+     0.7965,
+     0.8597
+    ],
+    "errors_per_100": [
+     29.8477,
+     39.4467
+    ],
+    "wide_errors_per_100": [
+     23.0726,
+     31.2593
+    ],
+    "zero_errors": [
+     0.0564,
+     0.1516
+    ],
+    "at_most_one": [
+     0.1426,
+     0.2957
+    ]
+   }
+  }
+ },
+ "source": {
+  "hardwood @stored": {
+   "radii": 259,
+   "images": 259,
+   "trees": 70,
+   "annotated": 9828,
+   "detected": 10706,
+   "correct": 7831,
+   "missed": 1997,
+   "false": 2875,
+   "width_pairs": 5566,
+   "recall": 0.7968,
+   "precision": 0.7315,
+   "errors_per_100": 49.5726,
+   "net_count_error": 3.39,
+   "abs_net_count_error": 8.9498,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 39.6927,
+   "wide_zero_errors": 0.0039,
+   "wide_at_most_one": 0.0116,
+   "width_error_mm": 0.2679,
+   "width_error_median_rel": 0.0576,
+   "offset_median_px": 1.475,
+   "interval_95": {
+    "recall": [
+     0.7751,
+     0.8184
+    ],
+    "precision": [
+     0.6916,
+     0.7665
+    ],
+    "errors_per_100": [
+     44.074,
+     56.3995
+    ],
+    "wide_errors_per_100": [
+     34.9175,
+     45.6972
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "spruce @1200": {
+   "radii": 87,
+   "images": 23,
+   "trees": 13,
+   "annotated": 3715,
+   "detected": 3152,
+   "correct": 2904,
+   "missed": 811,
+   "false": 248,
+   "width_pairs": 2444,
+   "recall": 0.7817,
+   "precision": 0.9213,
+   "errors_per_100": 28.5061,
+   "net_count_error": -6.4713,
+   "abs_net_count_error": 7.2299,
+   "zero_errors": 0.092,
+   "at_most_one": 0.2414,
+   "wide_errors_per_100": 22.5303,
+   "wide_zero_errors": 0.1034,
+   "wide_at_most_one": 0.2529,
+   "width_error_mm": 0.0243,
+   "width_error_median_rel": 0.0309,
+   "offset_median_px": 0.7871,
+   "interval_95": {
+    "recall": [
+     0.7068,
+     0.8542
+    ],
+    "precision": [
+     0.8725,
+     0.9564
+    ],
+    "errors_per_100": [
+     19.0825,
+     38.4915
+    ],
+    "wide_errors_per_100": [
+     15.9241,
+     29.4352
+    ],
+    "zero_errors": [
+     0.0222,
+     0.1867
+    ],
+    "at_most_one": [
+     0.0933,
+     0.4023
+    ]
+   }
+  },
+  "spruce @300": {
+   "radii": 87,
+   "images": 23,
+   "trees": 13,
+   "annotated": 3668,
+   "detected": 1471,
+   "correct": 1402,
+   "missed": 2266,
+   "false": 69,
+   "width_pairs": 680,
+   "recall": 0.3822,
+   "precision": 0.9531,
+   "errors_per_100": 63.6587,
+   "net_count_error": -25.2529,
+   "abs_net_count_error": 25.3448,
+   "zero_errors": 0.1609,
+   "at_most_one": 0.2529,
+   "wide_errors_per_100": 62.3501,
+   "wide_zero_errors": 0.1609,
+   "wide_at_most_one": 0.2644,
+   "width_error_mm": 0.0516,
+   "width_error_median_rel": 0.0412,
+   "offset_median_px": 0.5797,
+   "interval_95": {
+    "recall": [
+     0.2887,
+     0.4804
+    ],
+    "precision": [
+     0.9114,
+     0.9764
+    ],
+    "errors_per_100": [
+     53.6668,
+     73.5358
+    ],
+    "wide_errors_per_100": [
+     52.4696,
+     71.7767
+    ],
+    "zero_errors": [
+     0.0222,
+     0.3218
+    ],
+    "at_most_one": [
+     0.0385,
+     0.4762
+    ]
+   }
+  },
+  "spruce @600": {
+   "radii": 87,
+   "images": 23,
+   "trees": 13,
+   "annotated": 3703,
+   "detected": 2509,
+   "correct": 2329,
+   "missed": 1374,
+   "false": 180,
+   "width_pairs": 1731,
+   "recall": 0.6289,
+   "precision": 0.9283,
+   "errors_per_100": 41.966,
+   "net_count_error": -13.7241,
+   "abs_net_count_error": 14.069,
+   "zero_errors": 0.1724,
+   "at_most_one": 0.2529,
+   "wide_errors_per_100": 37.105,
+   "wide_zero_errors": 0.1724,
+   "wide_at_most_one": 0.2644,
+   "width_error_mm": 0.0314,
+   "width_error_median_rel": 0.0366,
+   "offset_median_px": 0.6351,
+   "interval_95": {
+    "recall": [
+     0.5083,
+     0.7351
+    ],
+    "precision": [
+     0.871,
+     0.9656
+    ],
+    "errors_per_100": [
+     29.72,
+     56.2394
+    ],
+    "wide_errors_per_100": [
+     27.2101,
+     48.4854
+    ],
+    "zero_errors": [
+     0.0579,
+     0.2929
+    ],
+    "at_most_one": [
+     0.0752,
+     0.4368
+    ]
+   }
+  },
+  "spruce @stored": {
+   "radii": 87,
+   "images": 23,
+   "trees": 13,
+   "annotated": 3715,
+   "detected": 3099,
+   "correct": 2844,
+   "missed": 871,
+   "false": 255,
+   "width_pairs": 2373,
+   "recall": 0.7655,
+   "precision": 0.9177,
+   "errors_per_100": 30.3096,
+   "net_count_error": -7.0805,
+   "abs_net_count_error": 7.7471,
+   "zero_errors": 0.1149,
+   "at_most_one": 0.2414,
+   "wide_errors_per_100": 23.6339,
+   "wide_zero_errors": 0.1149,
+   "wide_at_most_one": 0.2529,
+   "width_error_mm": 0.0242,
+   "width_error_median_rel": 0.0306,
+   "offset_median_px": 2.1243,
+   "interval_95": {
+    "recall": [
+     0.6809,
+     0.8459
+    ],
+    "precision": [
+     0.8717,
+     0.9523
+    ],
+    "errors_per_100": [
+     20.2684,
+     40.765
+    ],
+    "wide_errors_per_100": [
+     16.4195,
+     31.2263
+    ],
+    "zero_errors": [
+     0.029,
+     0.2222
+    ],
+    "at_most_one": [
+     0.0889,
+     0.3978
+    ]
+   }
+  },
+  "urudendro1 @stored": {
+   "radii": 248,
+   "images": 31,
+   "trees": 7,
+   "annotated": 4002,
+   "detected": 3694,
+   "correct": 3487,
+   "missed": 515,
+   "false": 207,
+   "width_pairs": 3094,
+   "recall": 0.8713,
+   "precision": 0.944,
+   "errors_per_100": 18.041,
+   "net_count_error": -1.2419,
+   "abs_net_count_error": 1.4274,
+   "zero_errors": 0.2177,
+   "at_most_one": 0.4395,
+   "wide_errors_per_100": 12.7686,
+   "wide_zero_errors": 0.25,
+   "wide_at_most_one": 0.5081,
+   "width_error_mm": 0.2432,
+   "width_error_median_rel": 0.0204,
+   "offset_median_px": 0.8857,
+   "interval_95": {
+    "recall": [
+     0.8289,
+     0.9142
+    ],
+    "precision": [
+     0.9219,
+     0.9679
+    ],
+    "errors_per_100": [
+     11.7625,
+     23.8469
+    ],
+    "wide_errors_per_100": [
+     8.0005,
+     18.5416
+    ],
+    "zero_errors": [
+     0.1048,
+     0.3358
+    ],
+    "at_most_one": [
+     0.282,
+     0.5679
+    ]
+   }
+  },
+  "urudendro2 @stored": {
+   "radii": 216,
+   "images": 27,
+   "trees": 9,
+   "annotated": 4201,
+   "detected": 4089,
+   "correct": 3778,
+   "missed": 423,
+   "false": 311,
+   "width_pairs": 3285,
+   "recall": 0.8993,
+   "precision": 0.9239,
+   "errors_per_100": 17.472,
+   "net_count_error": -0.5185,
+   "abs_net_count_error": 1.5,
+   "zero_errors": 0.0926,
+   "at_most_one": 0.2361,
+   "wide_errors_per_100": 12.7589,
+   "wide_zero_errors": 0.1389,
+   "wide_at_most_one": 0.3333,
+   "width_error_mm": 0.2313,
+   "width_error_median_rel": 0.0208,
+   "offset_median_px": 0.8041,
+   "interval_95": {
+    "recall": [
+     0.8784,
+     0.9193
+    ],
+    "precision": [
+     0.906,
+     0.9405
+    ],
+    "errors_per_100": [
+     14.1118,
+     21.0735
+    ],
+    "wide_errors_per_100": [
+     10.646,
+     14.9728
+    ],
+    "zero_errors": [
+     0.0509,
+     0.1343
+    ],
+    "at_most_one": [
+     0.1435,
+     0.3241
+    ]
+   }
+  }
+ },
+ "wood": {
+  "conifer": {
+   "radii": 551,
+   "images": 81,
+   "trees": 29,
+   "annotated": 11918,
+   "detected": 10882,
+   "correct": 10109,
+   "missed": 1809,
+   "false": 773,
+   "width_pairs": 8752,
+   "recall": 0.8482,
+   "precision": 0.929,
+   "errors_per_100": 21.6647,
+   "net_count_error": -1.8802,
+   "abs_net_count_error": 2.4537,
+   "zero_errors": 0.1525,
+   "at_most_one": 0.3285,
+   "wide_errors_per_100": 16.152,
+   "wide_zero_errors": 0.1851,
+   "wide_at_most_one": 0.3993,
+   "width_error_mm": 0.1794,
+   "width_error_median_rel": 0.0228,
+   "offset_median_px": 1.0438,
+   "interval_95": {
+    "recall": [
+     0.8076,
+     0.8803
+    ],
+    "precision": [
+     0.9121,
+     0.9443
+    ],
+    "errors_per_100": [
+     17.5058,
+     26.7308
+    ],
+    "wide_errors_per_100": [
+     13.0148,
+     20.0096
+    ],
+    "zero_errors": [
+     0.0909,
+     0.2149
+    ],
+    "at_most_one": [
+     0.2317,
+     0.4092
+    ]
+   }
+  },
+  "diffuse-porous": {
+   "radii": 115,
+   "images": 115,
+   "trees": 32,
+   "annotated": 3928,
+   "detected": 4432,
+   "correct": 3023,
+   "missed": 905,
+   "false": 1409,
+   "width_pairs": 2013,
+   "recall": 0.7696,
+   "precision": 0.6821,
+   "errors_per_100": 58.9104,
+   "net_count_error": 4.3826,
+   "abs_net_count_error": 9.4261,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 47.5305,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2986,
+   "width_error_median_rel": 0.054,
+   "offset_median_px": 1.6491,
+   "interval_95": {
+    "recall": [
+     0.7398,
+     0.799
+    ],
+    "precision": [
+     0.6243,
+     0.7424
+    ],
+    "errors_per_100": [
+     49.5767,
+     69.7035
+    ],
+    "wide_errors_per_100": [
+     38.9926,
+     57.209
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "ring-porous": {
+   "radii": 92,
+   "images": 92,
+   "trees": 25,
+   "annotated": 4249,
+   "detected": 4439,
+   "correct": 3576,
+   "missed": 673,
+   "false": 863,
+   "width_pairs": 2767,
+   "recall": 0.8416,
+   "precision": 0.8056,
+   "errors_per_100": 36.1497,
+   "net_count_error": 2.0652,
+   "abs_net_count_error": 9.0435,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 28.6891,
+   "wide_zero_errors": 0.0109,
+   "wide_at_most_one": 0.0326,
+   "width_error_mm": 0.2391,
+   "width_error_median_rel": 0.0603,
+   "offset_median_px": 1.326,
+   "interval_95": {
+    "recall": [
+     0.8042,
+     0.8791
+    ],
+    "precision": [
+     0.7534,
+     0.854
+    ],
+    "errors_per_100": [
+     29.6656,
+     43.4755
+    ],
+    "wide_errors_per_100": [
+     23.0382,
+     34.9807
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "semi-ring-porous": {
+   "radii": 52,
+   "images": 52,
+   "trees": 13,
+   "annotated": 1651,
+   "detected": 1835,
+   "correct": 1232,
+   "missed": 419,
+   "false": 603,
+   "width_pairs": 786,
+   "recall": 0.7462,
+   "precision": 0.6714,
+   "errors_per_100": 61.9019,
+   "net_count_error": 3.5385,
+   "abs_net_count_error": 7.7308,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 49.364,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2901,
+   "width_error_median_rel": 0.0554,
+   "offset_median_px": 1.5978,
+   "interval_95": {
+    "recall": [
+     0.6987,
+     0.7898
+    ],
+    "precision": [
+     0.5906,
+     0.7447
+    ],
+    "errors_per_100": [
+     49.7961,
+     77.4408
+    ],
+    "wide_errors_per_100": [
+     38.738,
+     62.7072
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "species": {
+  "Acer saccharinum": {
+   "radii": 24,
+   "images": 24,
+   "trees": 6,
+   "annotated": 721,
+   "detected": 902,
+   "correct": 547,
+   "missed": 174,
+   "false": 355,
+   "width_pairs": 344,
+   "recall": 0.7587,
+   "precision": 0.6064,
+   "errors_per_100": 73.3703,
+   "net_count_error": 7.5417,
+   "abs_net_count_error": 10.7083,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 60.749,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.3377,
+   "width_error_median_rel": 0.0581,
+   "offset_median_px": 1.7809,
+   "interval_95": {
+    "recall": [
+     0.7175,
+     0.8154
+    ],
+    "precision": [
+     0.4895,
+     0.7316
+    ],
+    "errors_per_100": [
+     50.5508,
+     103.1826
+    ],
+    "wide_errors_per_100": [
+     41.6171,
+     87.377
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Acer saccharum": {
+   "radii": 28,
+   "images": 28,
+   "trees": 7,
+   "annotated": 873,
+   "detected": 1210,
+   "correct": 724,
+   "missed": 149,
+   "false": 486,
+   "width_pairs": 460,
+   "recall": 0.8293,
+   "precision": 0.5983,
+   "errors_per_100": 72.7377,
+   "net_count_error": 12.0357,
+   "abs_net_count_error": 13.4643,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 60.5956,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2936,
+   "width_error_median_rel": 0.0638,
+   "offset_median_px": 1.6196,
+   "interval_95": {
+    "recall": [
+     0.781,
+     0.8653
+    ],
+    "precision": [
+     0.4695,
+     0.7063
+    ],
+    "errors_per_100": [
+     51.4493,
+     110.3103
+    ],
+    "wide_errors_per_100": [
+     39.6146,
+     95.5702
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Carya sp.": {
+   "radii": 24,
+   "images": 24,
+   "trees": 6,
+   "annotated": 850,
+   "detected": 1011,
+   "correct": 688,
+   "missed": 162,
+   "false": 323,
+   "width_pairs": 496,
+   "recall": 0.8094,
+   "precision": 0.6805,
+   "errors_per_100": 57.0588,
+   "net_count_error": 6.7083,
+   "abs_net_count_error": 10.0417,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 45.5294,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2521,
+   "width_error_median_rel": 0.0568,
+   "offset_median_px": 1.4261,
+   "interval_95": {
+    "recall": [
+     0.7677,
+     0.8493
+    ],
+    "precision": [
+     0.5455,
+     0.802
+    ],
+    "errors_per_100": [
+     38.884,
+     87.034
+    ],
+    "wide_errors_per_100": [
+     29.0837,
+     70.6569
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Celtis occidentalis": {
+   "radii": 20,
+   "images": 20,
+   "trees": 5,
+   "annotated": 1025,
+   "detected": 987,
+   "correct": 827,
+   "missed": 198,
+   "false": 160,
+   "width_pairs": 616,
+   "recall": 0.8068,
+   "precision": 0.8379,
+   "errors_per_100": 34.9268,
+   "net_count_error": -1.9,
+   "abs_net_count_error": 6.4,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 28.6829,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.05,
+   "width_error_mm": 0.2642,
+   "width_error_median_rel": 0.0567,
+   "offset_median_px": 1.375,
+   "interval_95": {
+    "recall": [
+     0.746,
+     0.8686
+    ],
+    "precision": [
+     0.8057,
+     0.8774
+    ],
+    "errors_per_100": [
+     27.7647,
+     39.8086
+    ],
+    "wide_errors_per_100": [
+     21.4118,
+     33.2143
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Fraxinus sp.": {
+   "radii": 24,
+   "images": 24,
+   "trees": 6,
+   "annotated": 1324,
+   "detected": 1127,
+   "correct": 1053,
+   "missed": 271,
+   "false": 74,
+   "width_pairs": 864,
+   "recall": 0.7953,
+   "precision": 0.9343,
+   "errors_per_100": 26.0574,
+   "net_count_error": -8.2083,
+   "abs_net_count_error": 8.2917,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 20.7704,
+   "wide_zero_errors": 0.0417,
+   "wide_at_most_one": 0.0833,
+   "width_error_mm": 0.1636,
+   "width_error_median_rel": 0.048,
+   "offset_median_px": 1.247,
+   "interval_95": {
+    "recall": [
+     0.7187,
+     0.8763
+    ],
+    "precision": [
+     0.9082,
+     0.9573
+    ],
+    "errors_per_100": [
+     16.9394,
+     35.4321
+    ],
+    "wide_errors_per_100": [
+     12.275,
+     28.7584
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Juglans nigra": {
+   "radii": 28,
+   "images": 28,
+   "trees": 7,
+   "annotated": 801,
+   "detected": 824,
+   "correct": 544,
+   "missed": 257,
+   "false": 280,
+   "width_pairs": 290,
+   "recall": 0.6792,
+   "precision": 0.6602,
+   "errors_per_100": 67.0412,
+   "net_count_error": 0.8214,
+   "abs_net_count_error": 5.75,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 53.4332,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.3552,
+   "width_error_median_rel": 0.0534,
+   "offset_median_px": 1.965,
+   "interval_95": {
+    "recall": [
+     0.6441,
+     0.7156
+    ],
+    "precision": [
+     0.5902,
+     0.728
+    ],
+    "errors_per_100": [
+     56.4895,
+     80.031
+    ],
+    "wide_errors_per_100": [
+     44.9422,
+     63.0496
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Liriodendron tulipifera": {
+   "radii": 24,
+   "images": 24,
+   "trees": 6,
+   "annotated": 699,
+   "detected": 867,
+   "correct": 572,
+   "missed": 127,
+   "false": 295,
+   "width_pairs": 368,
+   "recall": 0.8183,
+   "precision": 0.6597,
+   "errors_per_100": 60.372,
+   "net_count_error": 7.0,
+   "abs_net_count_error": 7.1667,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 53.2189,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2815,
+   "width_error_median_rel": 0.0432,
+   "offset_median_px": 1.2832,
+   "interval_95": {
+    "recall": [
+     0.7516,
+     0.8768
+    ],
+    "precision": [
+     0.5545,
+     0.7622
+    ],
+    "errors_per_100": [
+     40.3477,
+     85.3701
+    ],
+    "wide_errors_per_100": [
+     37.0629,
+     72.0848
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Prunus serotina": {
+   "radii": 21,
+   "images": 21,
+   "trees": 7,
+   "annotated": 797,
+   "detected": 736,
+   "correct": 591,
+   "missed": 206,
+   "false": 145,
+   "width_pairs": 420,
+   "recall": 0.7415,
+   "precision": 0.803,
+   "errors_per_100": 44.0402,
+   "net_count_error": -2.9048,
+   "abs_net_count_error": 6.619,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 31.6186,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.3513,
+   "width_error_median_rel": 0.0593,
+   "offset_median_px": 2.06,
+   "interval_95": {
+    "recall": [
+     0.7106,
+     0.7655
+    ],
+    "precision": [
+     0.721,
+     0.879
+    ],
+    "errors_per_100": [
+     35.0602,
+     55.0561
+    ],
+    "wide_errors_per_100": [
+     25.6236,
+     40.9375
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Quercus rubra": {
+   "radii": 21,
+   "images": 21,
+   "trees": 7,
+   "annotated": 766,
+   "detected": 919,
+   "correct": 700,
+   "missed": 66,
+   "false": 219,
+   "width_pairs": 550,
+   "recall": 0.9138,
+   "precision": 0.7617,
+   "errors_per_100": 37.2063,
+   "net_count_error": 7.2857,
+   "abs_net_count_error": 8.5238,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 30.0261,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2989,
+   "width_error_median_rel": 0.0755,
+   "offset_median_px": 1.4699,
+   "interval_95": {
+    "recall": [
+     0.8783,
+     0.9427
+    ],
+    "precision": [
+     0.606,
+     0.8591
+    ],
+    "errors_per_100": [
+     22.5191,
+     68.8508
+    ],
+    "wide_errors_per_100": [
+     16.9421,
+     58.8
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Quercus sp. (white)": {
+   "radii": 27,
+   "images": 27,
+   "trees": 7,
+   "annotated": 1134,
+   "detected": 1406,
+   "correct": 996,
+   "missed": 138,
+   "false": 410,
+   "width_pairs": 737,
+   "recall": 0.8783,
+   "precision": 0.7084,
+   "errors_per_100": 48.3245,
+   "net_count_error": 10.0741,
+   "abs_net_count_error": 12.0741,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 37.037,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2621,
+   "width_error_median_rel": 0.0691,
+   "offset_median_px": 1.2658,
+   "interval_95": {
+    "recall": [
+     0.8441,
+     0.913
+    ],
+    "precision": [
+     0.6617,
+     0.7666
+    ],
+    "errors_per_100": [
+     37.3039,
+     58.2257
+    ],
+    "wide_errors_per_100": [
+     28.1837,
+     45.478
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "Tilia americana": {
+   "radii": 18,
+   "images": 18,
+   "trees": 6,
+   "annotated": 838,
+   "detected": 717,
+   "correct": 589,
+   "missed": 249,
+   "false": 128,
+   "width_pairs": 421,
+   "recall": 0.7029,
+   "precision": 0.8215,
+   "errors_per_100": 44.9881,
+   "net_count_error": -6.7222,
+   "abs_net_count_error": 7.7222,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 32.9356,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.2347,
+   "width_error_median_rel": 0.0461,
+   "offset_median_px": 1.425,
+   "interval_95": {
+    "recall": [
+     0.6302,
+     0.7604
+    ],
+    "precision": [
+     0.7578,
+     0.876
+    ],
+    "errors_per_100": [
+     35.4167,
+     57.2034
+    ],
+    "wide_errors_per_100": [
+     25.4783,
+     45.3229
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ }
+}

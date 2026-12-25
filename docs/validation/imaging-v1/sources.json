@@ -63,7 +63,7 @@
   "doi": "10.5281/zenodo.7981462",
   "url": "https://zenodo.org/records/7981462",
   "licence": "CC BY 4.0",
-  "content": "1,168 annotated tiles of increment cores of Picea abies, 1.9654 micrometres per pixel (12,924 pixels per inch), stored here after 4 x 4 averaging (3,231 pixels per inch). Adjacent tiles are joined to 71 runs of at least 12 mm from 30 trees.",
+  "content": "1,168 annotated tiles of increment cores of Picea abies, 1.9654 micrometres per pixel (12,924 pixels per inch), stored here after 4 x 4 averaging (3,231 pixels per inch). Adjacent tiles are joined to 70 runs of at least 12 mm from 30 trees. 60 runs from 28 trees are scored.",
   "files": [
    {
     "file": "SplitTrainValDatasets.z01",
