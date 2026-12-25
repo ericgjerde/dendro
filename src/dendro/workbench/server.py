@@ -532,6 +532,7 @@ class Workbench:
                     together={
                         "timbers": len(chosen),
                         "matches": _own_matches(request.name, found["matches"]),
+                        "warnings": found["warnings"],
                     },
                     **asked,
                 )

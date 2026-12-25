@@ -1,12 +1,13 @@
 // Step 6: compare the rings with trees whose years are known.
 
 import * as api from "./api.js";
+import { LAST_RINGS } from "./model.js";
 import { Chart, badge, button, check, choices, complain, field, h, live, notice, numberField, percent, plural, when, working } from "./ui.js";
 
 const RING_COUNTS = [
   ["verified", "Confirmed on two paths", "Two reviewed paths give the same number of rings."],
-  ["reviewed", "Reviewed once", "You checked every ring on the path."],
-  ["automatic", "Automatic, not reviewed", "Nobody checked the rings of a path yet."],
+  ["reviewed", "Reviewed once", `You checked every ring on the path, and the last ${LAST_RINGS} one by one.`],
+  ["automatic", "Automatic, not reviewed", "The review of a path is not finished."],
 ];
 const BADGES = { recommended: "done", placed: "attention", candidate: "unsure", undated: "nothing" };
 const SHORT_LABELS = { recommended: "Dated", placed: "Within two years", candidate: "Not confirmed", undated: "No date" };
@@ -147,6 +148,7 @@ function form(context) {
   const automatic = rings?.ring_count ?? "automatic";
   const named = (key) => RING_COUNTS.find(([name]) => name === key)[1].toLowerCase();
   return [
+    rings && !rings.problem && automatic === "automatic" && !values.ring_count && checkFirst(context, rings),
     store.description.combined.series.length > 1 && paths(context, rings, set("without")),
     rings === null && notice("info", "Choose at least one path."),
     rings?.problem && notice("attention", rings.problem),
@@ -174,6 +176,19 @@ function form(context) {
       values.ring_count ? `You changed this. Your measurements show: ${named(automatic)}.` : "This is filled in from your measurements. You can change it.",
     ),
   ];
+}
+
+/** The engine allows for many errors in an unchecked count, so the user should know it before the calculation. */
+function checkFirst({ store, link }, rings) {
+  const ids = new Set(rings.series.filter((item) => item.used && !item.reviewed).map((item) => item.path));
+  const open = [...ids].map((id) => store.path(id));
+  const names = open.map((path) => path.name);
+  return notice(
+    "attention",
+    h("p", {}, h("strong", {}, "Check the marks first.")),
+    h("p", {}, `The review of ${names.length > 1 ? `paths ${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : `path ${names[0]}`} is not finished. For an unchecked count the program allows for 2 to 42 errors in 100 rings, so it almost never gives an exact year.`),
+    h("p", {}, h("a", { href: link("rings", { path: open[0].id }) }, `Go to the rings of path ${names[0]}`)),
+  );
 }
 
 /** Every path that fits the longest one takes part. The user can switch these off. */
@@ -342,13 +357,14 @@ const ringsToCheck = (context, checks) =>
   );
 
 /** The result of a joint dating: who supports the date, and the years between the timbers. */
-const otherTimbers = ({ sentences, matches }) =>
+const otherTimbers = ({ sentences, matches, warnings }) =>
   h(
     "section",
     { class: "box" },
     h("h3", {}, "Other timbers of the building"),
     h("p", {}, sentences.join(" ")),
     matches.length > 0 && h("ul", { class: "relative" }, matches.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.probability)}`)))),
+    warnings.map((text) => notice("attention", text)),
     h("p", {}, h("a", { href: "#/building" }, "See all timbers together")),
   );
 

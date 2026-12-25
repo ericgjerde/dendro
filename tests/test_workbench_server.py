@@ -954,6 +954,18 @@ def test_all_timbers_are_dated_together(house, blank_scan):
     assert empty["sample"]["id"] == "door"
 
 
+def test_timbers_of_one_tree_are_named_with_the_building_and_with_each_sample(house, blank_scan):
+    tree = 0.6 * World(seed=1).tree(1787, 130)
+    measure(house, blank_scan, "Sill", tree)
+    measure(house, blank_scan, "Plate", tree * np.random.default_rng(3).normal(1, 0.05, len(tree)))
+    house.finish(house.call("POST", "/api/building", {})["job"])
+    (warning,) = house.call("GET", "/api/building")["warnings"]
+    assert "may come from one tree" in warning
+    for name in ("sill", "plate"):
+        dated = house.call("GET", f"/api/samples/{name}")["description"]["dating"]
+        assert dated["company"]["warnings"] == [warning]
+
+
 def test_the_building_needs_a_place_and_known_wood(house, blank_scan):
     measure(house, blank_scan, "Sill", pattern(40))
     measure(house, blank_scan, "Post", pattern(40, seed=2), wood="driftwood")

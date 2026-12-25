@@ -22,7 +22,7 @@ from .meaning import BUILDING_NOTE
 from .results import confirmed_years
 from .scans import jpeg
 from .series import Series, path_series
-from .summary import scale_text
+from .summary import expected_errors, scale_text
 
 CHART_WIDTH = 720
 EDGE_WORDS = {
@@ -248,11 +248,7 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
             [check["question"], f"{check['years'][0]} to {check['years'][1]}", percent(check["probability"])]
             for check in dating["checks"]
         ]
-        parts.append(
-            _table(
-                ["Rings to check", "Years", "Probability of an error"], rows, numbers={2}, css="wide-first"
-            )
-        )
+        parts.append(_table(["Rings to check", "Years", "Probability of an error"], rows, numbers={2}))
     if result["evidence"]:
         parts.append(_references(result["evidence"]))
     if result["alternatives"]:
@@ -366,6 +362,8 @@ def _open_points(points: Sequence[Mapping[str, str]], dating: Mapping[str, Any] 
     texts = [item["text"] for item in points]
     if dating:
         texts += dating["result"]["warnings"]
+        if dating["company"]:
+            texts += dating["company"]["warnings"]
     if not texts:
         return ""
     return _section("Points to know", f"<ul>{''.join(f'<li>{escape(text)}</li>' for text in texts)}</ul>")
@@ -413,12 +411,13 @@ def _method(session: Mapping[str, Any], scan: Mapping[str, Any], dating: Mapping
         points = ", ".join(f"({x:g}, {y:g})" for x, y in path["points"])
         rows.append((f"Path {path['name']}", f"{points} in scan pixels, pith side first"))
         if path["detection"]:
-            found = path["detection"]
+            found, errors = path["detection"], expected_errors(path)
             rows.append(
                 (
                     f"Ring detection on path {path['name']}",
                     f"sensitivity {found['sensitivity']:g}, widths from {found['min_ring_width_mm']:g} to "
-                    f"{found['max_ring_width_mm']:g} mm, {found['found']} marks found",
+                    f"{found['max_ring_width_mm']:g} mm, {found['found']} marks found"
+                    f"{f', {errors} expected before the check' if errors else ''}",
                 )
             )
     if dating:
@@ -478,9 +477,7 @@ def _section(title: str, body: str, css: str = "") -> str:
     return f"<section{f' class={css!r}' if css else ''}><h2>{escape(title)}</h2>{body}</section>"
 
 
-def _table(
-    head: Sequence[str], rows: Iterable[Sequence[str]], numbers: set[int] = frozenset(), css: str = ""
-) -> str:
+def _table(head: Sequence[str], rows: Iterable[Sequence[str]], numbers: set[int] = frozenset()) -> str:
     def cells(tag: str, values: Sequence[str]) -> str:
         return "".join(
             f"<{tag}{' class=number' if index in numbers else ''}>{escape(str(value))}</{tag}>"
@@ -488,8 +485,7 @@ def _table(
         )
 
     body = "".join(f"<tr>{cells('td', row)}</tr>" for row in rows)
-    kind = f' class="{css}"' if css else ""
-    return f"<table{kind}><thead><tr>{cells('th', head)}</tr></thead><tbody>{body}</tbody></table>"
+    return f"<table><thead><tr>{cells('th', head)}</tr></thead><tbody>{body}</tbody></table>"
 
 
 def _style() -> str:

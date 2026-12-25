@@ -101,8 +101,17 @@ export class SamplePage {
       this.leave();
       this.step = step;
       this.build();
-    } else if (this.context.bench) step.open?.(this.context, query);
+    } else this.follow();
     this.update();
+  }
+
+  /** Go to what the address names: a path, and in some steps more. */
+  follow() {
+    const { bench, store } = this.context;
+    if (!bench) return;
+    const path = this.query.get("path");
+    if (path && store.path(path)) bench.pickPath(path);
+    this.step.open?.(this.context, this.query);
   }
 
   leave() {
@@ -134,7 +143,7 @@ export class SamplePage {
     }
     replace(panel, step.panel ? [step.panel(context), this.nextButton()] : []);
     panel.scrollTop = 0;
-    if (context.bench) step.open?.(context, this.query);
+    this.follow();
     this.update();
   }
 

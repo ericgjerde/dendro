@@ -28,7 +28,7 @@ from ..dating import (
 from ..dating.bank import DEFAULT_BANK
 from ..dating.report import building_to_dict, next_step, to_dict
 from ..dating.report import percent as engine_percent
-from ..dating.single import resolve_species
+from ..dating.single import LIKELY, resolve_species
 from ..dating.species import GROUPS, NAMES, species_name
 from .compare import Combination
 from .errors import NoReferences, WorkbenchError, sentence
@@ -218,19 +218,11 @@ def _wood_choices(bank: ReferenceBank | None) -> list[dict[str, Any]]:
 
 
 def _record(found: SeriesDating, rings: Combination) -> dict[str, Any]:
-    older, last = rings.older_rings, len(rings.reference.series.rings)
-    # The advice names rings, so it gets the numbers of the reference path.
-    zones = [
-        replace(zone, from_ring=max(zone.from_ring - older, 1), to_ring=min(zone.to_ring - older, last))
-        for zone in found.rings_to_check
-        if zone.to_ring > older and zone.from_ring <= older + last
-    ]
     record = to_dict(found)
-    several = len(rings.used) > 1
     years = record["curve"]["years"] if record["curve"] else []
     record.update(
         summary=page_words(record["summary"]),
-        next_step=page_words(next_step(replace(found, rings_to_check=zones)), several),
+        next_step=_next_step(found, rings),
         rings_to_check=[
             {**check, **rings.place(check["from_ring"], check["to_ring"])}
             for check in record["rings_to_check"]
@@ -247,6 +239,22 @@ def _record(found: SeriesDating, rings: Combination) -> dict[str, Any]:
     )
     del record["felling"]  # ``meaning.py`` says what the outer edge means, with more detail.
     return record
+
+
+def _next_step(found: SeriesDating, rings: Combination) -> str | None:
+    """The advice of the engine. An unchecked ring count comes first: it almost never gives an exact year."""
+    outside = found.outside is not None and found.outside[1] >= LIKELY
+    unsure = found.ring_count == "automatic" and found.status != "recommended"
+    if unsure and not outside and not rings.problem:
+        return "Check the marks first, then date again."
+    # The advice names rings, so it gets the numbers of the reference path.
+    older, last = rings.older_rings, len(rings.reference.series.rings)
+    zones = [
+        replace(zone, from_ring=max(zone.from_ring - older, 1), to_ring=min(zone.to_ring - older, last))
+        for zone in found.rings_to_check
+        if zone.to_ring > older and zone.from_ring <= older + last
+    ]
+    return page_words(next_step(replace(found, rings_to_check=zones)), several=len(rings.used) > 1)
 
 
 def _warning(text: str, rings: Combination) -> str:

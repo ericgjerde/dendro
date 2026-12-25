@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pytest
 
+from dendro.dating.alignment import RING_COUNT
 from dendro.dating.single import WOOD_GROUPS
 from dendro.workbench import dating
 from dendro.workbench.compare import combine
@@ -24,6 +25,7 @@ from dendro.workbench.summary import describe_combination, describe_sample
 
 from .dating_world import PLACE, World
 from .workbench_samples import path_with, pattern, positions_of, session_with
+from .workbench_scan import ROOT
 
 YEARS = (1650, 1900)
 
@@ -206,6 +208,24 @@ def test_a_second_path_makes_the_year_certain(engine, tree):
     assert one["result"]["next_step"] == "Measure a second path. If both paths give the same count, date again."
     assert both["basis"][0] == "This result uses the average of paths A and B, 130 rings in all."
     assert "felling" not in one["result"]
+
+
+def test_an_unchecked_ring_count_must_be_checked_first(engine, tree):
+    unchecked = sample(path_with(positions_of(measured(tree, 1)), reviewed=False))
+    view = date(engine, unchecked)
+    assert view["result"]["status"] != "recommended"
+    assert view["result"]["next_step"] == "Check the marks first, then date again."
+    # Without the right years, or with too few rings, a check does not help.
+    early = date(engine, unchecked, years=(1650, 1750))
+    assert early["result"]["next_step"] == "Search again with years that include 1787."
+    peg = sample(path_with(positions_of(pattern(12, seed=6)), reviewed=False), name="Peg")
+    (view, _), _ = joint(engine, peg, sample(measured(tree, 1), name="Sill"))
+    assert view["result"]["next_step"].startswith("Use a longer sample")
+
+    # The page says how many errors the engine allows for.
+    errors = [round(100 * (missing + extra)) for _, missing, extra in RING_COUNT["automatic"]]
+    page = (ROOT / "src/dendro/workbench/static/step-date.js").read_text(encoding="utf-8")
+    assert f"allows for {min(errors)} to {max(errors)} errors in 100 rings" in page
 
 
 def test_ring_numbers_of_a_result_are_those_of_a_path(engine, tree):
@@ -394,7 +414,7 @@ def joint(engine: DatingEngine, *sessions: dict) -> tuple[list[dict], dict]:
     views = []
     for session, request, result in zip(sessions, requests, found["timbers"], strict=True):
         matches = [m for m in found["matches"] if request.name in (m["first"], m["second"])]
-        together = {"timbers": len(requests), "matches": matches}
+        together = {"timbers": len(requests), "matches": matches, "warnings": found["warnings"]}
         stored = stored_dating(request, result, place=PLACE, years=YEARS, by_hand=False, together=together)
         views.append(view_dating(session, json.loads(json.dumps(stored, allow_nan=False))))
     return views, found
@@ -435,6 +455,20 @@ def test_timbers_of_one_building_support_each_other(engine):
     assert not [m for m in found["matches"] if {"Stray", "Peg"} & {m["first"], m["second"]}]
     assert "20 measured rings" in peg["result"]["warnings"][0]
     assert len(stray["company"]["sentences"]) == 2
+
+
+def test_timbers_of_one_tree_are_named(engine, tree):
+    """They support the date only once, so every timber that they support must say it."""
+    views, found = joint(
+        engine,
+        sample(measured(tree, 1), name="Sill"),
+        sample(measured(tree, 2), name="Plate"),
+        sample(World(seed=1).tree(1785, 70), name="Post"),
+        sample(pattern(90, seed=5), name="Stray"),
+    )
+    (warning,) = found["warnings"]
+    assert "Plate" in warning and "Sill" in warning and "may come from one tree" in warning
+    assert [view["company"]["warnings"] for view in views] == [[warning], [warning], [warning], []]
 
 
 @pytest.mark.parametrize(

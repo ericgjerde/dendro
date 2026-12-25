@@ -8,7 +8,8 @@ A stored result keeps the paths behind it, so a later change of the rings shows:
     older_rings  rings of the common series before ring 1 of the reference path
     newer_rings  rings after the last ring of the reference path
     settings     what was asked: rings, species, location, years, ring count, paths left out by the user
-    together     {"timbers": number, "matches": [relative dates to the other timbers]}, or None
+    together     {"timbers": number, "matches": [relative dates to the other timbers], "warnings": [text]}
+                 for a result of the whole building, or None
     result       the record of ``dendro.dating.report.to_dict``, changed by ``dating.py``
 """
 
@@ -249,7 +250,9 @@ def _company(stored: Mapping[str, Any]) -> dict[str, Any] | None:
         {**match, "text": relative_date(match)}
         for match in sorted(together["matches"], key=lambda match: (-match["probability"], -match["t"]))
     ]
-    return {"sentences": sentences, "matches": matches}
+    # A timber without a match gets no support from the others, so their warnings do not concern it.
+    warnings = together.get("warnings", []) if matches else []
+    return {"sentences": sentences, "matches": matches, "warnings": warnings}
 
 
 def _outside(stored: Mapping[str, Any]) -> dict[str, Any] | None:

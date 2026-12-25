@@ -32,7 +32,7 @@ export const reportStep = {
           h(
             "ul",
             { class: "points" },
-            list.map((point) => h("li", {}, icon("alert"), h("span", {}, point.text, " ", h("a", { href: context.link(point.step) }, `Go to ${STEP_TITLES[point.step]}`)))),
+            list.map((point) => h("li", {}, icon("alert"), h("span", {}, point.text, " ", h("a", { href: context.link(point.step, point.path ? { path: point.path } : null) }, `Go to ${STEP_TITLES[point.step]}`)))),
           ),
         ];
       },

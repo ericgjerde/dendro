@@ -12,7 +12,7 @@ export const MIN_PATH_LENGTH = 9;
 const WIDE = 1.7;
 const NARROW = 0.45;
 const MOVED = 1.5; // A mark that a path edit moves farther than this must be checked again.
-const LAST_RINGS = 15; // An error in these moves the last year, and the references cannot show it.
+export const LAST_RINGS = 15; // An error in these moves the last year, and the references cannot show it.
 // How often an unchecked count was right, by the number of errors that the detector expected.
 // These are the held-out radii in docs/imaging-validation.md.
 export const RIGHT_COUNTS = [

@@ -78,6 +78,7 @@ def describe_combination(
         "series": [
             {
                 "key": item.series.key,
+                "path": item.series.path_id,
                 "name": item.series.name,
                 "rings": len(item.series.rings),
                 "role": item.role,

@@ -253,10 +253,20 @@ def test_report_shows_the_other_timbers_of_the_building(engine, world, sill):
     requests = [request_for(sill, "Beam"), request_for(post, "Post"), request_for(stray, "Stray")]
     found = engine.date_together(requests, PLACE, YEARS)
     result = found["timbers"][0]
-    together = {"timbers": 3, "matches": [m for m in found["matches"] if "Beam" in (m["first"], m["second"])]}
+    matches = [m for m in found["matches"] if "Beam" in (m["first"], m["second"])]
+    together = {"timbers": 3, "matches": matches, "warnings": ["Beam & Post may come from one tree."]}
     stored = stored_dating(requests[0], result, place=PLACE, years=YEARS, by_hand=False, together=together)
 
     text = _Page(report_for(sill, stored)).text
     assert "Dated together with 2 other timbers of the building. Post supports this date." in text
     assert "Other timbers of the building" in text and "ends 2 years after Post." in text
+    assert "Beam & Post may come from one tree." in text
     assert "Stray" not in text
+
+
+def test_report_names_the_errors_that_the_detector_expects(sill):
+    found = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10.0, "found": 128}
+    for expected, words in ((3.7, ", about 4 wrong or missed marks expected before the check"), (None, "")):
+        path = {**sill["paths"][0], "detection": {**found, "expected_errors": expected}}
+        page = report_for({**sill, "paths": [path]}, None)
+        assert f"widths from 0.1 to 10 mm, 128 marks found{words}</td>" in page
