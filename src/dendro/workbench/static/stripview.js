@@ -87,6 +87,7 @@ export class StripView {
       .then(({ values }) => {
         if (line !== this.line) return;
         this.profile = values;
+        this.brightness = usualRange(values);
         this.surface.redraw();
       })
       .catch(() => {}); // The strip works without its brightness line.
@@ -117,8 +118,9 @@ export class StripView {
   }
 
   resized() {
-    if (this.fitted) this.fit();
-    else this.limit();
+    if (this.fitted) return this.fit();
+    if (this.atEnd) this.start = this.length; // The bark side stays in view when the window gets narrower.
+    this.limit();
   }
 
   smallest() {
@@ -138,6 +140,7 @@ export class StripView {
     this.scale = Math.min(Math.max(this.scale, this.smallest()), LARGEST);
     const free = SIDE / this.scale;
     const last = this.length + free - width / this.scale;
+    this.atEnd = this.start >= last;
     this.start = Math.max(Math.min(this.start, last), -free);
     this.surface.redraw(true);
     this.host.viewed({ start: this.start, end: this.start + width / this.scale });
@@ -397,6 +400,7 @@ export class StripView {
     const path = this.preview ?? this.path;
     if (!path) return;
     this.drawBand(context);
+    this.drawLine(context, width);
     this.drawGaps(context, path);
     if (path.sapwood_px !== null) this.drawSapwood(context, path.sapwood_px);
     this.drawRingMarks(context, path);
@@ -406,6 +410,21 @@ export class StripView {
     this.drawProfile(context, width);
     this.drawPlaces(context, path);
     this.drawOverview(context, path, width);
+  }
+
+  /** The path itself. When rings run at a slant, a mark meets its ring edge only on this line. */
+  drawLine(context, width) {
+    const { top, height } = this.lanes.wood;
+    const y = Math.round(top + height / 2) + 0.5;
+    context.beginPath();
+    context.moveTo(Math.max(0, this.x(0)), y);
+    context.lineTo(Math.min(width, this.x(this.length)), y);
+    // Light for dark wood, blue for light wood. Both are thin, because the ring edges are judged here.
+    for (const [color, wide] of [["rgba(255, 255, 255, 0.45)", 3], ["rgba(20, 88, 184, 0.8)", 1]]) {
+      context.strokeStyle = color;
+      context.lineWidth = wide;
+      context.stroke();
+    }
   }
 
   /** Ring marks that lie in the view, with their index. */
@@ -668,7 +687,8 @@ export class StripView {
     const { top, height } = this.lanes.profile;
     const { profile } = this;
     if (!height || !profile.length) return;
-    const y = (value) => top + 4 + (1 - value / 1000) * (height - 8);
+    const [dark, light] = this.brightness;
+    const y = (value) => top + 4 + (1 - Math.min(Math.max((value - dark) / (light - dark), 0), 1)) * (height - 8);
     context.beginPath();
     let begun = false;
     const step = 1 / this.scale;
@@ -788,4 +808,13 @@ export class StripView {
     context.roundRect(from - 3, top + 1, Math.max(10, to - from + 6), height - 2, 5);
     context.stroke();
   }
+}
+
+/** The range of the brightness line. Specks and cracks do not count, and an even surface stays an almost even line. */
+function usualRange(values) {
+  const sorted = Float32Array.from(values).sort();
+  const at = (share) => sorted[Math.round(share * (sorted.length - 1))];
+  const [low, high] = [at(0.03), at(0.99)];
+  const room = Math.max(0, 100 - (high - low)) / 2;
+  return [low - room, high + room];
 }

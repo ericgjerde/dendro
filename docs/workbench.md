@@ -44,10 +44,10 @@ Set the place and the possible years under **Project settings**. New projects st
 
 Each sample has seven steps. You can go back to a step at any time.
 
-1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%. A file with different values across and down starts without a scale.
-2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish, then confirm the two ends. You can drag points, add points between them and delete them. Draw a second path, because two paths with the same ring count are the best protection against a missed ring. Let it end far from the first one, at least 20 mm.
+1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%, and when the scan has less than 600 DPI. A file with different values across and down starts without a scale.
+2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish, then confirm the two ends. You can drag points, add points between them and delete them. A path must not cross the center, because its rings would then count twice. If the wood has rings on both sides of the center, draw one path to each side. Draw a second path, because two paths with the same ring count are the best protection against a missed ring. Let it end far from the first one, at least 20 mm.
 3. **Rings.** **Find the rings** places a mark at the outer edge of each ring and says how many wrong or missed marks to expect. Then [check the marks](#check-the-marks). If the rings look as if the two ends of the path are swapped, the program asks you to look at them again.
-4. **Outer edge.** Record what is at the bark end, whether the last ring is complete, and whether rings lie outside the last mark. These answers decide what the date means. If there is wood between the last mark and the end of the path, say whether it is one more ring or bark. Until then, the page names no cutting date.
+4. **Outer edge.** Record what is at the bark end, whether the last ring is complete, and whether rings lie outside the last mark. These answers decide what the date means. If the path goes on after the last mark, the page asks you to look at that piece. Wood there is a ring that still needs a mark. Bark is not a ring. Until you decide, the page names no cutting date.
 5. **Compare.** With two or more paths, this step shows their ring widths on one chart and says whether they have the same ring count. If not, it names the rings where one path has a ring more, or the path that ends earlier.
 6. **Date.** Choose the kind of wood if you know it: a species, a group such as oak, or only softwood or hardwood. The program compares the widths with all reference sites together. It dates the average of all paths that fit together, because random differences cancel out in the average. The verdict comes first, then the evidence.
 7. **Report.** Creates one HTML file that you can print, and files for other programs.
@@ -60,13 +60,15 @@ A count that nobody checked is rarely right. The step **Rings** leads you throug
 2. **Show the first part** starts a walk along the whole strip, about 20 rings at a time. The program can miss a ring without a sign. Confirm at the end that you checked every ring.
 3. **Show the last 15 rings** shows the rings at the bark side in high zoom. Check them one by one and confirm it. An error there moves the year of the last ring, and the comparison with the references cannot show it.
 
+Look from the pith side to the bark side. A ring ends where dark wood suddenly turns light. In oak, ash and chestnut, it ends where a row of large pores begins. A dark line that fades on both sides is not a ring edge.
+
 A path is reviewed only after both confirmations. A new search or another line takes them back.
 
 If very many marks are doubtful, the page advises to mark the rings by hand and offers **Remove all marks**.
 
 ### Correct the marks
 
-The strip shows the path laid out straight. Drag a mark to move it. Double-click on a ring edge to add one. Click on the strip once, then use the keyboard:
+The strip shows the path laid out straight. The thin line in the middle is the path itself. If rings run at a slant, a mark must meet the ring edge on this line. Drag a mark to move it. Double-click on a ring edge to add one. Click on the strip once, then use the keyboard:
 
 | Key | Action |
 | --- | --- |
@@ -89,6 +91,7 @@ Press **?** for the complete list and for an explanation of the technical words.
 - A **gap** is a crack or a damaged zone. Its rings have no width. If you know how many rings it touches, enter the number and the count continues. If you do not, the two sides become separate series.
 - An **absent ring** did not grow at this place of the trunk, although it grew elsewhere. It counts as one year with the width 0.
 - The dots above the strip mark every 10th ring (one dot), 50th ring (two dots) and 100th ring (three dots).
+- The bars below the wood show the ring widths. The line below them shows the brightness of the wood along the path. It falls in dark wood and jumps up at a ring edge.
 
 Brightness and contrast change only the picture. The measurement uses the original pixel values.
 
@@ -130,7 +133,7 @@ The table in the report and the exported files give each ring a calendar year on
 - A timber with fewer than 20 measured rings gets no date. It does not disturb the others.
 - The result also becomes the date of each sample. If you date a sample alone later, that result replaces it, and the table says so.
 
-Five timbers took 2.5 seconds in a test, and 30 timbers took about one minute. You can keep working during that time.
+Eight timbers with 82 to 220 rings took about 15 seconds in a test, and 20 timbers took about two minutes. You can keep working during that time.
 
 ## Saving and recovery
 
@@ -158,7 +161,7 @@ The Tucson format has no sign for a ring without a width. A series with a gap is
 
 ## Limits
 
-- **Ring detection** was not tested on flatbed scans or building timber, and not on hemlock, red spruce or white pine. The [imaging validation](imaging-validation.md) lists the errors on other wood. All scans in the tests of the workbench are synthetic.
+- **Ring detection** was not tested on flatbed scans or building timber, and not on hemlock, red spruce or white pine. The [imaging validation](imaging-validation.md) lists the errors on other wood. All scans in the tests of the workbench are synthetic. In a trial by hand with eight images of real wood, five had enough rings for a date. The program gave none, which is right, because these trees did not grow in the Northeast. For a photo of a hardwood disc it advised to mark the rings by hand.
 - **Compare** can confirm a ring count but not prove it. This table shows what it said about 1,166 pairs of cores from 98 archive sites. Each pair comes from one tree and has 80 shared rings. For the lower rows, one ring edge was removed on one core. Pairs of paths on one section were not measured.
 
   | Ring count | Same count | Not certain | Counts or ends differ | No match |

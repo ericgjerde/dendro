@@ -8,7 +8,11 @@ export const pathStep = {
   title: "Path",
   arrange: ({ bench }) =>
     bench.arrange({ strip: true, points: true, hint: "The path laid out straight. Its rings should stand upright here." }),
-  leave: ({ bench }) => bench.setScanTool(null),
+  leave({ bench }) {
+    // Two points already make a path. Nobody should lose them because they went on without "Finish the path".
+    if (bench.scanView.tool === "draw" && bench.scanView.draft.length > 1) bench.finishPath();
+    bench.setScanTool(null);
+  },
 
   state({ store }) {
     const { paths } = store.session;
@@ -25,7 +29,7 @@ export const pathStep = {
       h(
         "p",
         {},
-        "Rings are measured along a line from the center of the tree, called the pith, to the bark. Let it cross the rings at a right angle.",
+        "Rings are measured along a line from the center of the tree, called the pith, to the bark. Let it cross the rings at a right angle. It must not cross the center.",
       ),
       live(
         () => [bench.scanView.tool, bench.scanView.draft.length, paths().length],
@@ -52,25 +56,35 @@ function start({ store, bench }) {
   if (!paths.length) return [draw("Draw a path", "primary")];
   return [
     paths.length === 1 &&
-      h("p", {}, "Draw a second path on another part of the sample. When both paths give the same number of rings, the count is much safer."),
+      h(
+        "p",
+        {},
+        "Draw a second path on another part of the sample, for example on the other side of the center. When both paths give the same number of rings, the count is much safer.",
+      ),
     draw("Draw another path", ""),
   ];
 }
 
 function drawing({ bench }) {
   const count = bench.scanView.draft.length;
+  const drop = () => {
+    bench.scanView.dropLastPoint();
+    // Enter, Escape and Backspace belong to the drawing again.
+    bench.scanView.surface.marks.focus({ preventScroll: true });
+  };
   return [
     notice(
       "info",
-      count === 0
-        ? "Click on the scan where the path starts, on the side of the pith."
-        : "Click where the path ends, on the bark side. If the path must bend around damaged wood, click on the way too.",
+      [
+        "Click on the scan where the path starts, on the side of the pith.",
+        "Click where the path ends, on the bark side. If the path must bend around damaged wood, click on the way too.",
+      ][count] ?? "Is the last point on the bark side? Then finish the path. To go on, click again.",
     ),
     h(
       "div",
       { class: "row" },
       button("Finish the path", () => bench.finishPath(), { kind: "primary", disabled: count < 2, key: "Enter" }),
-      count > 0 && button("Remove the last point", () => bench.scanView.dropLastPoint()),
+      count > 0 && button("Remove the last point", drop, { repeat: true }),
       button("Cancel", () => bench.setScanTool(null), { key: "Escape" }),
     ),
   ];

@@ -3,6 +3,14 @@
 import { endsInDoubt, errorsInWords, isReviewed, lastRings, needsNewSearch, removeAllMarks, ringRange, seriesOf } from "./model.js";
 import { badge, button, check, choices, complain, h, iconButton, live, notice, numberField, percent, plural } from "./ui.js";
 
+/** Where a mark belongs. The panel says it once, at the place where the user decides about marks. */
+const whereRingsEnd = () =>
+  h(
+    "p",
+    { class: "note" },
+    "Look from left to right. A ring ends where dark wood suddenly turns light. In oak, ash and chestnut, it ends where a row of large pores begins. A dark line that fades on both sides is not a ring edge. If rings run at a slant, judge each mark on the thin line in the middle.",
+  );
+
 export const ringsStep = {
   key: "rings",
   title: "Rings",
@@ -25,7 +33,7 @@ export const ringsStep = {
     bench.band = { ...range, path: path.id, text: from === to ? `Ring ${from}` : `Rings ${from} to ${to}`, why: query.get("why") };
     bench.pickPath(path.id);
     // The strip has its size after the next layout.
-    requestAnimationFrame(() => requestAnimationFrame(() => bench.stripView.revealRange(range.start, range.end)));
+    requestAnimationFrame(() => requestAnimationFrame(() => bench.showRange(range.start, range.end)));
   },
 
   state({ store }) {
@@ -35,6 +43,8 @@ export const ringsStep = {
     const places = measured.reduce((sum, path) => sum + store.placesOf(path).length, 0);
     if (places) return ["attention", `${places} to check`];
     if (!measured.every(isReviewed)) return ["attention", "Review not finished"];
+    const bare = paths.filter((path) => !measured.includes(path));
+    if (bare.length) return ["open", bare.length === 1 ? `Path ${bare[0].name} not measured` : `${bare.length} paths not measured`];
     return ["done", "Reviewed"];
   },
 
@@ -59,7 +69,7 @@ export const ringsStep = {
         () => selected(context),
       ),
       live(
-        () => path() && [path().id, path().reviewed, path().last_rings_checked, path().boundaries.length, bench.places.length, bench.walk],
+        () => path() && [path().id, path().reviewed, path().last_rings_checked, path().boundaries.length, path().gaps, bench.places.length, bench.walk],
         () => (path()?.boundaries.length > 1 ? review(context) : []),
       ),
     ];
@@ -106,7 +116,7 @@ function asked({ bench }) {
     h("p", {}, h("strong", {}, `${band.text} of path ${bench.path.name}`)),
     band.why && h("p", {}, band.why),
     h("div", { class: "row" },
-      button("Show these rings", () => bench.stripView.revealRange(band.start, band.end)),
+      button("Show these rings", () => bench.showRange(band.start, band.end)),
       button("Done", () => {
         bench.band = null;
         bench.refresh();
@@ -191,7 +201,11 @@ function finding(context) {
   return [
     has
       ? fold
-      : [h("p", {}, "The program looks for the edge between one ring and the next. You then correct its result on the strip."), controls],
+      : [
+          h("p", {}, "The program looks for the edge between one ring and the next. You then correct its result on the strip."),
+          controls,
+          !searching && [h("p", {}, "You can also mark the rings by hand. Double-click on the strip at each ring edge."), whereRingsEnd()],
+        ],
     doubt &&
       notice(
         "attention",
@@ -236,6 +250,7 @@ function checking({ bench }) {
   const { path, places, selection } = bench;
   const at = selection?.type === "mark" ? places.findIndex((place) => place.index === selection.index) : -1;
   if (!places.length) return badge("done", "No places left to check");
+  const onward = selection?.type === "mark" ? "Go to the next place" : "Go to the first place";
   const go = (action) => () => {
     action();
     bench.focusStrip();
@@ -251,9 +266,10 @@ function checking({ bench }) {
       "div",
       { class: "row" },
       at >= 0 && button("Looks right", go(() => bench.accept()), { kind: "primary", symbol: "check", key: "Enter" }),
-      button(at < 0 ? "Go to the first place" : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N" }),
-      at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N" }),
+      button(at < 0 ? onward : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N", repeat: true }),
+      at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N", repeat: true }),
     ),
+    whereRingsEnd(),
   );
 }
 
@@ -343,6 +359,7 @@ function review({ bench, store }) {
     { class: "box" },
     h("h3", {}, "Look at every ring"),
     h("p", {}, "The program can miss a ring without a sign. Go along the whole strip in parts, from the pith side to the bark side."),
+    !places.length && whereRingsEnd(),
     h(
       "div",
       { class: "row" },
@@ -351,7 +368,7 @@ function review({ bench, store }) {
         kind: places.length || path.reviewed || part?.last ? "" : "primary",
         key: "P",
       }),
-      part && !part.first && button("Back", () => bench.walkOn(-1), { key: "Shift+P" }),
+      part && !part.first && button("Back", () => bench.walkOn(-1), { key: "Shift+P", repeat: true }),
     ),
     part && h("p", { class: "note", role: "status" }, bench.stripView.rangeText(part.start, part.end)),
     check(

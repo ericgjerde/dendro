@@ -1,6 +1,6 @@
 // The scan with its paths. Drag to move it, turn the wheel to zoom.
 
-import { nearestOnPath, pathLength, pointAt } from "./model.js";
+import { nearestOnPath, pathLength, pointAt, seriesOf } from "./model.js";
 import { Surface, WOOD, font, label, outlined, wheelZoom } from "./surface.js";
 import { scanTiles } from "./tiles.js";
 
@@ -319,11 +319,11 @@ export class ScanView {
 
   drawMarks(context, width, height) {
     const active = this.active();
+    if (this.tool && this.pointer) this.drawCross(context, width, height); // under every word
     for (const path of this.state.paths) if (path.id !== active?.id) this.drawPath(context, path, false);
     if (active) this.drawPath(context, active, true);
     if (this.tool === "draw") this.drawDraft(context);
     if (this.pair.length) this.drawPair(context);
-    if (this.tool && this.pointer) this.drawCross(context, width, height);
     this.drawScaleBar(context, height);
   }
 
@@ -386,17 +386,22 @@ export class ScanView {
     if (marks.length > 1) {
       const spacing = ((marks.at(-1).position_px - marks[0].position_px) / (marks.length - 1)) * this.view.scale;
       const every = spacing >= 5 ? 1 : spacing >= 0.7 ? 10 : 50;
+      const numbers = ringNumbers(path);
       outlined(
         context,
-        () => marks.forEach((mark, index) => index % every === 0 && cross(mark.position_px, index % 10 ? 5 : 9)),
+        () => marks.forEach((mark, index) => numbers[index] % every === 0 && cross(mark.position_px, numbers[index] % 10 ? 5 : 9)),
         { width: active ? 1.6 : 1.1, casing: 1.6 },
       );
-      if (active) {
-        const step = [10, 50, 100].find((count) => count * spacing > 46);
-        for (let index = step; index < marks.length; index += step) {
-          const { at, dx, dy } = along(marks[index].position_px);
-          if (inside(at)) label(context, String(index), at[0] + dy * 24, at[1] - dx * 24, { size: 11 });
-        }
+      const step = active && [10, 50, 100].find((count) => count * spacing > 46);
+      let last = null;
+      for (const [index, number] of step ? numbers.entries() : []) {
+        if (!number || number % step) continue;
+        const { at, dx, dy } = along(marks[index].position_px);
+        const [x, y] = [at[0] + dy * 24, at[1] - dx * 24];
+        // Between narrow rings, a number would cover the one before it.
+        if (!inside(at) || (last && Math.hypot(x - last[0], y - last[1]) < 36)) continue;
+        label(context, String(number), x, y, { size: 11 });
+        last = [x, y];
       }
     }
     const chosen = active && marks[this.state.markIndex];
@@ -411,16 +416,21 @@ export class ScanView {
   }
 
   drawEnds(context, path, points, active) {
-    const pith = pointAt(path.points, 0);
-    const bark = pointAt(path.points, pathLength(path.points));
-    const place = ([x, y], dx, dy, text) => {
-      const side = dx > 0.3 ? "right" : dx < -0.3 ? "left" : "center";
-      const visible = x >= 0 && x <= this.surface.width;
-      label(context, text, x + dx * 14, y + dy * 20, { align: side, strong: active, limit: visible ? this.surface.width : 0 });
+    const { width } = this.surface;
+    const place = ([x, y], { dx, dy }, way, text) => {
+      const out = dx * way;
+      const align = out > 0.3 ? "right" : out < -0.3 ? "left" : "center";
+      const limit = x >= 0 && x <= width ? width : 0;
+      const room = align === "center" ? Infinity : align === "right" ? width - x : x;
+      context.font = font(12, 600);
+      // Without room behind the end, the name stands beside the path, across from the ring numbers.
+      const beside = limit && room < context.measureText(text).width + 30;
+      const at = beside ? [x - dy * 26, y + dx * 26] : [x + out * 14, y + dy * way * 20];
+      label(context, text, ...at, { align, strong: active, limit });
     };
-    if (active) place(points[0], -pith.dx, -pith.dy, `${path.name}: pith side`);
+    if (active) place(points[0], pointAt(path.points, 0), -1, `${path.name}: pith side`);
     // Several paths often start close together at the pith, so the other names stand at the bark side.
-    place(points.at(-1), bark.dx, bark.dy, active ? "Bark side" : path.name);
+    place(points.at(-1), pointAt(path.points, pathLength(path.points)), 1, active ? "Bark side" : path.name);
   }
 
   drawHandles(context, path, points) {
@@ -462,7 +472,7 @@ export class ScanView {
       label(context, "Pith side", points[0][0], points[0][1] - 20, { strong: true });
     }
     if (next) {
-      label(context, points.length ? "Next point or bark side" : "Pith side", next[0], next[1] + 24);
+      label(context, points.length ? "Next point or bark side" : "Pith side", next[0], next[1] + 24, { limit: this.surface.width });
     }
   }
 
@@ -523,6 +533,13 @@ export class ScanView {
 }
 
 const xy = ({ x, y }) => [x, y];
+
+/** The number of the ring that ends at each mark, as on the strip. The first mark of a series has 0. */
+function ringNumbers(path) {
+  const numbers = path.boundaries.map(() => 0);
+  for (const { rings } of seriesOf(path, 1)) for (const ring of rings) numbers[ring.interval + 1] = ring.number;
+  return numbers;
+}
 
 const middles = (points) =>
   points.slice(1).map(([x, y], index) => [(x + points[index][0]) / 2, (y + points[index][1]) / 2]);

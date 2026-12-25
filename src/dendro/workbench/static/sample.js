@@ -11,7 +11,7 @@ import { reportStep } from "./step-report.js";
 import { ringsStep } from "./step-rings.js";
 import { scaleStep } from "./step-scale.js";
 import { SampleStore } from "./store.js";
-import { badge, button, clearToast, complain, dialog, field, h, icon, iconButton, live, notice, plural, replace, toast, when } from "./ui.js";
+import { badge, button, clearToast, clickOnce, complain, dialog, field, h, icon, iconButton, live, nameIn, notice, plural, replace, toast, when } from "./ui.js";
 
 const STEPS = [scaleStep, pathStep, ringsStep, edgeStep, compareStep, dateStep, reportStep];
 
@@ -33,7 +33,7 @@ export class SamplePage {
     this.tools = live(() => this.toolState(), () => this.buildTools(), "group");
     this.title = live(
       () => store.session.sample.name,
-      () => [h("h1", {}, store.session.sample.name), button("Details", () => this.showDetails(), { kind: "plain small" })],
+      () => [h("h1", { title: store.session.sample.name }, store.session.sample.name), button("Details", () => this.showDetails(), { kind: "plain small" })],
       "group",
     );
     this.nav = live(
@@ -97,12 +97,22 @@ export class SamplePage {
     const step = STEPS.find((item) => item.key === name) ?? STEPS[0];
     this.query = query;
     if (step !== this.step) {
+      const moved = Boolean(this.step);
       clearToast();
       this.leave();
       this.step = step;
       this.build();
+      if (moved) this.focusStep();
     } else this.follow();
     this.update();
+  }
+
+  /** The link that led here went away with the old step, so the keyboard goes on at the heading of the new one. */
+  focusStep() {
+    const heading = this.work.querySelector("h2");
+    if (!heading || document.activeElement !== document.body) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
 
   /** Go to what the address names: a path, and in some steps more. */
@@ -149,10 +159,8 @@ export class SamplePage {
 
   nextButton() {
     const next = STEPS[STEPS.indexOf(this.step) + 1];
-    return (
-      next &&
-      h("div", { class: "next" }, this.step.action?.(this.context), h("a", { class: "button", href: this.context.link(next.key) }, `Next: ${next.title}`))
-    );
+    const [href, text] = next ? [this.context.link(next.key), `Next: ${next.title}`] : ["#/", "All samples"];
+    return h("div", { class: "next" }, this.step.action?.(this.context), h("a", { class: "button", href, onclick: clickOnce() }, text));
   }
 
   /** Build every changed part again, once for each picture on the screen. */
@@ -293,12 +301,11 @@ export class SamplePage {
         field("Notes", notes, { note: "For example: where the timber was, and who took the sample." }),
         h("p", { class: "note" }, `Scan: ${store.session.scan.file_name}, ${store.session.scan.width} × ${store.session.scan.height} pixels, ${store.session.scan.bits} bits`),
       ],
-      [["Take out of the project", "remove"], ["Cancel", null], ["Save", "save", "primary"]],
+      [["Take out of the project", "remove"], ["Cancel", null], ["Save", () => ({ name: nameIn(name), notes: notes.value }), "primary"]],
     );
     if (answer === "remove") await this.removeSample();
-    if (answer !== "save" || !name.value.trim()) return;
-    if (name.value.trim() === sample.name && notes.value === sample.notes) return;
-    store.change("Changed the sample details", (draft) => void Object.assign(draft.sample, { name: name.value.trim(), notes: notes.value }));
+    if (!answer?.name || (answer.name === sample.name && answer.notes === sample.notes)) return;
+    store.change("Changed the sample details", (draft) => void Object.assign(draft.sample, answer));
   }
 
   async removeSample() {
@@ -349,7 +356,7 @@ export class SamplePage {
         h("p", {}, "Each change is kept for a while. When you go back to an earlier version, the present one stays in this list."),
         h("div", { class: "versions" }, list),
       ],
-      [["Cancel", null], ["Go back to this version", () => chosen ?? undefined, "primary"]],
+      [["Cancel", null], chosen && ["Go back to this version", () => chosen, "primary"]].filter(Boolean),
     );
     if (!restore) return;
     try {
@@ -365,7 +372,7 @@ export class SamplePage {
 
   buildMissingScan() {
     const { store } = this;
-    const location = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: "/Users/…/scan.tif" });
+    const location = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: "/Users/…/scan.tif", onkeydown: (event) => event.key === "Enter" && find() });
     const find = async () => {
       try {
         store.scan = await api.post(`/api/scans/${store.scan.id}/location`, { path: location.value });

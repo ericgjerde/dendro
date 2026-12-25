@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { topBar } from "./frame.js";
-import { relativeList, statusBadge } from "./step-date.js";
+import { BUILDING_NOTE, relativeList, statusBadge } from "./step-date.js";
 import { badge, button, h, live, notice, percent, plural, replace, when, working } from "./ui.js";
 
 const NAMED = 5; // Up to this many supporting timbers stand in the table. More would make every row high.
@@ -91,9 +91,10 @@ function result({ rows, matches, left_out: missing, warnings, at }) {
   return [
     changed.length > 0 &&
       notice("attention", `The rings of ${changed.join(", ")} changed after this result. Date all timbers again, because each result here depends on the others.`),
-    rows.length > 0 && timeline(rows),
-    missing.map(({ name, reason }) => notice("info", `${name} is not part of this result. ${reason}`)),
+    // They can explain a row without a date, so they stand above the table.
     warnings.length > 0 && notice("attention", ...warnings.map((text) => h("p", {}, text))),
+    rows.length > 0 && timeline(rows),
+    missing.length > 0 && notice("info", ...missing.map(({ name, reason }) => h("p", {}, `${name} is not part of this result. ${reason}`))),
     rows.length > 1 && relativeDates(matches),
     h("p", { class: "note" }, `Dated ${when(at)}. The page Date of each sample shows this result with its evidence.`),
   ];
@@ -204,7 +205,7 @@ function timeline(rows) {
             "tr",
             {},
             h("th", { scope: "col" }, "Timber"),
-            h("th", { scope: "col", class: "time" }, h("span", { class: "unseen" }, "Years"), known.length > 0 && h("div", { class: "axis" }, ticks.map((year) => place(h("span", {}, String(year)), share(year))))),
+            h("th", { scope: "col", class: "time", hidden: !known.length }, h("span", { class: "unseen" }, "Years"), h("div", { class: "axis" }, ticks.map((year) => place(h("span", {}, String(year)), share(year))))),
             h("th", { scope: "col" }, "Together"),
             h("th", { scope: "col" }, "Alone"),
             h("th", { scope: "col" }, "Supported by"),
@@ -225,11 +226,11 @@ function timeline(rows) {
               h("th", { scope: "row" }, h("a", { href: link }, row.name), row.stale && badge("attention", "Rings changed since then"), row.replaced && h("span", { class: "note" }, "Dated alone later. Its own page shows that result.")),
               h(
                 "td",
-                { class: "time" },
+                { class: "time", hidden: !known.length },
                 h(
                   "div",
                   { class: "bars" },
-                  known.length > 0 && grid(),
+                  grid(),
                   span && bar(span, `${found.status} ${meaning?.kind === "cutting_date" ? "cutting" : "open-end"}`),
                 ),
               ),
@@ -249,6 +250,7 @@ function timeline(rows) {
         ),
       ),
     ),
-    h("p", { class: "note" }, "A bar with a thick end line stops at the bark edge. A bar with an open end does not show when the tree was cut. A striped bar is not certain."),
+    known.length > 0 && h("p", { class: "note" }, "A bar with a thick end line stops at the bark edge. A bar with an open end does not show when the tree was cut. A striped bar is not certain."),
+    known.length > 0 && h("p", {}, BUILDING_NOTE),
   );
 }

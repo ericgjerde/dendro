@@ -44,7 +44,7 @@ export class Bench extends EventTarget {
       addGap: (from, to) => this.addGap(from, to),
       setSapwood: (position) => this.setSapwood(position),
       viewed: (range) => this.scanView.show({ window: this.stripShown ? range : null }),
-      hover: (text) => (this.readout.textContent = text || this.hint),
+      hover: (text) => this.showHint(text),
     });
     this.build();
     this.refresh = this.refresh.bind(this);
@@ -184,8 +184,6 @@ export class Bench extends EventTarget {
     this.editable = points;
     this.barkSide = barkSide;
     this.hint = hint;
-    this.readout.textContent = hint;
-    this.stripArea.hidden = !strip;
     this.element.classList.toggle("strip-first", edit);
     this.gapButton.parentElement.hidden = !edit;
     this.pointIndex = -1;
@@ -200,6 +198,7 @@ export class Bench extends EventTarget {
     const { paths } = this.store.session;
     if (!this.path) this.pathId = paths[0]?.id ?? null;
     const { path, selection } = this;
+    this.stripArea.hidden = !this.stripShown || !path; // Without a path, the scan needs the room.
     if (selection?.type === "mark" && !path?.boundaries[selection.index]) this.selection = null;
     if (selection?.type === "gap" && !path?.gaps[selection.index]) this.selection = null;
     if (this.pointIndex >= (path?.points.length ?? 0)) this.pointIndex = -1;
@@ -278,8 +277,14 @@ export class Bench extends EventTarget {
     this.stripView.surface.marks.focus({ preventScroll: true });
   }
 
+  /** What to do on the strip, or the ring under the pointer. */
+  showHint(ring = "") {
+    this.readout.textContent = this.tool === "gap" ? "Drag over the crack or the damaged wood." : ring || this.hint;
+  }
+
   setTool(tool) {
     this.tool = tool;
+    this.showHint();
     if (tool) this.focusStrip();
     this.gapButton.setAttribute("aria-pressed", String(tool === "gap"));
     this.refresh();
@@ -307,16 +312,27 @@ export class Bench extends EventTarget {
     }
     let result;
     this.edit(action, (path) => void (result = model.replacePoints(path, points)), merge);
-    const count = result.moved + result.dropped;
-    if (!count) return;
-    const removed = result.dropped ? ` ${plural(result.dropped, "mark")} did not fit and ${result.dropped === 1 ? "was" : "were"} removed.` : "";
-    toast(`The path crosses other wood now. ${plural(count, "ring mark")} must be checked again.${removed}`, {
-      action: "Undo",
-      onaction: () => this.store.undo(),
-      seconds: 10,
-    });
+    const { moved, dropped } = result;
+    if (!moved && !dropped) return;
+    const again = moved ? ` ${plural(moved, "ring mark")} must be checked again.` : "";
+    const removed = dropped ? ` ${plural(dropped, "ring mark")} did not fit and ${dropped === 1 ? "was" : "were"} removed.` : "";
+    this.offerUndo(`The path crosses other wood now.${again}${removed}`);
   }
 
+  /** Say what happened and offer to take it back. The next change removes the offer, because Undo would take back that one. */
+  offerUndo(text) {
+    const { store } = this;
+    const last = store.past.at(-1);
+    const remove = toast(text, { action: "Undo", onaction: () => store.undo(), seconds: 12 });
+    const watch = () => {
+      if (store.past.at(-1) === last) return;
+      store.removeEventListener("change", watch);
+      remove();
+    };
+    store.addEventListener("change", watch);
+  }
+
+  /** Leave out what the path crosses after its last mark, such as bark. The marks do not change. */
   endAtLastMark() {
     this.edit("Removed the bark outside the last mark", model.endAtLastMark);
   }
@@ -348,7 +364,7 @@ export class Bench extends EventTarget {
     this.store.change(`Removed path ${name}`, (draft) => {
       draft.paths = draft.paths.filter((path) => path.id !== id);
     });
-    toast(`Path ${name} was removed.`, { action: "Undo", onaction: () => this.store.undo(), seconds: 10 });
+    this.offerUndo(`Path ${name} was removed.`);
   }
 
   // -------------------------------------------------------------------------
@@ -443,8 +459,18 @@ export class Bench extends EventTarget {
   /** Two more rings on both sides show the wood beside the part. */
   showPart({ start, end, rings }) {
     this.selection = null;
-    this.stripView.revealRange(start, end, (2 * (end - start)) / rings);
+    this.showRange(start, end, (2 * (end - start)) / rings);
     this.refresh();
+  }
+
+  /** Show a range of the path on the strip. When the scan is zoomed in, it follows. */
+  showRange(start, end, room) {
+    this.stripView.revealRange(start, end, room);
+    // The start comes last, so that it is in view also when the range is longer than the view.
+    for (const position of [end, start]) {
+      const place = model.pointAt(this.path.points, position);
+      this.scanView.reveal(place.x, place.y);
+    }
   }
 
   addMark(position) {
@@ -541,13 +567,7 @@ export class Bench extends EventTarget {
     const count = found.boundaries.length;
     store.changePath(id, `Found ${count} ring marks on path ${name}`, (path) => model.setDetected(path, found, settings));
     const byHand = boundaries.filter((mark) => mark.checked).length;
-    if (byHand) {
-      toast(`The new marks replaced ${plural(byHand, "mark")} that you had checked or set.`, {
-        action: "Undo",
-        onaction: () => store.undo(),
-        seconds: 12,
-      });
-    }
+    if (byHand) this.offerUndo(`The new marks replaced ${plural(byHand, "mark")} that you had checked or set.`);
     return count;
   }
 

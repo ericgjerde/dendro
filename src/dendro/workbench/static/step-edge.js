@@ -1,8 +1,8 @@
 // Step 4: what lies at the outer end. This decides what a date can say.
 
-import { MIN_PATH_LENGTH, pathLength } from "./model.js";
+import { MIN_PATH_LENGTH, MIN_SPACING, pathLength } from "./model.js";
 import { pathPicker } from "./step-rings.js";
-import { button, check, choices, h, live, notice, numberField } from "./ui.js";
+import { button, check, choices, h, live, millimeters, notice, numberField } from "./ui.js";
 
 const EDGES = {
   bark: "Bark edge",
@@ -40,7 +40,7 @@ export const edgeStep = {
       live(() => [Boolean(path()), path()?.boundaries.length > 1], () =>
         path()?.boundaries.length > 1 ? [] : notice("info", "Mark the rings first. ", h("a", { href: context.link("rings") }, "Go to Rings")),
       ),
-      live(() => path() && [path().id, lastRingProblem(context)], () => lastRing(context)),
+      live(() => path() && [path().id, path().name, restAfterLastMark(context)], () => lastRing(context)),
       live(() => path() && [path().id, path().edge, path().boundaries.length > 1], () => (path()?.boundaries.length > 1 ? questions(context, change) : [])),
       live(() => path() && [path().id, path().sapwood_px, bench.tool, bench.mm], () => (path()?.boundaries.length > 1 ? sapwood(context) : [])),
     ];
@@ -49,7 +49,7 @@ export const edgeStep = {
   // What the answers mean for a date stays in view while the answers change.
   action: (context) =>
     live(
-      () => [context.bench.pathId, context.store.description.paths[context.bench.pathId]?.series.at(-1)?.meaning],
+      () => [oneOfSeveral(context), context.store.description.paths[context.bench.pathId]?.series.at(-1)?.meaning],
       () => meaning(context),
       "live statement",
     ),
@@ -114,22 +114,28 @@ function questions({ bench }, change) {
   ];
 }
 
-const lastRingProblem = ({ store, bench }) =>
-  store.description.open_points.find((point) => point.step === "edge" && point.path === bench.pathId && point.last_ring)?.text;
+/** How far the path goes on after its last mark, in mm, when a ring can lie there. Otherwise null. */
+function restAfterLastMark({ store, bench }) {
+  const { path } = bench;
+  const open = store.description.open_points.some((point) => point.path === path.id && point.last_ring);
+  // Right after a change, the description still belongs to the marks before it.
+  if (!open || !path.boundaries.length) return null;
+  const rest = pathLength(path.points) - path.boundaries.at(-1).position_px;
+  return rest > MIN_SPACING ? rest * bench.mm : null;
+}
 
+/** The program does not know whether wood or bark is there. A mark in the bark makes the date one year too late. */
 function lastRing(context) {
   const { bench } = context;
-  const text = lastRingProblem(context);
-  if (!text) return [];
+  const rest = restAfterLastMark(context);
+  if (rest === null) return [];
   return notice(
     "attention",
-    h("p", {}, text),
-    h(
-      "div",
-      { class: "row" },
-      button("Add a mark at the end of the path", () => bench.addMark(pathLength(bench.path.points)), { symbol: "plus" }),
-      bench.path.boundaries.at(-1).position_px >= MIN_PATH_LENGTH && button("End the path at the last mark", () => bench.endAtLastMark()),
-    ),
+    h("p", {}, `Path ${bench.path.name} goes on for ${millimeters(rest)} after the last mark. Look at this piece on the strip.`),
+    h("p", {}, "If you see wood there, the last ring is not counted yet, and the date will be one year too early. Double-click where the wood ends."),
+    button("Add a mark at the end of the path", () => bench.addMark(pathLength(bench.path.points)), { symbol: "plus" }),
+    h("p", {}, "If you see only bark or background there, all rings are counted."),
+    bench.path.boundaries.at(-1).position_px >= MIN_PATH_LENGTH && button("End the path at the last mark", () => bench.endAtLastMark()),
   );
 }
 
@@ -154,13 +160,19 @@ function sapwood({ bench }) {
   );
 }
 
-function meaning({ store, bench }) {
+/** The name of the path when the sample has others with rings. Another path can still give a cutting date. */
+const oneOfSeveral = ({ store, bench }) => store.session.paths.filter((path) => path.boundaries.length > 1).length > 1 && bench.path?.name;
+
+function meaning(context) {
+  const { store, bench } = context;
   const series = store.description.paths[bench.pathId]?.series ?? [];
   const found = series.at(-1)?.meaning;
   if (!found) return [];
+  const name = oneOfSeveral(context);
   return h(
     "section",
     { class: "meaning", "aria-live": "polite" },
+    name && h("p", { class: "note" }, `Path ${name} alone:`),
     h("h3", {}, found.headline),
     h("p", {}, found.text),
     found.reasons.map((reason) => h("p", {}, reason)),

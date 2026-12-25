@@ -224,18 +224,18 @@ export class SampleStore extends EventTarget {
     }
   }
 
-  /** Answer to a conflict: keep the state of this window or the saved one. */
+  /** Answer to a conflict: go on with the state of this window or with the saved one. The other one becomes an earlier version. */
   async resolve(keepMine) {
-    if (!keepMine) {
-      this.dropJournal();
-      await this.reload();
-      return;
-    }
-    const reply = await api.get(`/api/samples/${this.id}`);
-    this.revision = reply.session.revision;
+    const other = await api.get(`/api/samples/${this.id}`);
+    this.revision = other.session.revision;
     this.state = "saving";
-    this.set({ ...this.session, log: [...this.session.log] }, "Kept the changes of this window");
-    await this.save();
+    const action = keepMine ? "Kept the changes of this window" : "Set aside the changes of this window";
+    this.set({ ...this.session, log: [...this.session.log] }, action);
+    await this.settle();
+    if (keepMine) return;
+    this.set(other.session, "Loaded the version of the other window");
+    await this.settle();
+    await this.reload();
   }
 
   // -------------------------------------------------------------------------

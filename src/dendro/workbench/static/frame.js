@@ -26,7 +26,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme
 
 /** The bar with the project name, the title of the page and its tools. */
 export function topBar(project, { title = [], tools = [] } = {}) {
-  document.title = title.length ? `${title[0].textContent}, ${project.name}` : `${project.name}, Dendro workbench`;
+  const name = title.length > 0 && (title[0].querySelector("h1") ?? title[0]).textContent; // A sample has a button beside its name.
+  document.title = name ? `${name}, ${project.name}` : `${project.name}, Dendro workbench`;
   return h(
     "header",
     { class: "top" },
@@ -76,6 +77,7 @@ const KEYS = [
 
 const WORDS = [
   ["Ring", "The wood that a tree adds in one year. Light earlywood grows in spring, dark latewood in summer."],
+  ["Ring edge", "The place where a ring ends. Dark wood suddenly turns light there. In oak, ash and chestnut, a row of large pores begins there."],
   ["Pith", "The center of the tree."],
   ["Radius", "A line from the pith to the bark. One measuring path follows one radius."],
   ["Absent ring", "A ring that did not grow at one place of the trunk, although it grew elsewhere. It counts as a year with width 0."],
@@ -87,6 +89,7 @@ const WORDS = [
   ["Reference site", "A place with many trees whose years are known. The program compares your rings with all sites together."],
   ["r and t", "Two numbers for the quality of a match. r is the correlation, from -1 to 1. t also counts the shared rings."],
   ["Dots above the rings", "One dot marks every 10th ring, two dots every 50th and three dots every 100th."],
+  ["Line below the rings", "The brightness of the wood along the path. It falls in dark wood and jumps up at a ring edge."],
 ];
 
 export function showHelp() {

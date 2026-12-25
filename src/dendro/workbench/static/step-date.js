@@ -12,7 +12,7 @@ const RING_COUNTS = [
 const BADGES = { recommended: "done", placed: "attention", candidate: "unsure", undated: "nothing" };
 const SHORT_LABELS = { recommended: "Dated", placed: "Within two years", candidate: "Not confirmed", undated: "No date" };
 const SHOWN_MATCHES = 5; // The relative dates of a large building beyond these stay closed.
-const BUILDING_NOTE =
+export const BUILDING_NOTE =
   "A cutting date is not a building date. Builders often used fresh timber, but they also stored and reused it.";
 
 export const statusBadge = (status, label) => badge(BADGES[status], label);
@@ -64,11 +64,12 @@ export const dateStep = {
       return Boolean(rings && !rings.problem && context.references && !context.references.problem);
     };
     return live(
-      () => [ready(), store.description.dating?.at, Boolean(context.running)],
+      () => [ready(), store.description.dating?.at, store.description.dating?.stale, Boolean(context.running)],
       () => {
         const { dating } = store.description;
+        const done = dating && !dating.stale;
         const name = context.running ? "Dating" : dating?.together ? "Date this sample alone" : dating ? "Date again" : "Date this sample";
-        return ready() && button(name, () => start(context), { kind: "primary", disabled: Boolean(context.running) });
+        return ready() && button(name, () => start(context), { kind: done ? "" : "primary", disabled: Boolean(context.running) });
       },
     );
   },

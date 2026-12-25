@@ -18,7 +18,8 @@ export const compareStep = {
   title: "Compare",
 
   state({ store }) {
-    if (measured(store).length < 2) return ["none", "Needs two paths"];
+    if (store.session.paths.length < 2) return ["none", "Needs two paths"];
+    if (measured(store).length < 2) return ["open", "Not ready"];
     const { comparisons } = store.description;
     const found = VERDICTS.find(([fits]) => comparisons.some(fits));
     return found ? found.slice(1) : ["open", "Not ready"];
@@ -72,7 +73,7 @@ export const compareStep = {
             h("p", { class: "summary" }, item.text),
             places(context, item),
           ),
-          h("p", {}, countText(combined, comparisons)),
+          h("p", {}, countText(context, combined, comparisons)),
           notCompared(combined),
         ];
       },
@@ -147,18 +148,20 @@ const name = (store, key) => store.description.combined.series.find((item) => it
 
 function nothing(context) {
   const { store } = context;
-  const few = measured(store).length < 2;
+  const { paths } = store.session;
   const { combined } = store.description;
+  const few = measured(store).length < 2;
+  const bare = paths.length > 1 && paths.find((path) => path.boundaries.length < 2);
+  const reason = "Two paths that show the same rings are the best check of a ring count.";
+  const [text, step, title, query] = !few
+    ? combined
+      ? ["Two paths with at least 20 measured rings each are needed.", "rings", "Rings"]
+      : ["Set the scale and mark the rings on both paths first.", "scale", "Scale"]
+    : bare
+      ? [`Mark the rings on path ${bare.name} first. ${reason}`, "rings", "Rings", { path: bare.id }]
+      : [`Measure a second path on this sample. ${reason}`, "path", "Path"];
   return [
-    notice(
-      "info",
-      few
-        ? "Measure a second path on this sample. Two paths that show the same rings are the best check of a ring count. "
-        : combined
-          ? "Two paths with at least 20 measured rings each are needed. "
-          : "Set the scale and mark the rings on both paths first. ",
-      h("a", { href: context.link(few ? "path" : combined ? "rings" : "scale") }, few ? "Go to Path" : combined ? "Go to Rings" : "Go to Scale"),
-    ),
+    notice("info", `${text} `, h("a", { href: context.link(step, query) }, `Go to ${title}`)),
     !few && combined && notCompared(combined),
   ];
 }
@@ -169,7 +172,7 @@ function places(context, item) {
   const link = (key, [from, to], why) =>
     h("li", {}, h("a", { href: context.link("rings", { series: key, from, to, why }) }, `Look at rings ${from} to ${to} of path ${name(store, key)}`));
   const list = item.differences.flatMap(({ longer, longer_rings: more, shorter, shorter_rings: fewer }) => [
-    link(longer, more, `Path ${name(store, shorter)} has one ring less near here. Look for a mark that is not a ring boundary.`),
+    link(longer, more, `Path ${name(store, shorter)} has one ring less near here. Look for a mark that is not a ring edge.`),
     link(shorter, fewer, `Path ${name(store, longer)} has one ring more near here. Look for a ring without a mark, or an absent ring.`),
   ]);
   if (item.open && item.offset) {
@@ -184,10 +187,16 @@ function places(context, item) {
 }
 
 /** What the comparison means for the date. */
-function countText({ ring_count: count, ring_count_note: note }, comparisons) {
+function countText({ link }, { ring_count: count, ring_count_note: note, series }, comparisons) {
   if (count === "verified") return "The ring count of this sample is confirmed on two paths.";
+  const open = series.find((item) => item.used && !item.reviewed);
+  if (open) {
+    return [
+      `The ring count of this sample is not confirmed yet, because the review of path ${open.name} is not finished. `,
+      h("a", { href: link("rings", { path: open.path }) }, `Go to the rings of path ${open.name}`),
+    ];
+  }
   if (note) return `The ring count of this sample is not confirmed. ${note}`;
-  if (count === "automatic") return "The ring count of this sample is not confirmed yet, because nobody checked every ring of these paths.";
   if (comparisons.every((item) => item.status === "agree")) return "The ring count is not confirmed for the last rings, because only one path reaches them.";
   return "The ring count of this sample is not confirmed yet.";
 }

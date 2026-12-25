@@ -16,6 +16,7 @@ let turn = 0;
 //   #/building              all timbers together
 //   #/sample/<id>/<step>    one sample
 async function route() {
+  api.takeToken();
   const [path, query = ""] = location.hash.slice(1).split("?");
   const [, kind, id, step] = path.split("/");
   if (kind === "sample" && page instanceof SamplePage && page.store.id === id) {

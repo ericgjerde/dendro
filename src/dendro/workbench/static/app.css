@@ -53,6 +53,7 @@ strong { font-weight: 650; }
 .live:empty, .group:empty { display: none; }
 
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+h2:focus-visible { outline: none; } /* The keyboard goes on from here in a new step. Safari would also frame it after a mouse click. */
 
 /* Icons */
 .icon { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -123,14 +124,20 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 .notice.info > .icon { display: none; }
 .notice.attention { background: var(--attention-wash); }
 .notice.attention > .icon { color: var(--attention); }
+.warnings { display: grid; gap: 0.6rem; }
+.warnings:empty { display: none; }
 
 /* Top of every page */
 .top { display: flex; align-items: center; gap: 1.1rem; min-height: 3.2rem; padding: 0.35rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 0.6rem; color: var(--ink); font-weight: 600; text-decoration: none; }
+.brand span { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand:hover span { text-decoration: underline; }
 .page-title { display: flex; align-items: center; gap: 0.4rem; min-width: 0; padding-left: 1.1rem; border-left: 1px solid var(--line-strong); }
+.page-title .group { flex-wrap: nowrap; min-width: 0; }
 .page-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-tools { display: flex; align-items: center; gap: 0.15rem; margin-left: auto; }
+.page-title .button { flex: none; }
+.top-tools { display: flex; flex: none; align-items: center; gap: 0.15rem; margin-left: auto; }
+.top-tools .group { flex-wrap: nowrap; }
 .save-state { display: flex; align-items: center; gap: 0.35rem; margin-right: 0.7rem; color: var(--ink-soft); font-size: 0.92rem; white-space: nowrap; }
 .save-state.waiting, .save-state.failed, .save-state.conflict { color: var(--attention); font-weight: 600; }
 .banners { display: grid; gap: 1px; }
@@ -331,9 +338,10 @@ dialog::backdrop { background: rgb(10 18 30 / 0.5); }
 .keys { grid-template-columns: 9.4rem minmax(0, 1fr); }
 .keys dt, .words dt { font-weight: 600; }
 .versions { display: grid; gap: 0.5rem; }
-/* At the top, because the strip and its overview at the bottom must stay visible. */
-.toasts { position: fixed; z-index: 10; left: 50%; top: 7.6rem; transform: translateX(-50%); }
-.toast { display: flex; align-items: center; gap: 1rem; max-width: min(44rem, 92vw); padding: 0.6rem 1rem; border-radius: var(--edge); background: light-dark(#17202b, #e8edf4); color: light-dark(#ffffff, #12171e); box-shadow: 0 8px 30px rgb(10 20 35 / 0.35); }
+/* At the top, because the strip and its overview at the bottom must stay visible. Over the middle of the
+   scan and not of the window, because the zoom buttons stand at the right edge of the scan. */
+.toasts { position: fixed; z-index: 10; left: 38%; top: 7.6rem; transform: translateX(-50%); }
+.toast { display: flex; align-items: center; gap: 1rem; max-width: min(44rem, 47vw); padding: 0.6rem 1rem; border-radius: var(--edge); background: light-dark(#17202b, #e8edf4); color: light-dark(#ffffff, #12171e); box-shadow: 0 8px 30px rgb(10 20 35 / 0.35); }
 .toast .button { background: none; border-color: currentColor; color: inherit; }
 .tip { position: fixed; z-index: 20; top: 0; left: 0; padding: 0.35rem 0.6rem; border-radius: 4px; background: light-dark(#17202b, #e8edf4); color: light-dark(#ffffff, #12171e); font-size: 0.9rem; white-space: pre-line; pointer-events: none; }
 
