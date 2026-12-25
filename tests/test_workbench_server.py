@@ -1000,6 +1000,21 @@ def test_the_ring_under_the_bark_counts_for_the_cutting_year(tmp_path, house):
     assert result(edge, last_ring_complete="no") == (129, [], 1786, "Cut during the growing season of 1787")
 
 
+def test_an_absent_ring_near_the_bark_keeps_every_year_right(house, blank_scan):
+    """The last ring of 1787 was still growing. The ring of 1786 left no wood on this path."""
+    tree = 0.6 * World(seed=1).tree(1787, 130)
+    marks = [{"position_px": value} for value in positions_of(np.delete(tree, -2))]
+    marks[-2]["absent"] = 1
+    edge = {"outer_edge": "bark", "last_ring_complete": "no"}
+    name = measure(house, blank_scan, "Sill", np.delete(tree, -2), boundaries=marks, edge=edge)
+    dated = date(house, name, ring_count="verified")
+
+    assert (dated["year_text"], dated["meaning"]["headline"]) == ("1785", "Cut during the growing season of 1787")
+    files = house.call("POST", f"/api/samples/{name}/export", {"kind": "csv"})["files"]
+    rows = (house.folder / files[0]["file"]).read_text().splitlines()
+    assert rows[1].startswith("1,1658,") and rows[-1].startswith("128,1785,")
+
+
 def test_dating_requests_are_checked(house, blank_scan):
     measure(house, blank_scan, "Sill", pattern(40))
     address = "/api/samples/sill/date"

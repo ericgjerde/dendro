@@ -151,8 +151,9 @@ def _different_ends(
     early = second if item.offset < 0 else first
     path = next(path for path in session["paths"] if path["id"] == early.path_id)
     unmeasured = unmeasured_outside(path)
-    lost = path["edge"]["outer_edge"] == "none" or unmeasured is None or unmeasured >= abs(item.offset)
-    return early.is_outermost and not lost
+    if path["edge"]["outer_edge"] == "none" or unmeasured is None:
+        return False
+    return early.is_outermost and early.absent_outside + unmeasured < abs(item.offset)
 
 
 def scale_text(scale: Mapping[str, Any]) -> str:

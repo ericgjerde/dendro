@@ -66,6 +66,29 @@ def test_an_unfinished_last_ring_is_kept_out_of_the_dated_series():
     assert sapwood_rings(path, series) == 2
 
 
+@pytest.mark.parametrize(
+    ("before", "at_the_end", "complete", "headline"),
+    [
+        # Rings of 1785, 1786 and 1787 follow the last dated ring, or some of them.
+        (1, 0, "no", "Cut during the growing season of 1786"),
+        (2, 0, "no", "Cut during the growing season of 1787"),
+        (0, 1, "yes", "Cut between autumn 1785 and spring 1786"),
+        (0, 2, "unknown", "Cut in 1786 or in the winter after it"),
+        (1, 0, "yes", "Cut between autumn 1784 and spring 1785"),  # The last ring is a dated one.
+    ],
+)
+def test_an_absent_ring_at_the_outer_end_counts_for_the_year(before, at_the_end, complete, headline):
+    """No wood is left of such a ring. It cannot be the last dated one, as in the engine, but its year passed."""
+    marks = [10, 20, 30, {"position_px": 40, "absent": before}, {"position_px": 46, "absent": at_the_end}]
+    edge = {"outer_edge": "bark", "last_ring_complete": complete}
+    session = session_with(path_with(marks, edge=edge, sapwood_px=20))
+    (path,), (series,) = session["paths"], sample_series(session)
+
+    assert series.rings[-1].kind == "measured"
+    assert outer_ring_meaning(path, series, 1784, "recommended")["headline"] == headline
+    assert sapwood_rings(path, series) == 3 + before + at_the_end
+
+
 def test_widths_need_a_scale():
     assert sample_series(session_with(path_with([10, 20, 30]), dpi=None)) == []
 
@@ -165,6 +188,14 @@ def test_a_part_inside_an_unknown_gap_never_gives_a_cutting_date():
     inner, outer = sample_series(session)
     assert outer_ring_meaning(path, inner, 1700, "recommended")["headline"] == "Not cut before 1703"
     assert outer_ring_meaning(path, outer, 1700, "recommended")["kind"] == "cutting_date"
+
+    # An absent ring and an unfinished one near the bark grew after the inner part too.
+    marks = [10, 20, 30, 60, 70, {"position_px": 80, "absent": 1}, 86]
+    gap = {"start_px": 35, "end_px": 50, "rings": None}
+    session = session_with(path_with(marks, gaps=[gap], edge={"outer_edge": "bark", "last_ring_complete": "no"}))
+    (path,), (inner, outer) = session["paths"], sample_series(session)
+    assert outer_ring_meaning(path, inner, 1700, "recommended")["headline"] == "Not cut before 1705"
+    assert outer_ring_meaning(path, outer, 1703, "recommended")["headline"] == "Cut during the growing season of 1705"
 
 
 # --------------------------------------------------------------------------

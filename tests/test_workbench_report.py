@@ -270,3 +270,26 @@ def test_report_names_the_errors_that_the_detector_expects(sill):
         path = {**sill["paths"][0], "detection": {**found, "expected_errors": expected}}
         page = report_for({**sill, "paths": [path]}, None)
         assert f"widths from 0.1 to 10 mm, 128 marks found{words}</td>" in page
+
+
+@pytest.mark.parametrize(
+    ("marks", "gaps", "note"),
+    [
+        ([10, 20, 30, 36], [], "The last ring is not complete. It measures 0.60 mm and is not listed."),
+        (
+            [10, 20, 30, 60],
+            [{"start_px": 35, "end_px": 50, "rings": 1}],
+            "The last ring is not complete. It has no width and is not listed.",
+        ),
+        (
+            [10, 20, {"position_px": 30, "absent": 1}, 36],
+            [],
+            "The last ring is not complete. It measures 0.60 mm and is not listed. "
+            "One absent ring at the outer end is not listed.",
+        ),
+    ],
+)
+def test_the_list_of_widths_names_the_rings_that_it_leaves_out(marks, gaps, note):
+    edge = {"outer_edge": "bark", "last_ring_complete": "no"}
+    page = report_for(session_with(path_with(marks, gaps=gaps, edge=edge)), None)
+    assert f"</table><p>{note}</p>" in page

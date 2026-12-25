@@ -36,6 +36,13 @@ def outer_ring_meaning(
             f"This part ends at a gap with an unknown number of rings. At least {_rings(beyond)} grew after it."
         )
     else:
+        if absent := series.absent_outside:
+            beyond += absent
+            reasons.append(
+                "One absent ring at the outer end has no width, but its year counts."
+                if absent == 1
+                else f"{absent} absent rings at the outer end have no width, but their years count."
+            )
         if series.unfinished_ring:
             beyond += 1
             reasons.append(
