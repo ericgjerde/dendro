@@ -302,6 +302,59 @@ result = {
         assert (last["start"], last["end"]) == (marks[-1 - last["rings"]], marks[-1])
 
 
+def test_a_ring_beyond_the_expected_width_is_a_place_to_check():
+    """Each of its neighbors can be as wide, for example when the program missed many edges."""
+    marks = [{"position_px": value, "source": "detected", "confidence": 0.99} for value in (0, 90, 200, 290)]
+    detection = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10, "weak_below": 0.95}
+    path = {**new_path("a", "A", [[0, 10], [300, 10]]), "boundaries": marks, "detection": detection}
+    script = """
+const places = (scale) => model.placesToCheck(data, scale).map(({ index, texts }) => [index, ...texts]);
+result = [places(0.1), places(0.05), places(null)];
+"""
+    text = "Ring 2 is wider than 10 mm, the widest ring that you expect. Look for a missed ring."
+    assert run(script, session_with([path])["paths"][0]) == [[[2, text]], [], []]
+
+
+def test_a_search_that_contradicts_the_direction_asks_once_for_the_ends():
+    path = session_with([{**new_path("a", "A", [[0, 10], [300, 10]]), "direction_confirmed": True}])["paths"][0]
+    script = """
+const settings = { sensitivity: 0.5, min_ring_width_mm: 0.1, max_ring_width_mm: 10 };
+const found = (direction_agrees) => ({ boundaries: [{ position_px: 50, confidence: 0.9 }], weak_below: 0.95, missed: [], expected_errors: 9, direction_agrees, warnings: ["Low contrast"] });
+result = [];
+const step = (name, change) => {
+  change(data);
+  result.push([name, data.direction_confirmed, model.endsInDoubt(data), model.needsNewSearch(data)]);
+};
+step("agrees", (path) => model.setDetected(path, found(true), settings));
+step("not clear", (path) => model.setDetected(path, found(null), settings));
+step("contradicts", (path) => model.setDetected(path, found(false), settings));
+step("the person confirms", (path) => void (path.direction_confirmed = true));
+step("contradicts again", (path) => model.setDetected(path, found(false), { ...settings, sensitivity: 0.6 }));
+step("the person swaps the ends", (path) => (model.reversePath(path), (path.direction_confirmed = false)));
+step("the person swaps them back", (path) => (model.reversePath(path), (path.direction_confirmed = false)));
+step("and again, and confirms", (path) => (model.reversePath(path), (path.direction_confirmed = true)));
+step("every ring checked", (path) => void (path.reviewed = true));
+step("new search", (path) => model.setDetected(path, found(true), settings));
+result.push(data.detection.warnings, data.detection.found, Boolean(data.detection.swapped));
+model.removeAllMarks(data);
+result.push(data.detection, model.endsInDoubt(data), model.needsNewSearch(data));
+"""
+    assert run(script, path) == [
+        ["agrees", True, False, False],
+        ["not clear", True, False, False],
+        ["contradicts", False, True, False],
+        ["the person confirms", True, False, False],
+        ["contradicts again", True, False, False],
+        ["the person swaps the ends", False, False, True],
+        ["the person swaps them back", False, True, False],
+        ["and again, and confirms", True, False, True],
+        ["every ring checked", True, False, False],
+        ["new search", True, False, False],
+        *(["Low contrast"], 1, False),
+        *(None, False, False),
+    ]
+
+
 def test_other_marks_and_another_line_need_a_new_review():
     marks = [{"position_px": value} for value in (100, 300, 700, 900)]
     path = session_with([{**new_path("a", "A", [[0, 100], [1000, 100]]), "boundaries": marks, "reviewed": True, "last_rings_checked": True}])

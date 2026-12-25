@@ -36,7 +36,11 @@ PROFILE_SCALE = 1000
 DETECTION = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10.0}
 CHECK_RISK = 0.05  # A place with at least this probability of an error is shown to the user.
 # The pages say these two things in their own words.
-SAID_BY_THE_PAGES = ("Places that need a review", "The rings suggest that the path runs")
+SAID_BY_THE_PAGES = (
+    "Places that need a review",
+    "The rings suggest that the path runs",
+    "Rings wider than the expected maximum",
+)
 
 
 class OpenScan:
@@ -143,7 +147,8 @@ def find_rings(
 
     ``weak_below`` is the confidence under which a mark needs a look. ``missed`` holds the
     stretches in which the detector may have missed an edge. ``expected_errors`` is the number of
-    false and missed marks that it expects on the whole path.
+    false and missed marks that it expects on the whole path. ``direction_agrees`` is False when
+    the rings look as if the pith end and the bark end are swapped.
     """
     try:
         result = detect_rings(
@@ -182,6 +187,7 @@ def find_rings(
         "weak_below": 1.0 - CHECK_RISK,
         "missed": sorted(missed, key=lambda item: item["start_px"]),
         "expected_errors": round(float(result.expected_errors), 1),
+        "direction_agrees": result.direction_agrees,
         "warnings": _warnings(result),
     }
 
@@ -189,11 +195,6 @@ def find_rings(
 def _warnings(result: DetectionResult) -> list[str]:
     """The detector's warnings in words for the user."""
     warnings = []
-    if result.direction_agrees is False:
-        warnings.append(
-            "The rings look as if the pith side and the bark side are swapped. Check both ends in the step Path. "
-            "If you swap them, find the rings again."
-        )
     for text in map(str, result.warnings):
         # The step Scale compares the DPI value with the one in the file.
         if text.startswith(SAID_BY_THE_PAGES) or (result.dpi_check and text == result.dpi_check.message):
@@ -207,7 +208,7 @@ def _warnings(result: DetectionResult) -> list[str]:
         # Leave out sentences that name a function or a field.
         sentences = [item for item in re.split(r"(?<=[.!?]) ", text) if not re.search(r"\w_\w|\(\)", item)]
         if sentences:
-            warnings.append(" ".join(sentences))
+            warnings.append(re.sub(r"(?<=\d) %", "%", " ".join(sentences)))
     return warnings
 
 

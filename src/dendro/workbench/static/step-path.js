@@ -38,7 +38,7 @@ export const pathStep = {
       live(
         () => {
           const { path } = bench;
-          return path && [path.id, path.name, path.direction_confirmed, path.points, bench.pointIndex];
+          return path && [path.id, path.name, path.direction_confirmed, model.endsInDoubt(path), path.points, bench.pointIndex];
         },
         () => (bench.path ? details(context) : []),
       ),
@@ -134,7 +134,10 @@ function details({ store, bench }) {
         }),
       "“Pith side” must be nearer to the center of the tree. A path in the wrong direction cannot be dated.",
     ),
-    !path.direction_confirmed && badge("attention", "Look at both ends on the scan"),
+    !path.direction_confirmed &&
+      (model.endsInDoubt(path)
+        ? notice("attention", "The rings look as if the ends are swapped. Look at both ends on the scan.")
+        : badge("attention", "Look at both ends on the scan")),
     h(
       "div",
       { class: "row" },

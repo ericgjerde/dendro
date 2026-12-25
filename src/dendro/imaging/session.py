@@ -562,8 +562,10 @@ def _clean_path(path: Mapping[str, Any], index: int, scan: Mapping[str, Any]) ->
 
 
 def _clean_detection(detection: Any, where: str, limit: float) -> dict[str, Any]:
+    """What the ring detector said. ``swapped``: the ends of the path were exchanged after the search."""
     where = f"{where}.detection"
     detection = _mapping(detection, where)
+    agrees = detection.get("direction_agrees")
     missed = []
     for item in _sequence(detection.get("missed") or [], f"{where}.missed", MAX_BOUNDARIES):
         item = _mapping(item, f"{where}.missed")
@@ -582,6 +584,12 @@ def _clean_detection(detection: Any, where: str, limit: float) -> dict[str, Any]
         "weak_below": _number(detection.get("weak_below", 0.5), f"{where}.weak_below", low=0, high=1),
         "missed": missed,
         "expected_errors": _optional(detection.get("expected_errors"), f"{where}.expected_errors", low=0),
+        "direction_agrees": None if agrees is None else _flag(agrees, f"{where}.direction_agrees"),
+        "swapped": _flag(detection.get("swapped", False), f"{where}.swapped"),
+        "warnings": [
+            _text(item, f"{where}.warnings", 1_000)
+            for item in _sequence(detection.get("warnings") or [], f"{where}.warnings", 20)
+        ],
         "at": _text(detection.get("at") or "", f"{where}.at", 40),
         "software": _text(detection.get("software") or SOFTWARE, f"{where}.software", 100),
     }

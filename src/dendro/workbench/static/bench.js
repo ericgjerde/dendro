@@ -21,7 +21,6 @@ export class Bench extends EventTarget {
     this.tool = null; // tool of the strip
     this.pair = [];
     this.editable = false;
-    this.warnings = {};
     this.walks = {};
     this.scanView = new ScanView(store.scan, {
       selectPoint: (index) => this.selectPoint(index),
@@ -534,7 +533,6 @@ export class Bench extends EventTarget {
     if (JSON.stringify(now?.points) !== JSON.stringify(points) || store.session.scale.dpi !== dpi) {
       throw new Error("The path or the scale changed during the search. Find the rings again.");
     }
-    this.warnings[id] = found.warnings;
     this.selection = null;
     const count = found.boundaries.length;
     store.changePath(id, `Found ${count} ring marks on path ${name}`, (path) => model.setDetected(path, found, settings));

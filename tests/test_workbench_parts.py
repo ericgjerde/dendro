@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ import cv2
 import numpy as np
 import pytest
 
+from dendro.imaging.session import validate_session
 from dendro.reference.measurements import load_measurement_values
 from dendro.reference.tucson_parser import parse_rwl_file
 from dendro.workbench import scans
@@ -246,6 +248,27 @@ def test_an_unfinished_review_is_an_open_point():
     assert review(3.5) == []
 
 
+def test_rings_that_contradict_the_direction_are_an_open_point():
+    """A path in the wrong direction cannot be dated, and the detector notices most of them."""
+    detection = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10, "expected_errors": 90}
+
+    marks = positions_of(pattern(30))
+
+    def points(confirmed: bool, **values) -> list[str]:
+        path = path_with(marks, reviewed=False, direction_confirmed=confirmed, detection={**detection, **values})
+        return [item["text"] for item in open_points(session_with(path)) if item["step"] in ("path", "rings")]
+
+    doubt = "Path A: the rings look as if the pith side and the bark side are swapped. Check both ends."
+    plain = "Path A: nobody confirmed which end is the pith side."
+    unchecked = "Path A: nobody confirmed that every ring was checked."
+    errors = " The program expects about 90 wrong or missed marks on this path."
+    assert points(False, direction_agrees=False) == [doubt, unchecked + errors]
+    assert points(True, direction_agrees=False) == [unchecked + errors]
+    assert points(False, direction_agrees=True) == points(False) == [plain, unchecked + errors]
+    # After a swap, the result of the search says nothing about the path any more.
+    assert points(False, direction_agrees=False, swapped=True) == [plain, unchecked]
+
+
 @pytest.mark.parametrize(
     ("values", "found"),
     [
@@ -377,12 +400,20 @@ def test_detected_rings_lie_on_the_true_boundaries(tmp_path):
     assert all(0 <= item["confidence"] <= 1 for item in found["boundaries"])
     nearest = np.abs(positions[:, None] - scan.path_a.boundaries_px[None, :-1]).min(axis=0)
     assert np.mean(nearest < 5) > 0.9
-    assert 0 < found["expected_errors"] < 8 and not any("swapped" in text for text in found["warnings"])
+    assert 0 < found["expected_errors"] < 8 and found["direction_agrees"] is not False
 
     # With the bark end taken for the pith end, the marks are useless and the program says so.
     turned = find_rings(path, scan.path_a.points[::-1], dpi=600, **DETECTION)
-    assert "pith side and the bark side are swapped" in turned["warnings"][0]
-    assert turned["expected_errors"] > 8
+    assert turned["direction_agrees"] is False and turned["expected_errors"] > 8
+
+    # The page stores all of it in the session, so nothing may be refused there.
+    height, width = scan.image.shape[:2]
+    for answer in (json.loads(json.dumps(found)), json.loads(json.dumps(turned))):
+        record = {**DETECTION, **answer, "found": len(answer.pop("boundaries"))}
+        session = session_with(path_with([10, 20], points=scan.path_a.points, detection=record))
+        session["scan"].update(width=width, height=height)
+        clean = validate_session(session)["paths"][0]["detection"]
+        assert {key: clean[key] for key in answer} == answer
 
 
 def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
@@ -408,8 +439,9 @@ def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
             resolution,
             "The rings suggest that the path runs from the pith to the bark. Draw it from the bark to the pith.",
             "Places that need a review: 3. The expected number of errors is 1.1. See review_list().",
+            "Rings wider than the expected maximum of 5 mm: 1 (at 4.0-9.5 mm). Check them for missed boundaries.",
             "The path crosses the rings at an angle. The raw widths are 5 % too wide in total. Use widths_corrected.",
-            "Low contrast along the path. Improve the surface. See check_contrast().",
+            "Low contrast along the path: the brightness varies by 1.2 % of the range. See check_contrast().",
         ],
     )
     monkeypatch.setattr(scans, "detect_rings", lambda *args, **settings: result)
@@ -427,11 +459,12 @@ def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
         {"start_px": pytest.approx(25), "end_px": pytest.approx(60), "probability": 0.55},
         {"start_px": pytest.approx(90), "end_px": 100, "probability": 0.3},
     ]
-    assert "pith side and the bark side are swapped" in found["warnings"][0]
-    assert found["warnings"][1:] == [
+    # The pages say the others themselves.
+    assert found["direction_agrees"] is False
+    assert found["warnings"] == [
         "The path crosses the rings at an angle, so the widths are about 5% too large. "
         "Draw it at right angles to the rings to get exact widths.",
-        "Low contrast along the path. Improve the surface.",
+        "Low contrast along the path: the brightness varies by 1.2% of the range.",
     ]
 
 

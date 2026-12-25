@@ -130,7 +130,7 @@ export function seriesOf(path, scale) {
 /** Marks that a person should look at, in order, with the reason in words. */
 export function placesToCheck(path, scale) {
   const marks = path.boundaries;
-  const { weak_below: weak, missed } = { weak_below: 0.5, missed: [], ...path.detection };
+  const { weak_below: weak, missed, max_ring_width_mm: widest } = { weak_below: 0.5, missed: [], ...path.detection };
   const reasons = new Map();
   const add = (index, text) => {
     if (marks[index].checked) return;
@@ -155,12 +155,13 @@ export function placesToCheck(path, scale) {
     const measured = part.filter((ring) => ring.kind === "measured");
     measured.forEach((ring, index) => {
       const near = measured.slice(Math.max(0, index - 5), index + 6).filter((other) => other !== ring);
-      if (near.length < 4) return;
-      const usual = median(near.map((other) => other.width));
-      const times = (ring.width / usual).toFixed(1);
-      if (ring.width > WIDE * usual) {
+      const usual = near.length < 4 ? null : median(near.map((other) => other.width));
+      if (usual && ring.width > WIDE * usual) {
+        const times = (ring.width / usual).toFixed(1);
         add(ring.interval + 1, `Ring ${ring.number} is ${times} times as wide as its neighbors. Look for a missed ring.`);
-      } else if (ring.width < NARROW * usual) {
+      } else if (scale && ring.width > widest) {
+        add(ring.interval + 1, `Ring ${ring.number} is wider than ${widest} mm, the widest ring that you expect. Look for a missed ring.`);
+      } else if (usual && ring.width < NARROW * usual) {
         add(ring.interval + 1, `Ring ${ring.number} is much narrower than its neighbors. Look for a false mark.`);
       }
     });
@@ -185,6 +186,13 @@ export function errorsInWords(path) {
     advice: expected < TOO_MANY ? "" : dense ? "by hand" : "check",
   };
 }
+
+/** Whether the last search spoke against the direction of the path and nobody has answered this yet. */
+export const endsInDoubt = ({ detection, direction_confirmed: confirmed }) =>
+  detection?.direction_agrees === false && !detection.swapped && !confirmed;
+
+/** Whether the marks come from a search with the ends the other way round and nobody checked them. */
+export const needsNewSearch = (path) => Boolean(path.detection?.swapped) && !path.reviewed;
 
 /** Whether a person checked every ring and then the last ones one by one. The server uses the same rule. */
 export const isReviewed = (path) => path.reviewed && path.last_rings_checked;
@@ -273,7 +281,7 @@ export function removeAllMarks(path) {
 }
 
 /** Replace all marks with the result of a detection. Marks inside a gap are left out. */
-export function setDetected(path, { boundaries, weak_below, missed, expected_errors }, settings) {
+export function setDetected(path, { boundaries, ...found }, settings) {
   const marks = [];
   for (const item of boundaries) {
     const position = item.position_px;
@@ -281,9 +289,13 @@ export function setDetected(path, { boundaries, weak_below, missed, expected_err
     if (marks.length && position - marks[marks.length - 1].position_px < MIN_SPACING) continue;
     marks.push(newMark(position, { position_px: position, source: "detected", confidence: item.confidence, checked: false }));
   }
+  // When the rings speak against the direction, the person must look at the ends again, but only once.
+  const { detection: earlier, direction_confirmed: confirmed } = path;
+  const answered = confirmed && earlier?.direction_agrees === false && !earlier.swapped;
+  if (found.direction_agrees === false && !answered) path.direction_confirmed = false;
   removeAllMarks(path);
   path.boundaries = marks;
-  path.detection = { ...settings, found: boundaries.length, weak_below, missed, expected_errors, at: new Date().toISOString() };
+  path.detection = { ...settings, ...found, found: boundaries.length, at: new Date().toISOString() };
 }
 
 // ---------------------------------------------------------------------------
@@ -362,7 +374,10 @@ export function reversePath(path) {
   path.points = [...path.points].reverse();
   path.boundaries = path.boundaries.map((mark) => ({ ...mark, position_px: turn(mark.position_px) })).reverse();
   path.gaps = turnAll(path.gaps);
-  if (path.detection) path.detection.missed = turnAll(path.detection.missed ?? []);
+  if (path.detection) {
+    path.detection.missed = turnAll(path.detection.missed ?? []);
+    path.detection.swapped = !path.detection.swapped;
+  }
   if (path.sapwood_px !== null) path.sapwood_px = turn(path.sapwood_px);
   path.last_rings_checked = false; // The last rings are others now.
 }

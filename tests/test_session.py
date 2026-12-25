@@ -188,10 +188,13 @@ def test_the_detection_keeps_what_the_program_was_not_sure_about():
     payload["paths"][0]["detection"] = detection()
     plain = sessions.validate_session(payload)["paths"][0]["detection"]
     assert (plain["weak_below"], plain["missed"], plain["expected_errors"]) == (0.5, [], None)
+    assert (plain["direction_agrees"], plain["swapped"], plain["warnings"]) == (None, False, [])
 
     missed = [{"start_px": 10.5, "end_px": 30, "probability": 0.4}]
-    payload["paths"][0]["detection"] = detection(weak_below=0.95, missed=missed, expected_errors=2.6)
+    said = {"direction_agrees": False, "swapped": True, "warnings": ["Low contrast along the path."]}
+    payload["paths"][0]["detection"] = detection(weak_below=0.95, missed=missed, expected_errors=2.6, **said)
     clean = sessions.validate_session(payload)
+    assert {key: clean["paths"][0]["detection"][key] for key in said} == said
     assert clean["paths"][0]["detection"]["weak_below"] == 0.95
     assert clean["paths"][0]["detection"]["missed"] == missed
     assert clean["paths"][0]["detection"]["expected_errors"] == 2.6

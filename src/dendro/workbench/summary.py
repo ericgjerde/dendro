@@ -172,8 +172,9 @@ def scale_disagreement(scale: Mapping[str, Any]) -> str:
 
 def expected_errors(path: Mapping[str, Any]) -> str:
     """The errors that the ring detector expects in its own marks, in words. They are calibrated."""
-    expected = (path["detection"] or {}).get("expected_errors")
-    if expected is None:
+    detection = path["detection"] or {}
+    expected = detection.get("expected_errors")
+    if expected is None or detection.get("swapped"):  # The number belongs to the other direction.
         return ""
     if expected < 1:
         return "less than one wrong or missed mark"
@@ -229,7 +230,15 @@ def open_points(
     for path in session["paths"]:
         name, path_id = path["name"], path["id"]
         if not path["direction_confirmed"]:
-            add("path", f"Path {name}: nobody confirmed which end is the pith side.", path_id)
+            detection = path["detection"] or {}
+            doubt = detection.get("direction_agrees") is False and not detection.get("swapped")
+            add(
+                "path",
+                f"Path {name}: the rings look as if the pith side and the bark side are swapped. Check both ends."
+                if doubt
+                else f"Path {name}: nobody confirmed which end is the pith side.",
+                path_id,
+            )
         if len(path["boundaries"]) < 2:
             add("rings", f"Path {name} has no measured rings yet.", path_id)
             continue

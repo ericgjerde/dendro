@@ -1,6 +1,6 @@
 // Step 3: find the ring edges and correct them on the straightened strip.
 
-import { errorsInWords, isReviewed, lastRings, removeAllMarks, ringRange, seriesOf } from "./model.js";
+import { endsInDoubt, errorsInWords, isReviewed, lastRings, needsNewSearch, removeAllMarks, ringRange, seriesOf } from "./model.js";
 import { badge, button, check, choices, complain, h, iconButton, live, notice, numberField, percent, plural } from "./ui.js";
 
 export const ringsStep = {
@@ -47,11 +47,11 @@ export const ringsStep = {
       live(() => [Boolean(path()), bench.mm], () => missing(context)),
       live(() => [bench.band?.text, bench.band?.path === bench.pathId], () => asked(context)),
       live(
-        () => path() && bench.mm && [path().id, path().boundaries.length > 0, path().detection, isReviewed(path()), bench.warnings[path().id], context.searching],
+        () => path() && bench.mm && [path().id, path().boundaries.length > 0, path().detection, isReviewed(path()), endsInDoubt(path()), needsNewSearch(path()), context.searching],
         () => (path() && bench.mm ? finding(context) : []),
       ),
       live(
-        () => path() && [path().id, bench.places, bench.selection, path().boundaries.length > 1],
+        () => path() && [path().id, bench.places, bench.selection, path().boundaries.length > 1, needsNewSearch(path())],
         () => (path()?.boundaries.length > 1 ? checking(context) : []),
       ),
       live(
@@ -121,6 +121,7 @@ function finding(context) {
   const usual = store.scan.detection;
   const settings = (context.settings ??= { ...usual, ...(path.detection && pick(path.detection)) });
   const has = path.boundaries.length > 0;
+  const again = needsNewSearch(path);
   const { searching } = context;
 
   async function search() {
@@ -172,27 +173,37 @@ function finding(context) {
       }),
     ),
     button(searching ? "Searching" : has ? "Find the rings again" : "Find the rings", search, {
-      kind: has ? "" : "primary",
+      kind: has && !again ? "" : "primary",
       disabled: searching,
     }),
   ];
-  const warnings = (bench.warnings[path.id] ?? []).map((text) => notice("attention", text));
-  if (!has) {
-    return [
-      h("p", {}, "The program looks for the edge between one ring and the next. You then correct its result on the strip."),
-      controls,
-      warnings,
-    ];
-  }
-  const expected = isReviewed(path) ? null : errorsInWords(path);
+  const fold = h(
+    "details",
+    { class: "fold", open: again },
+    h("summary", {}, "Find the rings again"),
+    h("p", { class: "note" }, "This replaces every mark on this path. You can undo it."),
+    controls,
+  );
+  if (has && again) return [notice("attention", "The ends of this path were swapped after the search. Find the rings again."), fold];
+  const doubt = endsInDoubt(path);
+  const open = !isReviewed(path);
+  const expected = open && has && errorsInWords(path);
   return [
-    h("details", { class: "fold" }, h("summary", {}, "Find the rings again"), h("p", { class: "note" }, "This replaces every mark on this path. You can undo it."), controls),
-    warnings,
-    expected && (expected.advice ? manyErrors(context, expected) : h("p", {}, expected.text)),
+    has
+      ? fold
+      : [h("p", {}, "The program looks for the edge between one ring and the next. You then correct its result on the strip."), controls],
+    doubt &&
+      notice(
+        "attention",
+        h("p", {}, "The rings look as if the pith side and the bark side are swapped. If you swap them, find the rings again."),
+        h("p", {}, h("a", { href: context.link("path", { path: path.id }) }, `Check the ends of path ${path.name}`)),
+      ),
+    open && !again && (path.detection?.warnings ?? []).map((text) => notice("attention", text)),
+    expected && (expected.advice ? manyErrors(context, expected, doubt) : h("p", {}, expected.text)),
   ];
 }
 
-function manyErrors({ bench, store }, { text, advice }) {
+function manyErrors({ bench, store }, { text, advice }, doubt) {
   const { id, name } = bench.path;
   const finer = store.session.scale.dpi < 600 ? "A finer sanded surface and a scan with at least 600 DPI also help." : "A finer sanded surface also helps.";
   const clear = () => {
@@ -200,12 +211,16 @@ function manyErrors({ bench, store }, { text, advice }) {
     store.changePath(id, `Removed all marks on path ${name}`, removeAllMarks);
     bench.focusStrip();
   };
+  const start = doubt ? "Swapped ends can be the reason. If both ends are right, " : "";
+  const help = {
+    check: `${start ? `${start}check` : "Check"} each ring with special care, or mark the rings by hand.`,
+    "by hand": `${start || "So many marks are doubtful that "}it is better to mark the rings by hand.`,
+  }[advice];
   return notice(
     "attention",
     h("p", {}, text),
-    advice === "check"
-      ? h("p", {}, `Check each ring with special care, or mark the rings by hand. ${finer}`)
-      : [h("p", {}, `So many marks are doubtful that it is better to mark the rings by hand. ${finer}`), button("Remove all marks", clear, { symbol: "trash" })],
+    h("p", {}, `${help} ${finer}`),
+    advice === "by hand" && button("Remove all marks", clear, { symbol: "trash" }),
   );
 }
 
@@ -218,7 +233,7 @@ function levelText(value, usual) {
 }
 
 function checking({ bench }) {
-  const { places, selection } = bench;
+  const { path, places, selection } = bench;
   const at = selection?.type === "mark" ? places.findIndex((place) => place.index === selection.index) : -1;
   if (!places.length) return badge("done", "No places left to check");
   const go = (action) => () => {
@@ -236,7 +251,7 @@ function checking({ bench }) {
       "div",
       { class: "row" },
       at >= 0 && button("Looks right", go(() => bench.accept()), { kind: "primary", symbol: "check", key: "Enter" }),
-      button(at < 0 ? "Go to the first place" : "Skip", go(() => bench.next()), { kind: at < 0 ? "primary" : "", key: "N" }),
+      button(at < 0 ? "Go to the first place" : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N" }),
       at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N" }),
     ),
   );
