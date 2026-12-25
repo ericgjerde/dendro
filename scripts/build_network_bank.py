@@ -5,7 +5,8 @@
   build   apply data/network/corrections.json and write the bank
 
 The archive files stay outside version control. The catalog holds their URLs and
-SHA-256 values, so the bank can be rebuilt byte for byte.
+SHA-256 values, so the bank can be rebuilt byte for byte. Until the blind test is
+published, audit and build need --held-out and do not open the sealed files.
 """
 
 import argparse
@@ -34,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NETWORK = ROOT / "data/network"
 FILES = NETWORK / "files"
 BANK = ROOT / "src/dendro/dating/data/northeast.npz"
+BLIND_LOG = ROOT / "docs/validation/network-1/sealed-log.jsonl"
 MIN_SERIES = 3
 MIN_RINGS = 20
 YEARS = (900, 2025)
@@ -62,7 +64,7 @@ def downloads(catalog: dict):
             yield item["url"], item["sha256"]
 
 
-def fetch(catalog: dict) -> None:
+def fetch(items) -> None:
     """Download what is missing. Never replace a file or keep one that differs from the catalog."""
     FILES.mkdir(parents=True, exist_ok=True)
 
@@ -82,7 +84,7 @@ def fetch(catalog: dict) -> None:
         return None
 
     with ThreadPoolExecutor(6) as pool:
-        problems = [problem for problem in pool.map(one, downloads(catalog)) if problem]
+        problems = [problem for problem in pool.map(one, items) if problem]
     if problems:
         raise SystemExit("\n".join(problems))
 
@@ -96,8 +98,12 @@ def checked(url: str, expected: str) -> Path:
     return path
 
 
-def load_noaa(entry: dict) -> tuple[dict, dict, str]:
-    """Read one archive file. Returns the site, its series and the reason if it cannot be used."""
+def load_noaa(entry: dict) -> tuple[dict, dict, str, list[str]]:
+    """Read one archive file.
+
+    Returns the site, its series, the reason if it cannot be used, and a note on
+    each series that was left out or that the reader doubts.
+    """
     template = decode_text(checked(table_url(entry["url"]), entry["table_sha256"]).read_bytes())
     path = checked(entry["url"], entry["sha256"])
     # The template and the file header together show wrong species codes and hidden channels.
@@ -106,30 +112,31 @@ def load_noaa(entry: dict) -> tuple[dict, dict, str]:
     variables = re.findall(r"^##[^\t\n]*\t([^,\n]*)", template, re.MULTILINE)
     measured = {name.strip() for name in variables if not name.startswith("age")}
     if measured != {"total ring width"}:
-        return entry, {}, f"measures {', '.join(sorted(measured)) or 'nothing known'}"
+        return entry, {}, f"measures {', '.join(sorted(measured)) or 'nothing known'}", []
     if channel := excluded_rwl_channel(entry["sha256"], metadata.parameter_keywords):
-        return entry, {}, f"measures {channel}"
+        return entry, {}, f"measures {channel}", []
     if not metadata.has_calendar_years:
-        return entry, {}, f"its years are {metadata.time_unit}"
+        return entry, {}, f"its years are {metadata.time_unit}", []
     try:
-        parsed = parse_rwl_file(path, strict=False).series
+        parsed = parse_rwl_file(path, strict=False)
     except TucsonFormatError as problem:
-        return entry, {}, f"cannot be read: {problem.reason}"
-    series = {}
-    for name, item in parsed.items():
+        return entry, {}, f"cannot be read: {problem.reason}", []
+    series, notes = {}, [f"{entry['id']} {warning}" for warning in parsed.warnings]
+    for name, item in parsed.series.items():
         widths = np.asarray(item.values, dtype=float)
         last = item.start_year + len(widths) - 1
-        if (
-            len(widths) >= MIN_RINGS
-            and YEARS[0] <= item.start_year
-            and last <= YEARS[1]
-            and not (widths < 0).any()
-        ):
+        if len(widths) < MIN_RINGS:
+            notes.append(f"{entry['id']} {name} is left out: {len(widths)} rings")
+        elif item.start_year < YEARS[0] or last > YEARS[1]:
+            notes.append(f"{entry['id']} {name} is left out: its years are {item.start_year} to {last}")
+        elif (widths < 0).any():
+            notes.append(f"{entry['id']} {name} is left out: a width is negative")
+        else:
             series[name] = (item.start_year, widths)
-    return {**entry, "species": metadata.species or entry["species"]}, series, ""
+    return {**entry, "species": metadata.species or entry["species"]}, series, "", notes
 
 
-def load_forest(study: dict) -> list[tuple[dict, dict, str]]:
+def load_forest(study: dict) -> list[tuple[dict, dict, str, list[str]]]:
     """Read one Harvard Forest data set. Every species becomes a site of its own."""
     files = [checked(item["url"], item["sha256"]) for item in study["files"]]
     sites: dict[str, dict] = {}
@@ -139,7 +146,12 @@ def load_forest(study: dict) -> list[tuple[dict, dict, str]]:
             sites.setdefault(sample.species, {})[sample.series] = (first, sample.widths)
     shared = {key: study[key] for key in ("name", "latitude", "longitude", "investigators", "url")}
     return [
-        ({**shared, "id": f"{study['id']}-{species}", "species": species, "elevation_m": None}, series, "")
+        (
+            {**shared, "id": f"{study['id']}-{species}", "species": species, "elevation_m": None},
+            series,
+            "",
+            [],
+        )
         for species, series in sorted(sites.items())
     ]
 
@@ -164,11 +176,14 @@ def choose(catalog: dict, *, held_out: bool) -> tuple[list[dict], list[dict]]:
     return entries, forest
 
 
-def load_sites(entries, forest, corrections: dict, *, jobs: int, seen: dict | None = None):
+def load_sites(
+    entries, forest, corrections: dict, *, jobs: int, seen: dict | None = None, least: int = MIN_SERIES
+):
     """Read sites, apply the corrections and drop series that occur twice.
 
     ``seen`` holds the 30-year runs of earlier series. Pass it on to compare a
-    later group of sites with an earlier one.
+    later group of sites with an earlier one. The notes name every site and series
+    that was left out.
     """
     if jobs > 1:
         with ProcessPoolExecutor(jobs) as pool:
@@ -182,8 +197,9 @@ def load_sites(entries, forest, corrections: dict, *, jobs: int, seen: dict | No
     excluded = {(item["site"], item["series"]) for item in corrections["excluded_series"]}
     seen = {} if seen is None else seen
     sites, notes = [], []
-    for entry, series, problem in loaded:
+    for entry, series, problem, remarks in loaded:
         site = entry["id"]
+        notes += remarks
         problem = problem or left_out.get(site, "")
         kept = {}
         for name, (first, widths) in ({} if problem else series).items():
@@ -199,7 +215,7 @@ def load_sites(entries, forest, corrections: dict, *, jobs: int, seen: dict | No
                 continue
             seen.update(dict.fromkeys(runs, (site, name)))
             kept[name] = (first + shifts.get((site, name), shifts.get((site, None), 0)), widths)
-        if problem or len(kept) < MIN_SERIES:
+        if problem or len(kept) < least:
             notes.append(f"{site} is left out: {problem or f'{len(kept)} usable series'}")
         else:
             sites.append((entry, kept))
@@ -294,6 +310,25 @@ def audit(sites, bank: ReferenceBank, corrections: dict, jobs: int) -> dict:
     return report
 
 
+def published() -> bool:
+    """Whether the blind test is over, so that the sealed files may be opened."""
+    return BLIND_LOG.exists() and '"finished"' in BLIND_LOG.read_text(encoding="utf-8")
+
+
+def check_held_out(bank: ReferenceBank) -> None:
+    """Stop if a bank for a test holds a test site."""
+    closed = {code.upper() for code in read("sealed.json")}
+    external = json.loads((ROOT / "data/external_validation/collections.json").read_text(encoding="utf-8"))
+    studies = {study["id"] for study in external["studies"]}
+    wrong = [
+        site.site_id
+        for site in bank.sites
+        if site.site_id in closed | studies or site.site_id.rsplit("-", 1)[0] in studies
+    ]
+    if wrong:
+        raise SystemExit(f"The bank holds test sites: {', '.join(wrong)}. Build it with --held-out.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -309,8 +344,12 @@ def main() -> None:
     args = parser.parse_args()
     catalog = read("catalog.json")
     if args.command == "fetch":
-        fetch(catalog)
+        fetch([*downloads(catalog), *downloads({**read("elsewhere.json"), "harvard_forest": []})])
         return
+    if not (args.held_out or published()):
+        raise SystemExit(
+            "The blind test is not published yet. Use --held-out to leave the sealed files closed."
+        )
     corrections = read("corrections.json")
     sites, notes = load_sites(*choose(catalog, held_out=args.held_out), corrections, jobs=args.jobs)
     unconfirmed = {item["site"] for item in corrections["unconfirmed_sites"]}
@@ -318,6 +357,8 @@ def main() -> None:
     print(
         f"{len(bank)} sites, {sum(site.series for site in bank.sites)} series, fingerprint {bank.fingerprint}"
     )
+    if args.held_out:
+        check_held_out(bank)
     if args.command == "build":
         args.output.parent.mkdir(parents=True, exist_ok=True)
         bank.save(args.output)

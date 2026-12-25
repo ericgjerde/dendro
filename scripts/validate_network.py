@@ -1,61 +1,63 @@
-"""Measure how often the network engine is right.
+"""Measure on open data how often the network engine is right.
 
+  pieces     the open archive series, cut into pieces of 50 to 150 rings
   external   the 1,634 measurements of data/external_validation
-  windows    random windows of the open archive series
-  stress     external measurements with a wrong or incomplete description
+  historic   timbers of old buildings, one by one and together
   buildings  simulated groups of timbers from the open sites
-  freeze     record the engine, the bank and the rules in data/network/protocol.json
-  sealed     score the sealed sites with the frozen protocol, once
+  stress     external measurements with a wrong or incomplete description
+  distance   New England pieces without references nearby
+  elsewhere  wood from other parts of the world
 
 Every sample is dated without the references of its own site, of sites with the
 same name, of sites within 15 km and of sites that hold some of the same trees.
-The dates in the archive count as true.
-data/network/README.md describes the rules.
+The dates in the archive count as true. blind_test.py holds the test on sites
+that nobody has looked at.
 """
 
 import argparse
-import hashlib
 import json
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
-from datetime import date
+from functools import lru_cache
 from itertools import batched
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from build_network_bank import ROOT, choose, load_sites, read, write
+from build_network_bank import ROOT, choose, load_sites, read
 from scipy.stats import beta
 from validate_external import DEFAULT_DIR, STUDY, harmonize_species, prepare
 
-from dendro.dating import NetworkModel, ReferenceBank, Timber, check_site, date_building, date_series
+from dendro.dating import NetworkModel, ReferenceBank, Timber, date_building, date_series
+from dendro.dating.alignment import RING_COUNT
 from dendro.dating.bank import distance_km
-from dendro.dating.model import Prediction, wood_group
+from dendro.dating.model import wood_group
 
 HELD_OUT = ROOT / "data/local_validation/network-1/heldout.npz"
 RESULTS = ROOT / "docs/validation/network-1"
 SEED = 20261225
-WINDOWS = (50, 65, 80, 100, 130, 170, 240)
-# How the same rings can reach the engine, and what the user would say about the count.
+SHORTEST, LONGEST = 50, 150
+NO_ERRORS = ((1.0, 0.0, 0.0),)
+# How the same rings can reach the engine: the counting errors that a person or a detector adds,
+# and what the user says about the count. Only "archive" keeps the absent rings in their places.
 VERSIONS = {
-    "archive": "verified",  # absent rings stand in their places
-    "counted": "reviewed",  # nobody noticed the absent rings
-    "miscounted": "reviewed",  # one ring in 170 was also overlooked or read as two
+    "archive": (NO_ERRORS, "verified"),
+    "counted": (NO_ERRORS, "reviewed"),
+    "miscounted": (RING_COUNT["reviewed"], "reviewed"),  # as often as the engine assumes
+    "automatic": (RING_COUNT["automatic"], "automatic"),
+    "careless": (RING_COUNT["automatic"], "reviewed"),  # the user trusts a poor count
 }
-FROZEN = (
-    "src/dendro/crossdating/detrend.py",
-    "src/dendro/reference/metadata.py",
-    "src/dendro/reference/tucson_parser.py",
-    "scripts/build_network_bank.py",
-    "scripts/validate_external.py",
-    "scripts/validate_network.py",
-    "data/network/catalog.json",
-    "data/network/corrections.json",
-    "data/network/sealed.json",
+# Open sites that hold the timbers of one building each, by their names in the catalog.
+HOUSES = (
+    *("MA004", "MA006", "MA007", "MA008", "MA009", "MA010", "MA011", "MA012", "MA013"),
+    *("NY044", "NY046", "VA041", "VT009", "VT010", "VT011", "VT012", "VT013", "VT014", "WV012"),
+    *(f"WV0{number}" for number in range(15, 32)),
 )
+NEW_ENGLAND = (41.0, 45.5, -73.6, -69.0)  # south, north, west, east
+WALPOLE = (43.08, -72.43)
 
 
 @dataclass(frozen=True)
@@ -72,10 +74,15 @@ class Site:
     def place(self) -> tuple[float, float]:
         return self.latitude, self.longitude
 
-    def references(self, bank: ReferenceBank) -> np.ndarray:
-        """The sites of the bank that may date a sample of this site."""
+    @property
+    def last_year(self) -> int:
+        return max(first + len(widths) - 1 for first, widths in self.series.values())
+
+    def references(self, bank: ReferenceBank, beyond: float = 0.0) -> np.ndarray:
+        """The sites of the bank that may date a sample of this site, and lie ``beyond`` this many km."""
         shared = np.array([site.site_id in self.same_trees for site in bank.sites])
-        return ~(shared | bank.related(self.name, *self.place))
+        near = distance_km(bank.latitude, bank.longitude, *self.place) < beyond
+        return ~(shared | near | bank.related(self.name, *self.place))
 
 
 @dataclass(frozen=True)
@@ -95,7 +102,9 @@ class Scenario:
     spread: int = 30  # years between the first and the last felling
     version: str = "archive"
     stranger: bool = False  # one more timber from a site at least 300 km away
+    mixed: bool = False  # half of the timbers are another species from a site within 60 km
     remote: float = 0.0  # no references within this distance in km
+    displaced: float = 0.0  # the stated place is this many km off
     cores: int = 1  # how many timbers come from one tree
 
 
@@ -103,11 +112,13 @@ SCENARIOS = {
     "archive": Scenario(),
     "counted": Scenario(version="counted"),
     "miscounted": Scenario(version="miscounted"),
-    "spread-150": Scenario(spread=150),
-    "three-timbers": Scenario(timbers=3),
-    "stranger": Scenario(timbers=5, stranger=True),
-    "remote-700": Scenario(remote=700.0),
-    "same-trees": Scenario(cores=2),
+    "two species": Scenario(version="counted", mixed=True),
+    "fellings over 150 years": Scenario(version="counted", spread=150),
+    "three timbers": Scenario(version="counted", timbers=3),
+    "one stranger": Scenario(version="counted", timbers=5, stranger=True),
+    "place 200 km off": Scenario(version="counted", displaced=200.0),
+    "two timbers per tree": Scenario(version="counted", cores=2),
+    "no reference in 700 km": Scenario(version="counted", remote=700.0),
 }
 
 
@@ -136,7 +147,7 @@ def as_sites(loaded, notes=()) -> list[Site]:
     ]
 
 
-def open_sites(jobs: int) -> list[Site]:
+def open_sites(jobs: int, *, least: int = 3) -> list[Site]:
     """All open sites, with those that the audit keeps out of the bank.
 
     A test on audited samples only would look better than it is. Corrections that
@@ -145,7 +156,8 @@ def open_sites(jobs: int) -> list[Site]:
     corrections = read("corrections.json")
     for key in ("excluded_sites", "excluded_series"):
         corrections[key] = [item for item in corrections[key] if "stated" not in item]
-    return as_sites(*load_sites(*choose(read("catalog.json"), held_out=True), corrections, jobs=jobs))
+    chosen = choose(read("catalog.json"), held_out=True)
+    return as_sites(*load_sites(*chosen, corrections, jobs=jobs, least=least))
 
 
 def external_sites() -> list[Site]:
@@ -167,15 +179,10 @@ def external_sites() -> list[Site]:
     )
 
 
-def sealed_sites(jobs: int) -> tuple[list[Site], list[str]]:
-    """The sealed sites as published. Series that repeat an open series are left out."""
-    catalog, seen = read("catalog.json"), {}
-    load_sites(*choose(catalog, held_out=True), read("corrections.json"), jobs=jobs, seen=seen)
-    closed = {code.upper() for code in read("sealed.json")}
-    entries = [entry for entry in catalog["sites"] if entry["id"] in closed]
+def elsewhere_sites(jobs: int) -> list[Site]:
+    """Sites from other regions, as published."""
     nothing = dict.fromkeys(("shifts", "cuts", "excluded_series", "excluded_sites"), ())
-    sites, notes = load_sites(entries, [], nothing, jobs=jobs, seen=seen)
-    return as_sites(sites, notes), notes
+    return as_sites(*load_sites(read("elsewhere.json")["sites"], [], nothing, jobs=jobs))
 
 
 def trimmed(first: int, widths: np.ndarray) -> tuple[np.ndarray, int]:
@@ -186,21 +193,32 @@ def trimmed(first: int, widths: np.ndarray) -> tuple[np.ndarray, int]:
     return widths[measured[0] : measured[-1] + 1], first + int(measured[-1])
 
 
-def observe(widths: np.ndarray, version: str, rng: np.random.Generator) -> np.ndarray:
+def pieces(first: int, widths: np.ndarray, rng: np.random.Generator) -> Iterator[tuple[int, np.ndarray]]:
+    """Cut a series into pieces of 50 to 150 rings, from the bark inwards. No ring is used twice."""
+    end = len(widths)
+    while end >= SHORTEST:
+        start = max(0, end - int(rng.integers(SHORTEST, LONGEST + 1)))
+        yield first + start, widths[start:end]
+        end = start
+
+
+def observe(widths: np.ndarray, version: str, rng: np.random.Generator | None = None) -> np.ndarray:
     """What a measurement of these rings would contain."""
     if version == "archive":
         return widths
     rings = widths[widths != 0]
-    if version == "counted":
+    classes = VERSIONS[version][0]
+    if classes is NO_ERRORS:
         return rings
+    _, missed, extra = classes[rng.choice(len(classes), p=[weight for weight, _, _ in classes])]
     out, position = [], 0
     while position < len(rings):
         ring, draw = rings[position], rng.random()
         inside = 0 < position < len(rings) - 1
-        if inside and draw < 0.003:
+        if inside and draw < missed:
             position += 1
             out.append(ring + rings[position])
-        elif inside and draw < 0.006:
+        elif inside and draw < missed + extra:
             share = rng.uniform(0.3, 0.7)
             out += [ring * share, ring * (1 - share)]
         else:
@@ -209,40 +227,30 @@ def observe(widths: np.ndarray, version: str, rng: np.random.Generator) -> np.nd
     return np.array(out)
 
 
-def versions(part: str, name: str, first: int, widths: np.ndarray, rng, chosen=VERSIONS) -> Iterator[Case]:
+def versions(part: str, name: str, first: int, widths, rng=None, chosen=VERSIONS) -> Iterator[Case]:
     widths, last = trimmed(first, widths)
     for version in chosen:
-        options = {"ring_count": VERSIONS[version], "orientation": "auto"}
+        options = {"ring_count": VERSIONS[version][1], "orientation": "auto"}
         yield Case(f"{part}, {version}", name, observe(widths, version, rng), last, options)
 
 
-def external_cases(site: Site) -> Iterator[Case]:
-    for name, (first, widths) in site.series.items():
-        yield from versions("whole", name, first, widths, None, ("archive", "counted"))
+def whole_cases(site: Site) -> Iterator[Case]:
+    for name, (first, widths) in sorted(site.series.items()):
+        yield from versions("whole", name, first, widths, chosen=("archive", "counted"))
 
 
-def window_cases(site: Site) -> Iterator[Case]:
-    rng, names = generator(site.id), sorted(site.series)
-    for length in WINDOWS:
-        name = names[rng.integers(len(names))]
-        first, widths = site.series[name]
-        if len(widths) >= length:
-            start = int(rng.integers(len(widths) - length + 1))
-            yield from versions("window", name, first + start, widths[start : start + length], rng)
-
-
-def sealed_cases(site: Site) -> Iterator[Case]:
-    """Every series whole, one window of 50 to 150 rings, and the reversed series as a control."""
+def piece_cases(site: Site) -> Iterator[Case]:
+    """Every piece in three versions, and back to front with the wrong direction stated as a control."""
     for name, (first, widths) in sorted(site.series.items()):
         rng = generator(site.id, name)
-        yield from versions("whole", name, first, widths, None, ("archive", "counted"))
-        length = int(rng.integers(50, 151))
-        if len(widths) > length:
-            start = int(rng.integers(len(widths) - length + 1))
-            window = widths[start : start + length]
-            yield from versions("window", name, first + start, window, None, ("archive", "counted"))
-        backwards = trimmed(first, widths)[0][::-1]
-        yield Case("control, reversed", name, backwards, None, {"ring_count": "verified"})
+        for start, piece in list(pieces(first, widths, rng)):
+            yield from versions("piece", name, start, piece, rng)
+            backwards = observe(trimmed(start, piece)[0], "counted")[::-1]
+            yield Case("control, reversed", name, backwards, None, {"ring_count": "reviewed"})
+
+
+def counted_cases(site: Site) -> Iterator[Case]:
+    yield from (case for case in piece_cases(site) if case.kind == "piece, counted")
 
 
 def stress_cases(site: Site) -> Iterator[Case]:
@@ -253,15 +261,12 @@ def stress_cases(site: Site) -> Iterator[Case]:
     for name, (first, widths) in site.series.items():
         rng = generator(site.id, name)
         widths, last = trimmed(first, widths)
-        turn, lat, lon = rng.uniform(0, 2 * np.pi), *site.place
-        away = 200 / 111.2
-        far = lat + away * np.sin(turn), lon + away * np.cos(turn) / np.cos(np.radians(lat))
         similar = str(rng.choice([code for code in common if wood_group(code) == group]))
         other = str(rng.choice([code for code in common if wood_group(code) != group]))
         for kind, options in {
             "right description": {},
             "direction not given": {"orientation": "auto"},
-            "place 200 km off": {"location": far},
+            "place 200 km off": {"location": displaced(site.place, 200, rng)},
             "no place": {"location": None},
             "wood group only": {"species": group},
             "no species": {"species": None},
@@ -273,6 +278,35 @@ def stress_cases(site: Site) -> Iterator[Case]:
         yield Case("wrong direction", name, widths[::-1], None, {"ring_count": "verified"})
 
 
+def elsewhere_cases(site: Site) -> Iterator[Case]:
+    """Wood from far away that the user takes for local wood, and a user who tries until a date appears."""
+    group = wood_group(site.species)
+    codes, counts = np.unique(_bank.species, return_counts=True)
+    local = [str(code) for code in codes[np.argsort(-counts, kind="stable")] if wood_group(code) == group]
+    related = [code for code in local if code[:2] == site.species[:2]] or local
+    house = {"location": WALPOLE, "ring_count": "reviewed"}
+    names = sorted(site.series)
+    for name in generator(site.id).permutation(names)[:10]:
+        first, widths = site.series[name]
+        start, piece = next(pieces(first, widths, generator(site.id, name)), (first, widths))
+        rings, last = trimmed(start, piece)
+        rings = observe(rings, "counted")
+        yield Case("local species stated", name, rings, last, {**house, "species": related[0]})
+        yield Case("wood group stated", name, rings, last, {**house, "species": group})
+        attempts = [{"species": code} for code in local[1:6]]
+        attempts += [{"species": None}, {"species": group, "location": None}]
+        attempts += [{"species": group, "orientation": "auto"}, {"species": group, "ring_count": "automatic"}]
+        for number, options in enumerate(attempts, 3):
+            yield Case(f"attempt {number}", name, rings, last, {**house, **options})
+
+
+def displaced(place: tuple[float, float], km: float, rng: np.random.Generator) -> tuple[float, float]:
+    """A place in a random direction at this distance."""
+    turn, (lat, lon) = rng.uniform(0, 2 * np.pi), place
+    away = km / 111.2
+    return lat + away * np.sin(turn), lon + away * np.cos(turn) / np.cos(np.radians(lat))
+
+
 # Scoring
 
 
@@ -281,79 +315,147 @@ def _start(bank: ReferenceBank, sites: list[Site]) -> None:
     _bank, _sites = bank, sites
 
 
+class RememberingModel(NetworkModel):
+    """All samples of a site ask for the same predictions."""
+
+    def predict(self, targets, *, neighbors=60):
+        key = (*targets, neighbors)
+        known = self.__dict__.setdefault("_known", {})
+        if key not in known:
+            known[key] = super().predict(targets, neighbors=neighbors)
+        return known[key]
+
+
+@lru_cache(maxsize=2)
+def model_for(use: bytes) -> RememberingModel:
+    return RememberingModel(_bank, np.frombuffer(use, dtype=bool))
+
+
+def claim(result) -> dict:
+    """The part of a result that is scored."""
+    low, high = result.year_range or (None, None)
+    return {
+        "status": result.status,
+        "year": result.outer_ring_year,
+        "probability": round(result.probability, 4),
+        "placement": round(result.placement_probability, 4),
+        "range_first": low,
+        "range_last": high,
+    }
+
+
 def score(job) -> list[dict]:
-    site, cases = job
-    model = NetworkModel(_bank, site.references(_bank))
+    """Date the samples of one site. A case that fails is reported and does not stop the others."""
+    site, cases, beyond = job
+    use = site.references(_bank, beyond)
+    model = model_for(use.tobytes())
+    same = use & np.array([wood_group(code) == wood_group(site.species) for code in _bank.species])
+    away = distance_km(_bank.latitude[same], _bank.longitude[same], *site.place)
+    nearest = round(float(away.min())) if same.any() else None
     rows = []
     for case in cases(site):
         options = {"species": site.species, "location": site.place, **case.options}
         row = {"kind": case.kind, "site": site.id, "series": case.series, "species": site.species}
-        row |= {"rings": len(case.widths), "true_year": case.true_year}
+        row |= {"rings": len(case.widths), "nearest_km": nearest, "true_year": case.true_year}
         try:
-            result = date_series(case.widths, model=model, **options)
-        except ValueError:
-            rows.append({**row, "status": "refused"})
-            continue
-        low, high = result.year_range or (None, None)
-        rows.append(
-            {
-                **row,
-                "status": result.status,
-                "year": result.outer_ring_year,
-                "probability": round(result.probability, 4),
-                "placement": round(result.placement_probability, 4),
-                "range_first": low,
-                "range_last": high,
-            }
-        )
+            rows.append(row | claim(date_series(case.widths, model=model, **options)))
+        except ValueError as problem:
+            rows.append(row | {"status": "refused", "problem": str(problem)})
+        except Exception as problem:
+            rows.append(row | {"status": "failed", "problem": repr(problem)})
     return rows
 
 
-def run(sites: list[Site], cases, bank: ReferenceBank, jobs: int) -> pd.DataFrame:
-    # Small portions keep all processes busy until the end.
+WHOLE = (
+    *("true_year", "year", "range_first", "range_last", "alone_year"),
+    *("nearest_km", "last_year", "shift", "true_offset"),
+)
+COLUMNS = ("true_year", "status", "year", "probability", "placement", "range_first", "range_last", "problem")
+
+
+def framed(rows: Iterable[dict], columns=COLUMNS) -> pd.DataFrame:
+    frame = pd.DataFrame(rows)
+    for column in columns:
+        if column not in frame:
+            frame[column] = None
+    return frame.astype({name: "Int64" for name in WHOLE if name in frame})
+
+
+def run(sites: list[Site], cases, bank: ReferenceBank, jobs: int, beyond: float = 0.0) -> pd.DataFrame:
+    # Small portions keep all processes busy until the end. Only elsewhere_cases needs all series at once.
+    size = 1000 if cases is elsewhere_cases else 8
     work = [
-        (replace(site, series=dict(part)), cases)
+        (replace(site, series=dict(part)), cases, beyond)
         for site in sites
-        for part in ([site.series.items()] if cases is window_cases else batched(site.series.items(), 8))
+        for part in batched(site.series.items(), size)
     ]
     with ProcessPoolExecutor(jobs, initializer=_start, initargs=(bank, [])) as pool:
-        rows = [row for part in pool.map(score, work) for row in part]
-    years = ("true_year", "year", "range_first", "range_last")
-    return pd.DataFrame(rows).astype(dict.fromkeys(years, "Int64"))
+        return framed(row for part in pool.map(score, work) for row in part)
 
 
-def tree(core: str) -> str:
-    """The tree of a core. Most names end with a letter or two for the core, or with one more digit."""
-    found = re.fullmatch(r"(.*\d)[A-Za-z]{1,2}\d{0,2}", core)
-    return found[1] if found else core[:-1]
+# Buildings
+
+
+def trees(names: Iterable[str]) -> dict[str, str]:
+    """The tree of every core of a site.
+
+    Most names end with a letter or two for the core (T10A, BP2SW, BFM13AA1). Others end with
+    one more digit from 1 to 4, or with a letter after letters. In all other cases the last
+    character belongs to the number of the tree.
+    """
+    found = {name: re.fullmatch(r"(.*\d)[A-Za-z]{1,2}\d{0,2}", name) for name in names}
+    plain = [name for name, match in found.items() if not match]
+    cores = any(all(name[-1] in ends for name in plain) for ends in ("1234", "ABCDabcd"))
+    return {name: match[1] if match else name[:-1] if cores else name for name, match in found.items()}
+
+
+def candidates(site: Site, scenario: Scenario) -> dict[str, list[str]]:
+    """Trees with enough cores of 55 rings or more."""
+    of = trees(site.series)
+    groups: dict[str, list[str]] = {}
+    for name in sorted(site.series):
+        if len(site.series[name][1]) >= 55:
+            groups.setdefault(of[name], []).append(name)
+    return {tree: cores[: scenario.cores] for tree, cores in groups.items() if len(cores) >= scenario.cores}
 
 
 def simulate(site: Site, scenario: Scenario, rng: np.random.Generator):
-    """Pick timbers of different trees that were cut within some years of each other."""
-    trees: dict[str, list[str]] = {}
-    for name, (_, widths) in sorted(site.series.items()):
-        if len(widths) >= 55:
-            trees.setdefault(tree(name), []).append(name)
-    trees = {key: cores[: scenario.cores] for key, cores in trees.items() if len(cores) >= scenario.cores}
-    if len(trees) < scenario.timbers // scenario.cores + 2:
-        return [], {}
-    picked = rng.permutation(sorted(trees))[: scenario.timbers // scenario.cores]
-    chosen = [name for key in picked for name in trees[key]]
-    firsts = [site.series[name][0] for name in chosen]
-    lasts = [site.series[name][0] + len(site.series[name][1]) - 1 for name in chosen]
+    """Pick timbers of different trees that were cut within some years of each other.
+
+    Returns the timbers, their true years, the sites they come from, and the
+    reason if this site cannot give such a building.
+    """
+    sources = [site]
+    if scenario.mixed:
+        km = [distance_km(*other.place, *site.place) for other in _sites]
+        near = [o for o, d in zip(_sites, km, strict=True) if d <= 60 and o.species != site.species]
+        if not near:
+            return [], {}, sources, "no other species within 60 km"
+        sources.append(near[rng.integers(len(near))])
+    wanted = scenario.timbers // scenario.cores // len(sources)
+    chosen = []
+    for source in sources:
+        groups = candidates(source, scenario)
+        if len(groups) < wanted + 2 // len(sources):
+            return [], {}, sources, f"only {len(groups)} suitable trees"
+        picked = rng.permutation(sorted(groups))[:wanted]
+        chosen += [(source, name) for tree in picked for name in groups[tree]]
+    firsts = [source.series[name][0] for source, name in chosen]
+    lasts = [source.series[name][0] + len(source.series[name][1]) - 1 for source, name in chosen]
     if min(lasts) < max(firsts) + 50:
-        return [], {}
+        return [], {}, sources, "the trees share fewer than 50 years"
     newest = int(rng.integers(max(firsts) + 50, min(lasts) + 1))
     timbers, truth = [], {}
-    for name, first, last in zip(chosen, firsts, lasts, strict=True):
+    for (source, name), first, last in zip(chosen, firsts, lasts, strict=True):
         cut = int(np.clip(newest - rng.integers(scenario.spread + 1), first + 49, last))
         count = int(rng.integers(50, 81))
-        piece = site.series[name][1][max(0, cut - first + 1 - count) : cut - first + 1]
+        piece = source.series[name][1][max(0, cut - first + 1 - count) : cut - first + 1]
         rings, last_ring = trimmed(cut - len(piece) + 1, piece)
         rings = observe(rings, scenario.version, rng)
         if len(rings) >= 30:
-            timbers.append(Timber(name, rings, site.species, ring_count=VERSIONS[scenario.version]))
-            truth[name] = last_ring
+            label = name if source is site else f"{source.id} {name}"
+            timbers.append(Timber(label, rings, source.species, ring_count=VERSIONS[scenario.version][1]))
+            truth[label] = last_ring
     while scenario.stranger:
         other = _sites[rng.integers(len(_sites))]
         name = sorted(other.series)[rng.integers(len(other.series))]
@@ -361,33 +463,51 @@ def simulate(site: Site, scenario: Scenario, rng: np.random.Generator):
         if distance_km(*other.place, *site.place) >= 300 and len(widths) >= 80:
             timbers.append(Timber("stranger", widths[-80:], site.species, ring_count="verified"))
             truth["stranger"] = last_ring
+            sources.append(other)
             break
-    return timbers, truth
+    return timbers, truth, sources, "" if len(timbers) >= 2 else "fewer than two timbers"
+
+
+def house(site: Site, scenario: Scenario):
+    """The timbers of a real building: the longest core of each."""
+    of, longest = trees(site.series), {}
+    for name, (first, widths) in sorted(site.series.items()):
+        rings, last = trimmed(first, widths)
+        if len(rings) >= 30 and len(rings) > len(longest.get(of[name], ("", rings[:0], 0))[1]):
+            longest[of[name]] = name, rings, last
+    said = VERSIONS[scenario.version][1]
+    timbers = [
+        Timber(name, observe(rings, scenario.version), site.species, ring_count=said)
+        for name, rings, _ in longest.values()
+    ]
+    truth = {name: last for name, _, last in longest.values()}
+    return timbers, truth, [site], "" if len(timbers) >= 2 else "fewer than two timbers"
 
 
 def score_building(job) -> tuple[list[dict], list[dict]]:
-    site, kind = job
-    scenario = SCENARIOS[kind]
-    timbers, truth = simulate(site, scenario, generator(site.id, kind))
-    use = site.references(_bank)
-    if scenario.remote:
-        use &= distance_km(_bank.latitude, _bank.longitude, *site.place) > scenario.remote
-    if len(timbers) < 2 or use.sum() < 5:
-        return [], []
-    building = date_building(timbers, location=site.place, model=NetworkModel(_bank, use))
+    """Date one group of timbers. A group that cannot be made or fails gives one row with the reason."""
+    site, kind, make = job
+    scenario, rng = SCENARIOS[kind], generator(site.id, kind)
     shared = {"kind": kind, "site": site.id, "species": site.species}
+    nothing = {**shared, "series": "", "rings": 0}
+    try:
+        timbers, truth, sources, reason = make(site, scenario) if make is house else make(site, scenario, rng)
+        use = np.logical_and.reduce([source.references(_bank, scenario.remote) for source in sources])
+        if not reason and use.sum() < 5:
+            reason = "fewer than five references"
+        if reason:
+            return [{**nothing, "status": "none", "problem": reason}], []
+        place = displaced(site.place, scenario.displaced, rng) if scenario.displaced else site.place
+        building = date_building(timbers, location=place, model=NetworkModel(_bank, use))
+    except Exception as problem:
+        return [{**nothing, "status": "failed", "problem": repr(problem)}], []
     rows = [
         {
             **shared,
             "series": timber.name,
             "rings": timber.rings,
-            "true_year": truth.get(timber.name),
-            "status": timber.status,
-            "year": timber.outer_ring_year,
-            "probability": round(timber.probability, 4),
-            "placement": round(timber.placement_probability, 4),
-            "range_first": timber.year_range[0] if timber.year_range else None,
-            "range_last": timber.year_range[1] if timber.year_range else None,
+            "true_year": truth[timber.name],
+            **claim(timber),
             "alone_year": timber.alone[0] if timber.alone else None,
             "alone_probability": round(timber.alone[1], 4) if timber.alone else None,
         }
@@ -398,9 +518,7 @@ def score_building(job) -> tuple[list[dict], list[dict]]:
             **shared,
             "first": match.first,
             "second": match.second,
-            "true_offset": truth[match.second] - truth[match.first]
-            if {match.first, match.second} <= truth.keys()
-            else None,
+            "true_offset": truth[match.second] - truth[match.first],
             "offset": match.offset,
             "probability": round(match.probability, 4),
             "t": round(match.t, 2),
@@ -410,14 +528,15 @@ def score_building(job) -> tuple[list[dict], list[dict]]:
     return rows, matches
 
 
-def run_buildings(sites, kinds, bank: ReferenceBank, jobs: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-    work = [(site, kind) for kind in kinds for site in sites]
-    with ProcessPoolExecutor(jobs, initializer=_start, initargs=(bank, sites)) as pool:
+def run_buildings(sites, kinds, bank, jobs: int, *, others=None, make=simulate):
+    """Rows for the timbers, and for the pairs of timbers that match each other."""
+    work = [(site, kind, make) for kind in kinds for site in sites]
+    with ProcessPoolExecutor(jobs, initializer=_start, initargs=(bank, others or sites)) as pool:
         parts = list(pool.map(score_building, work, chunksize=2))
-    rows = pd.DataFrame([row for part, _ in parts for row in part])
-    years = ("true_year", "year", "range_first", "range_last", "alone_year")
-    matches = pd.DataFrame([row for _, part in parts for row in part])
-    return rows.astype(dict.fromkeys(years, "Int64")), matches.astype({"true_offset": "Int64"})
+    return (
+        framed(row for part, _ in parts for row in part),
+        framed((row for _, part in parts for row in part), ("kind", "true_offset", "offset", "probability")),
+    )
 
 
 # Results
@@ -428,33 +547,43 @@ def lower_bound(right: int, total: int) -> float:
     return math.floor(beta.ppf(0.05, right, total - right + 1) * 1e4) / 1e4 if right else 0.0
 
 
-def summarize(rows: pd.DataFrame) -> dict:
-    error = (rows.year - rows.true_year).abs().astype("Float64").fillna(np.inf)
+def off_by(rows: pd.DataFrame) -> pd.Series:
+    """Years between the claim and the truth. A control has no truth, so its claims are infinitely wrong."""
+    return (rows.year - rows.true_year).abs().astype("Float64").fillna(np.inf)
+
+
+# What each status claims: the tolerance in years, and the column with its probability.
+CLAIMS = {"recommended": (0, "probability"), "placed": (2, "placement")}
+
+
+def summarize(rows: pd.DataFrame, unit: str = "site") -> dict:
+    """Count the claims. ``unit`` is the column whose claims may share an error."""
+    rows = rows[rows.status != "none"]
+    error = off_by(rows)
     ranged = rows[rows.range_first.notna() & rows.true_year.notna()]
     covered = (ranged.range_first <= ranged.true_year) & (ranged.true_year <= ranged.range_last)
     out = {
         "samples": len(rows),
         "refused": int((rows.status == "refused").sum()),
-        "exact": round(float((error == 0).mean()), 4),
-        "within_2": round(float((error <= 2).mean()), 4),
+        "failed": int((rows.status == "failed").sum()),
+        "exact": round(float((error == 0).mean()), 4) if len(rows) else None,
         "range_covers": round(float(covered.mean()), 4) if len(ranged) else None,
     }
-    for claim, statuses, tolerance, column in (
-        ("recommended", ["recommended"], 0, "probability"),
-        ("placed", ["recommended", "placed"], 2, "placement"),
-    ):
-        made = rows.status.isin(statuses)
-        wrong = made & (error > tolerance)
-        sites, bad = rows.site[made].nunique(), rows.site[wrong].nunique()
-        out[claim] = {
-            "claims": int(made.sum()),
-            "share": round(float(made.mean()), 4),
+    for status, (tolerance, column) in CLAIMS.items():
+        made = rows[rows.status == status]
+        wrong = error[made.index] > tolerance
+        units, bad = made[unit].nunique(), made[unit][wrong].nunique()
+        out[status] = {
+            "claims": len(made),
+            "share": round(len(made) / len(rows), 4) if len(rows) else 0.0,
             "wrong": int(wrong.sum()),
-            "expected_wrong": round(float((1 - rows[column][made]).sum()), 2),
-            "right_at_least": lower_bound(int((made & ~wrong).sum()), int(made.sum())),
-            "sites": int(sites),
-            "sites_with_a_wrong_claim": int(bad),
-            "sites_right_at_least": lower_bound(sites - bad, sites),
+            "expected_wrong": round(float((1 - made[column].astype(float)).sum()), 2),
+            "right_at_least": lower_bound(len(made) - int(wrong.sum()), len(made)),
+            f"by_{unit}": {
+                "claims": int(units),
+                "wrong": int(bad),
+                "right_at_least": lower_bound(units - bad, units),
+            },
         }
     return out
 
@@ -470,131 +599,45 @@ def summarize_matches(matches: pd.DataFrame) -> dict:
     }
 
 
-def by_kind(rows: pd.DataFrame, summary=summarize) -> dict:
-    return {str(kind): summary(part) for kind, part in rows.groupby("kind", sort=False)}
+def grouped(rows: pd.DataFrame, by="kind", summary=summarize) -> dict:
+    parts = rows.groupby(by, sort=not isinstance(by, str) or by != "kind", observed=True)
+    return {str(name): summary(part) for name, part in parts}
+
+
+def subgroups(rows: pd.DataFrame) -> dict:
+    """The same samples by species, number of rings, century of the last ring and nearest reference."""
+    century = rows.true_year.astype(float) // 100 * 100
+    return {
+        "species": grouped(rows, "species"),
+        "rings": grouped(rows, pd.cut(rows.rings, [0, 49, 64, 79, 99, 129, 169, 10_000])),
+        "century": grouped(rows, century.map("{:.0f}s".format)),
+        "nearest_km": grouped(rows, pd.cut(rows.nearest_km.astype(float), [-1, 50, 100, 200, 400, 1e5])),
+    }
 
 
 def table(kinds: dict) -> str:
     lines = [
-        f"{'':24}{'samples':>8}{'exact':>7}{'range':>7}   recommended, wrong (expected)   placed, wrong (expected)"
+        f"{'':28}{'samples':>8}{'exact':>7}{'range':>7}   recommended, wrong (expected)   placed, wrong (expected)"
     ]
     for kind, row in kinds.items():
         claims = "".join(
             f"{part['claims']:8d} {part['share']:6.1%} {part['wrong']:3d} ({part['expected_wrong']:.1f})   "
             for part in (row["recommended"], row["placed"])
         )
+        broken = (
+            f" {row['refused']} refused, {row['failed']} failed" if row["refused"] + row["failed"] else ""
+        )
         lines.append(
-            f"{kind:24}{row['samples']:8d}{row['exact']:7.3f}{row['range_covers'] or 0:7.3f}{claims}"
+            f"{kind:28}{row['samples']:8d}{row['exact'] or 0:7.3f}{row['range_covers'] or 0:7.3f}{claims}{broken}"
         )
     return "\n".join(lines)
 
 
 def wrong_claims(rows: pd.DataFrame) -> pd.DataFrame:
-    error = (rows.year - rows.true_year).abs().astype("Float64").fillna(np.inf)
-    return rows[((rows.status == "recommended") & (error > 0)) | ((rows.status == "placed") & (error > 2))]
-
-
-def contested(sites: list[Site], rows: pd.DataFrame) -> dict[tuple[str, str | None], int]:
-    """Archive dates that the archive itself makes doubtful, with the years they are off.
-
-    A site is contested if the audit of the bank puts all its trees together at
-    another date with a probability of 99 %. A series is contested if the other
-    trees of its own site, without the network, put it at the year that the
-    engine claims, with the same probability.
-    """
-    out: dict[tuple[str, str | None], int] = {}
-    claims = rows[rows.true_year.notna() & rows.status.isin(("recommended", "placed"))]
-    for site in sites:
-        options = (site.species, *site.place, site.series)
-        try:
-            whole = check_site(NetworkModel(_bank, site.references(_bank)), *options)[0]
-        except ValueError:  # too short to check
-            continue
-        if whole.verdict == "misdated":
-            out[site.id, None] = whole.shift
-            continue
-        part = claims[claims.site == site.id]
-        shifts = (part.year - part.true_year).astype(int)
-        if shifts.any():
-            checks = {check.name: check for check in check_site(_NoNetwork(), *options)[2]}
-            for name, shift in zip(part.series, shifts, strict=True):
-                check = checks.get(name)
-                if shift and check and check.verdict == "misdated" and check.shift == shift:
-                    out[site.id, name] = int(shift)
-    return out
-
-
-def without(rows: pd.DataFrame, doubts: dict) -> pd.DataFrame:
-    keep = [
-        (site, None) not in doubts and (site, name) not in doubts
-        for site, name in zip(rows.site, rows.series, strict=True)
+    error = off_by(rows)
+    return rows[
+        np.logical_or.reduce([(rows.status == status) & (error > CLAIMS[status][0]) for status in CLAIMS])
     ]
-    return rows[np.array(keep, dtype=bool)]
-
-
-class _NoNetwork:
-    """Stands in for the network where only the trees of one site may speak."""
-
-    def predict(self, targets) -> Prediction:
-        years = np.zeros((len(targets), _bank.index.shape[1]))
-        return Prediction(years, years)
-
-
-def frozen_files() -> dict[str, str]:
-    engine = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "src/dendro/dating").glob("*.py"))
-    return {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in (*engine, *FROZEN)}
-
-
-def freeze(bank: ReferenceBank) -> None:
-    value = {
-        "format": "dendro-network-protocol-1",
-        "frozen": date.today().isoformat(),
-        "seed": SEED,
-        "bank": bank.fingerprint,
-        "files": frozen_files(),
-    }
-    write("protocol.json", value)
-
-
-def sealed(bank: ReferenceBank, jobs: int) -> dict:
-    """Score the sealed sites. A second run compares with the published result and changes nothing."""
-    published = RESULTS / "sealed.csv"
-    if not published.exists():
-        protocol = read("protocol.json")
-        if protocol["bank"] != bank.fingerprint or protocol["files"] != frozen_files():
-            raise SystemExit("The engine, the bank or the rules differ from the frozen protocol.")
-    sites, notes = sealed_sites(jobs)
-    rows = run(sites, sealed_cases, bank, jobs)
-    groups, matches = run_buildings(sites, ("archive", "counted"), bank, jobs)
-    if published.exists():
-        for name, new in (("sealed", rows), ("sealed-buildings", groups)):
-            old = pd.read_csv(RESULTS / f"{name}.csv", dtype={"series": str})
-            same = [
-                len(old) == len(new) and old[key].fillna(-1).tolist() == new[key].fillna(-1).tolist()
-                for key in ("series", "status", "year")
-            ]
-            print(f"{name}: {'as published' if all(same) else 'DIFFERS from the published result'}")
-        raise SystemExit
-    _start(bank, sites)
-    doubts = contested(sites, rows)
-    dates = rows[rows.true_year.notna()]
-    summary = {
-        "sites": len(sites),
-        "series": sum(len(site.series) for site in sites),
-        "left_out": notes,
-        "all": summarize(dates),
-        "by_kind": by_kind(rows),
-        "contested": [
-            {"site": site, "series": name, "years": years} for (site, name), years in doubts.items()
-        ],
-        "without_contested": summarize(without(dates, doubts)),
-        "buildings": by_kind(groups),
-        "buildings_without_contested": by_kind(without(groups, doubts)),
-        "building_matches": by_kind(matches, summarize_matches),
-    }
-    save("sealed", rows)
-    save("sealed-buildings", groups)
-    return summary
 
 
 def save(name: str, rows: pd.DataFrame) -> None:
@@ -602,12 +645,103 @@ def save(name: str, rows: pd.DataFrame) -> None:
     rows.to_csv(RESULTS / f"{name}.csv", index=False)
 
 
+def record(name: str, summary: dict) -> None:
+    """Replace one entry of results.json."""
+    path = RESULTS / "results.json"
+    results = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    results[name] = summary
+    path.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
+
+
+# Studies
+
+
+def study_historic(args, bank) -> tuple[pd.DataFrame, dict]:
+    """Old timbers one by one, then the timbers of each building together."""
+    sites = [site for site in open_sites(args.jobs, least=1) if site.last_year < 1900][:: args.every]
+    alone = run(sites, whole_cases, bank, args.jobs)
+    houses = [site for site in sites if site.id in HOUSES]
+    together, _ = run_buildings(houses, ("archive", "counted"), bank, args.jobs, make=house)
+    # The same timbers one by one, for a fair comparison.
+    pairs = zip(together.site, together.series, strict=True)
+    same = alone.set_index(["site", "series"]).index.isin(set(pairs))
+    same &= alone.kind.eq("whole, counted").to_numpy()
+    rows = pd.concat(
+        [
+            alone,
+            alone[same].assign(kind="timbers of houses, counted, one by one"),
+            together.assign(kind="timbers of houses, " + together.kind + ", together"),
+        ],
+        ignore_index=True,
+    )
+    return rows, grouped(rows)
+
+
+def study_distance(args, bank) -> tuple[pd.DataFrame, dict]:
+    south, north, west, east = NEW_ENGLAND
+    sites = [
+        site
+        for site in open_sites(args.jobs)
+        if south <= site.latitude <= north and west <= site.longitude <= east
+    ][:: args.every]
+    parts = [
+        run(sites, counted_cases, bank, args.jobs, beyond).assign(kind=f"no reference in {beyond} km")
+        for beyond in (15, 50, 100, 200, 400)
+    ]
+    rows = pd.concat(parts, ignore_index=True)
+    return rows, grouped(rows)
+
+
+def study_elsewhere(args, bank) -> tuple[pd.DataFrame, dict]:
+    sites = elsewhere_sites(args.jobs)[:: args.every]
+    rows = run(sites, elsewhere_cases, bank, args.jobs)
+    summary = grouped(rows)
+    made = wrong_claims(rows)
+    summary["any of 11 attempts"] = {
+        "samples": len(rows[["site", "series"]].drop_duplicates()),
+        "with_a_wrong_claim": len(made[["site", "series"]].drop_duplicates()),
+    }
+    return rows, summary
+
+
+def study_buildings(args, bank) -> tuple[pd.DataFrame, dict]:
+    sites = open_sites(args.jobs)
+    rows, matches = run_buildings(
+        sites[:: args.every], args.scenario or SCENARIOS, bank, args.jobs, others=sites
+    )
+    summary = grouped(rows)
+    for kind, part in grouped(matches, summary=summarize_matches).items():
+        summary[kind]["matches"] = part
+    return rows, summary
+
+
+def study_pieces(args, bank) -> tuple[pd.DataFrame, dict]:
+    rows = run(open_sites(args.jobs)[:: args.every], piece_cases, bank, args.jobs)
+    counted = rows[rows.kind == "piece, counted"]
+    return rows, {**grouped(rows), "subgroups": subgroups(counted)}
+
+
+def study_external(args, bank) -> tuple[pd.DataFrame, dict]:
+    rows = run(external_sites()[:: args.every], whole_cases, bank, args.jobs)
+    return rows, {**grouped(rows), "subgroups": subgroups(rows[rows.kind == "whole, counted"])}
+
+
+def study_stress(args, bank) -> tuple[pd.DataFrame, dict]:
+    sites = [replace(s, series=dict(list(s.series.items())[:: args.every])) for s in external_sites()]
+    rows = run(sites, stress_cases, bank, args.jobs)
+    return rows, grouped(rows)
+
+
+STUDIES = {
+    name.removeprefix("study_"): value for name, value in list(globals().items()) if name.startswith("study_")
+}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    commands = ("external", "windows", "stress", "buildings", "freeze", "sealed")
-    parser.add_argument("command", choices=commands)
+    parser.add_argument("study", choices=STUDIES)
     parser.add_argument("--bank", type=Path, default=HELD_OUT, help="bank without the test collections")
     parser.add_argument("--every", type=int, default=1, help="use every n-th site, or series for stress")
     parser.add_argument("--scenario", action="append", choices=SCENARIOS, help="buildings: only these")
@@ -615,38 +749,14 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="print the summary and write no files")
     args = parser.parse_args()
     bank = ReferenceBank.load(args.bank)
-    if args.command == "freeze":
-        freeze(bank)
-        return
-    if args.command == "sealed":
-        summary = sealed(bank, args.jobs)
-    elif args.command == "buildings":
-        sites = open_sites(args.jobs)
-        kinds = args.scenario or SCENARIOS
-        # The strangers come from all sites, so choose the buildings afterwards.
-        rows, matches = run_buildings(sites[:: args.every], kinds, bank, args.jobs)
-        summary = by_kind(rows)
-        for kind, part in by_kind(matches, summarize_matches).items():
-            summary[kind]["matches"] = part
-    else:
-        cases = {"external": external_cases, "windows": window_cases, "stress": stress_cases}[args.command]
-        sites = open_sites(args.jobs) if args.command == "windows" else external_sites()
-        if args.command == "stress":
-            sites = [replace(s, series=dict(list(s.series.items())[:: args.every])) for s in sites]
-        else:
-            sites = sites[:: args.every]
-        rows = run(sites, cases, bank, args.jobs)
-        summary = by_kind(rows)
-    print(table(summary.get("by_kind", summary)))
-    if args.command != "sealed":
-        print(wrong_claims(rows).to_string(index=False))
-        if args.dry_run:
-            return
-        save(args.command, rows)
-    path = RESULTS / "results.json"
-    results = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    results[args.command] = {"bank": bank.fingerprint, **summary}
-    path.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
+    rows, summary = STUDIES[args.study](args, bank)
+    print(table({kind: part for kind, part in summary.items() if "recommended" in part}))
+    print(wrong_claims(rows).to_string(index=False))
+    if not args.dry_run:
+        save(args.study, rows)
+        record(args.study, {"bank": bank.fingerprint, **summary})
+    if failed := int((rows.status == "failed").sum()):
+        raise SystemExit(f"{failed} cases failed: {rows.problem[rows.status == 'failed'].iloc[0]}")
 
 
 if __name__ == "__main__":
