@@ -39,6 +39,7 @@ WOOD_TYPES = {
     "diffuse-porous": "Hardwood with small, even pores: maple, birch or beech",
 }
 _POOR_FIT = re.compile(r"Rings (\d+)–(\d+) fit badly at this date\. Check their boundaries\.")
+_LAST_WIDTH = re.compile(r"Ring (\d+) is the last one with a width\.(.*)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,6 +261,8 @@ def _next_step(found: SeriesDating, rings: Combination) -> str | None:
 def _warning(text: str, rings: Combination) -> str:
     if zone := _POOR_FIT.fullmatch(text):
         return f"{rings.words(int(zone[1]), int(zone[2]))} fit badly at this date. Check their marks."
+    if last := _LAST_WIDTH.fullmatch(text):
+        return f"{rings.words(int(last[1]))} is the last one with a width.{last[2]}"
     return page_words(text)
 
 

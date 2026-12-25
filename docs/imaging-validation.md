@@ -99,7 +99,6 @@ This is larch core 00034004b, measured up to the place where the rings begin to 
 - A crack or a scratch no longer hides the rings around it, but it is often marked itself. In two synthetic tests such marks had a confidence of 0.92 and 0.81.
 - Joints in a stitched image can be marked. They explain 4 of the 147 false marks on the held-out spruce cores.
 - A ring narrower than 5 pixels cannot be measured well. The result carries a warning when it has such rings.
-- The Matplotlib viewer still suggests boundaries with the released one-line method. On development images that makes almost four times as many errors as the new detector.
 
 **The best next step** is to annotate scans from the scanner, the surfaces and the species that Dendro is used for. The authors of the spruce images trained a network on cores from their own camera. On 14 whole cores it makes 3.1 errors per 100 rings, and this detector makes 9.1, or 7.4 when marks outside the dated rings are left out.
 
@@ -310,7 +309,7 @@ All of these were compared on development trees only. "Mean error" is the mean o
 - **A network that sees every lane.** It was no better than the network that sees the lanes in eight groups (25.4 and 24.3 in an earlier comparison).
 - **A rule for wide gaps.** A gap wider than `max_ring_width_mm` was searched again for a weaker boundary. 40 % of the annotated rings on the UruDendro development discs are wider than the default of 10 mm, so the rule added errors (21.9 instead of 15.6 per 100 rings on UruDendro). It was removed. The setting now only leads to a warning that names the wide rings.
 - **Automatic direction.** The detector compares the evidence for both directions of the path. It gives a wrong warning on 11 of 1,059 development radii and would notice 71 % of reversed paths. That is good enough for a warning (`direction_agrees`), but not for a switch without a person.
-- **One line of pixels.** The viewer still uses the released one-line method. It now ignores single strong marks when it sets the threshold, so one crack no longer hides every ring. The price is a slightly higher mean error: 84.1 instead of 82.1 at the viewer's sensitivity of 0.7, and 71.6 instead of 71.0 at 0.5.
+- **One line of pixels.** `dendro measure` and `dendro workbench` use the new detector. The released one-line method remains in `profile_to_ring_positions` for scripts. It now ignores single strong marks when it sets the threshold, so one crack no longer hides every ring. The price is a slightly higher mean error: 84.1 instead of 82.1 at the old viewer's sensitivity of 0.7, and 71.6 instead of 71.0 at 0.5.
 
 ## Images
 

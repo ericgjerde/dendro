@@ -122,7 +122,7 @@ The table in the report and the exported files give each ring a calendar year on
 **Date all timbers together** on the project page compares the timbers with the references and with each other. A timber without a date of its own can get one this way. The table shows the result together, the result alone and the timbers that support it.
 
 - Relative dates, for example "Plate ends 2 years after Sill", also hold when no calendar year is known.
-- Two timbers can come from one tree. If their rings match that closely, the page says so, because they then support the date only once.
+- Two timbers can come from one tree. If their rings match that closely, the program dates their average, and the page says so. They count as one witness, because their agreement says nothing about the year.
 - A timber with fewer than 20 measured rings gets no date. It does not disturb the others.
 - The result also becomes the date of each sample. If you date a sample alone later, that result replaces it, and the table says so.
 

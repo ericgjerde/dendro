@@ -79,9 +79,14 @@ class Combination:
                 best, rings = member, inside
         return {"series": best.series.key, "from_ring": int(rings[0]) + 1, "to_ring": int(rings[-1]) + 1}
 
-    def words(self, first: int, last: int) -> str:
-        place = self.place(first, last)
-        rings = f"Rings {place['from_ring']} to {place['to_ring']}"
+    def words(self, first: int, last: int | None = None) -> str:
+        """The name of one ring, or of all rings from the first to the last."""
+        place = self.place(first, last or first)
+        rings = (
+            f"Ring {place['from_ring']}"
+            if last is None
+            else f"Rings {place['from_ring']} to {place['to_ring']}"
+        )
         if len(self.used) == 1:
             return rings
         return f"{rings} of path {next(m.series.name for m in self.used if m.series.key == place['series'])}"

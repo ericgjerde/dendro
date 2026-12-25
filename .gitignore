@@ -71,5 +71,8 @@ Thumbs.db
 !.beads/interactions.jsonl
 !.beads/metadata.json
 
+# Default folder of `dendro workbench`
+dendro-project/
+
 # Archive files of the reference network (see data/network/README.md)
 data/network/files/

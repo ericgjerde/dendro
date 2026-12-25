@@ -277,6 +277,21 @@ def test_a_stretch_that_fits_badly_is_named_in_the_words_of_the_page(engine):
 
     assert view["result"]["outer_ring_year"] == 1850
     assert "Rings 91 to 110 of path A fit badly at this date. Check their marks." in view["result"]["warnings"]
+
+
+def test_a_gap_at_the_bark_names_the_last_ring_with_a_width(engine):
+    """The last three rings of path A lie in a crack. Path B starts earlier and does not reach them."""
+    widths = World(seed=1).tree(1787, 140)
+    marks = positions_of(widths[10:])
+    cracked = path_with(
+        [*marks, marks[-1] + 30], gaps=[{"start_px": marks[-1] + 5, "end_px": marks[-1] + 25, "rings": 3}]
+    )
+    view = date(engine, sample(cracked, measured(widths[:125], 1)))
+    assert view["result"]["outer_ring_year"] == 1790
+    assert (
+        "Ring 130 of path A is the last one with a width. It grew in 1787. "
+        "No reference can check the count of the rings after it."
+    ) in view["result"]["warnings"]
     assert not [text for text in view["result"]["warnings"] if "boundaries" in text]
 
 
@@ -425,7 +440,7 @@ def joint(engine: DatingEngine, *sessions: dict) -> tuple[list[dict], dict]:
 
 def test_timbers_of_one_building_support_each_other(engine):
     world = World(seed=1)
-    sill, post, rafter = world.tree(1787, 130), world.tree(1785, 70), world.tree(1787, 45)
+    sill, post, rafter = world.tree(1787, 130), world.tree(1785, 70), world.tree(1787, 55)
     views, found = joint(
         engine,
         sample(measured(sill, 1), measured(sill, 2), name="Sill"),
@@ -442,7 +457,7 @@ def test_timbers_of_one_building_support_each_other(engine):
     assert rafter["result"]["status"] == "candidate" and rafter["result"]["alone"]["probability"] < 0.5
     assert rafter["company"]["sentences"] == [
         "Dated together with 4 other timbers of the building.",
-        "Post and Sill support this date.",
+        "Sill and Post support this date.",
         "Alone, this sample has no date.",
     ]
     assert post["company"]["sentences"][1:] == [
@@ -477,7 +492,7 @@ def test_many_supporting_timbers_are_counted_and_not_named(engine, tree):
 
 
 def test_timbers_of_one_tree_are_named(engine, tree):
-    """They support the date only once, so every timber that they support must say it."""
+    """They count as one witness, so every timber that they support must say it."""
     views, found = joint(
         engine,
         sample(measured(tree, 1), name="Sill"),
@@ -486,7 +501,7 @@ def test_timbers_of_one_tree_are_named(engine, tree):
         sample(pattern(90, seed=5), name="Stray"),
     )
     (warning,) = found["warnings"]
-    assert "Plate" in warning and "Sill" in warning and "may come from one tree" in warning
+    assert warning == "Sill and Plate probably come from one tree. They count as one witness."
     assert [view["company"]["warnings"] for view in views] == [[warning], [warning], [warning], []]
 
 
