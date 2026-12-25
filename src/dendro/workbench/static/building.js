@@ -91,9 +91,10 @@ function result({ rows, matches, left_out: missing, warnings, at }) {
   return [
     changed.length > 0 &&
       notice("attention", `The rings of ${changed.join(", ")} changed after this result. Date all timbers again, because each result here depends on the others.`),
-    rows.length > 0 && timeline(rows),
-    missing.map(({ name, reason }) => notice("info", `${name} is not part of this result. ${reason}`)),
+    // They can explain a row without a date, so they stand above the table.
     warnings.length > 0 && notice("attention", ...warnings.map((text) => h("p", {}, text))),
+    rows.length > 0 && timeline(rows),
+    missing.length > 0 && notice("info", ...missing.map(({ name, reason }) => h("p", {}, `${name} is not part of this result. ${reason}`))),
     rows.length > 1 && relativeDates(matches),
     h("p", { class: "note" }, `Dated ${when(at)}. The page Date of each sample shows this result with its evidence.`),
   ];
