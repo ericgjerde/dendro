@@ -754,7 +754,7 @@ def test_report_stands_alone_and_shows_everything():
         "254 DPI",
         "Bark edge present",
         "test engine 1",
-        "Radii compared",
+        "Paths compared",
         "a" * 64,
     ):
         assert part in words, part

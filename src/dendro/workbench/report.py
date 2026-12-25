@@ -293,7 +293,7 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
             *(["Distance"] if located else []),
             "r",
             "t",
-            "Shared rings",
+            "Shared years",
             "Years compared",
         ]
         parts.append(_table(head, rows, numbers=set(range(2, len(head) - 1))))
@@ -322,7 +322,7 @@ def _comparison(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, A
         for item in comparisons
     ]
     return _section(
-        "Radii compared", _table(["Paths", "r", "t", "Shared rings", "Finding"], rows, numbers={1, 2, 3})
+        "Paths compared", _table(["Paths", "r", "t", "Shared rings", "Finding"], rows, numbers={1, 2, 3})
     )
 
 
