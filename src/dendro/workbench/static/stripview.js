@@ -118,8 +118,9 @@ export class StripView {
   }
 
   resized() {
-    if (this.fitted) this.fit();
-    else this.limit();
+    if (this.fitted) return this.fit();
+    if (this.atEnd) this.start = this.length; // The bark side stays in view when the window gets narrower.
+    this.limit();
   }
 
   smallest() {
@@ -139,6 +140,7 @@ export class StripView {
     this.scale = Math.min(Math.max(this.scale, this.smallest()), LARGEST);
     const free = SIDE / this.scale;
     const last = this.length + free - width / this.scale;
+    this.atEnd = this.start >= last;
     this.start = Math.max(Math.min(this.start, last), -free);
     this.surface.redraw(true);
     this.host.viewed({ start: this.start, end: this.start + width / this.scale });
