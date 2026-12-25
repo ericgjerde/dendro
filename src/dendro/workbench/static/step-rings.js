@@ -1,6 +1,6 @@
 // Step 3: find the ring edges and correct them on the straightened strip.
 
-import { ringRange, seriesOf } from "./model.js";
+import { errorsInWords, isReviewed, lastRings, removeAllMarks, ringRange, seriesOf } from "./model.js";
 import { badge, button, check, choices, complain, h, iconButton, live, notice, numberField, percent, plural } from "./ui.js";
 
 export const ringsStep = {
@@ -34,7 +34,7 @@ export const ringsStep = {
     if (!measured.length) return ["open", "Not measured"];
     const places = measured.reduce((sum, path) => sum + store.placesOf(path).length, 0);
     if (places) return ["attention", `${places} to check`];
-    if (measured.some((path) => !path.reviewed)) return ["attention", "Review not finished"];
+    if (!measured.every(isReviewed)) return ["attention", "Review not finished"];
     return ["done", "Reviewed"];
   },
 
@@ -47,7 +47,7 @@ export const ringsStep = {
       live(() => [Boolean(path()), bench.mm], () => missing(context)),
       live(() => [bench.band?.text, bench.band?.path === bench.pathId], () => asked(context)),
       live(
-        () => path() && bench.mm && [path().id, path().boundaries.length > 0, path().detection, bench.warnings[path().id], context.searching],
+        () => path() && bench.mm && [path().id, path().boundaries.length > 0, path().detection, isReviewed(path()), bench.warnings[path().id], context.searching],
         () => (path() && bench.mm ? finding(context) : []),
       ),
       live(
@@ -59,8 +59,8 @@ export const ringsStep = {
         () => selected(context),
       ),
       live(
-        () => path() && [path().id, path().reviewed, path().boundaries.length > 1, bench.places.length],
-        () => (path()?.boundaries.length > 1 ? finish(context) : []),
+        () => path() && [path().id, path().reviewed, path().last_rings_checked, path().boundaries.length, bench.places.length, bench.walk],
+        () => (path()?.boundaries.length > 1 ? review(context) : []),
       ),
     ];
   },
@@ -184,7 +184,29 @@ function finding(context) {
       warnings,
     ];
   }
-  return [h("details", { class: "fold" }, h("summary", {}, "Find the rings again"), h("p", { class: "note" }, "This replaces every mark on this path. You can undo it."), controls), warnings];
+  const expected = isReviewed(path) ? null : errorsInWords(path);
+  return [
+    h("details", { class: "fold" }, h("summary", {}, "Find the rings again"), h("p", { class: "note" }, "This replaces every mark on this path. You can undo it."), controls),
+    warnings,
+    expected && (expected.advice ? manyErrors(context, expected) : h("p", {}, expected.text)),
+  ];
+}
+
+function manyErrors({ bench, store }, { text, advice }) {
+  const { id, name } = bench.path;
+  const finer = store.session.scale.dpi < 600 ? "A finer sanded surface and a scan with at least 600 DPI also help." : "A finer sanded surface also helps.";
+  const clear = () => {
+    bench.selection = null;
+    store.changePath(id, `Removed all marks on path ${name}`, removeAllMarks);
+    bench.focusStrip();
+  };
+  return notice(
+    "attention",
+    h("p", {}, text),
+    advice === "check"
+      ? h("p", {}, `Check each ring with special care, or mark the rings by hand. ${finer}`)
+      : [h("p", {}, `So many marks are doubtful that it is better to mark the rings by hand. ${finer}`), button("Remove all marks", clear, { symbol: "trash" })],
+  );
 }
 
 const pick = ({ sensitivity, min_ring_width_mm, max_ring_width_mm }) => ({ sensitivity, min_ring_width_mm, max_ring_width_mm });
@@ -293,21 +315,46 @@ function gapDetails({ bench, store }) {
   );
 }
 
-function finish({ bench, store }) {
-  const { path, places } = bench;
+/** The ring count is as good as this review. It ends with two answers, and the dating uses both. */
+function review({ bench, store }) {
+  const { path, places, walk } = bench;
+  const { part, done, sawLast } = walk;
+  const last = lastRings(path);
+  const lastNames = last.rings === 1 ? "last ring" : `last ${last.rings} rings`;
+  const answer = (name, what) => (checked) =>
+    store.changePath(path.id, `${checked ? "Confirmed" : "Took back"} the check of ${what} of path ${path.name}`, (draft) => void (draft[name] = checked));
   return h(
     "section",
     { class: "box" },
+    h("h3", {}, "Look at every ring"),
+    h("p", {}, "The program can miss a ring without a sign. Go along the whole strip in parts, from the pith side to the bark side."),
+    h(
+      "div",
+      { class: "row" },
+      button(!part ? "Show the first part" : part.last ? "Start again" : "Next part", () => bench.walkOn(), {
+        id: "next-part",
+        kind: places.length || path.reviewed || part?.last ? "" : "primary",
+        key: "P",
+      }),
+      part && !part.first && button("Back", () => bench.walkOn(-1), { key: "Shift+P" }),
+    ),
+    part && h("p", { class: "note", role: "status" }, bench.stripView.rangeText(part.start, part.end)),
     check(
-      "I have checked every ring on this path",
+      "I went along the whole strip and checked every ring",
       path.reviewed,
-      (checked) =>
-        store.changePath(path.id, checked ? `Finished the review of path ${path.name}` : `Reopened the review of path ${path.name}`, (draft) => {
-          draft.reviewed = checked;
-        }),
-      places.length && !path.reviewed
-        ? `${plural(places.length, "place")} still to check. Go along the whole strip too, because the program can miss a ring without a sign.`
-        : "Go along the whole strip, from the pith side to the bark side. The dating uses this answer.",
+      answer("reviewed", "every ring"),
+      path.reviewed ? null : !done ? "Go to the last part first." : places.length ? `${plural(places.length, "place")} still to check.` : null,
+      !path.reviewed && !done,
+    ),
+    h("h3", {}, `The ${lastNames}`),
+    h("p", {}, "A missed or false mark here moves the year of the last ring. The comparison with the references cannot show this error."),
+    button(`Show the ${lastNames}`, () => bench.showLastRings(), { kind: path.reviewed && !path.last_rings_checked && !sawLast ? "primary" : "" }),
+    check(
+      `I have checked the ${lastNames}, one by one`,
+      path.last_rings_checked,
+      answer("last_rings_checked", "the last rings"),
+      path.last_rings_checked || sawLast ? null : "Show them first.",
+      !path.last_rings_checked && !sawLast,
     ),
   );
 }

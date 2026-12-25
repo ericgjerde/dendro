@@ -24,7 +24,8 @@ def path_with(positions, *, path_id="a", gaps=(), reviewed=True, **values) -> di
     marks = [item if isinstance(item, dict) else {"position_px": item} for item in positions]
     row = 100 + 50 * (ord(path_id) - ord("a"))
     path = new_path(path_id, path_id.upper(), [[0, row], [1900, row]])
-    return {**path, "boundaries": marks, "gaps": list(gaps), "reviewed": reviewed, **values}
+    review = {"reviewed": reviewed, "last_rings_checked": reviewed}
+    return {**path, "boundaries": marks, "gaps": list(gaps), **review, **values}
 
 
 def positions_of(widths_mm: np.ndarray, start: float = 5.0) -> list[float]:

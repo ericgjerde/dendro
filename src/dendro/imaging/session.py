@@ -541,6 +541,7 @@ def _clean_path(path: Mapping[str, Any], index: int, scan: Mapping[str, Any]) ->
         "points": points,
         "direction_confirmed": _flag(path.get("direction_confirmed", False), f"{where}.direction_confirmed"),
         "reviewed": _flag(path.get("reviewed", False), f"{where}.reviewed"),
+        "last_rings_checked": _flag(path.get("last_rings_checked", False), f"{where}.last_rings_checked"),
         "boundaries": boundaries,
         "gaps": gaps,
         "sapwood_px": _optional(path.get("sapwood_px"), f"{where}.sapwood_px", low=0, high=limit),
@@ -580,6 +581,7 @@ def _clean_detection(detection: Any, where: str, limit: float) -> dict[str, Any]
         "found": _integer(detection.get("found", 0), f"{where}.found", low=0),
         "weak_below": _number(detection.get("weak_below", 0.5), f"{where}.weak_below", low=0, high=1),
         "missed": missed,
+        "expected_errors": _optional(detection.get("expected_errors"), f"{where}.expected_errors", low=0),
         "at": _text(detection.get("at") or "", f"{where}.at", 40),
         "software": _text(detection.get("software") or SOFTWARE, f"{where}.software", 100),
     }

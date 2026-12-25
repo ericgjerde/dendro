@@ -56,6 +56,15 @@ def mm_per_px(session: Mapping[str, Any]) -> float | None:
     return MM_PER_INCH / dpi if dpi else None
 
 
+def is_reviewed(path: Mapping[str, Any]) -> bool:
+    """Whether a person checked every ring of the path, and then the last ones one by one.
+
+    A wrong count near the bark moves the year of the last ring, and the
+    comparison with the references cannot show it.
+    """
+    return path["reviewed"] and path["last_rings_checked"]
+
+
 def path_series(session: Mapping[str, Any], path: Mapping[str, Any]) -> list[Series]:
     """Series of one path, innermost first. Without a scale there are no widths."""
     scale = mm_per_px(session)

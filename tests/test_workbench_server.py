@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 import pytest
 
-from dendro.imaging.session import file_sha256
+from dendro.imaging.session import file_sha256, path_length_px
 from dendro.reference.measurements import load_measurement_values
 from dendro.workbench import dating
 from dendro.workbench.dating import DatingEngine
@@ -359,7 +359,7 @@ def test_tiles_strips_and_thumbnails_are_pictures(client, sample):
     scan = f"/api/scans/{sample['scan']['id']}"
     info = client.call("GET", scan)
     assert info["levels"] >= 1
-    assert 0 < info["detection"]["sensitivity"] < 1
+    assert info["detection"] == {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10}
     for path in (f"{scan}/tile/0/0/0", f"{scan}/strip/0/0/0?points=5,100;200,100", f"{scan}/thumbnail"):
         status, headers, data = client.send("GET", path)
         assert status == 200 and headers["Content-Type"].startswith("image/")
@@ -661,6 +661,7 @@ def path_on(points, positions, *, path_id="a", **values) -> dict:
         "points": points,
         "direction_confirmed": True,
         "reviewed": True,
+        "last_rings_checked": True,
         "boundaries": [value if isinstance(value, dict) else {"position_px": float(value)} for value in positions],
         "edge": {"outer_edge": "bark", "last_ring_complete": "yes", "pith": "no"},
         **values,
@@ -794,6 +795,39 @@ def test_scan_to_report_gives_the_true_year(tmp_path, house):
     samples = {item["name"]: item["dating"] for item in house.call("GET", "/api/project")["samples"]}
     assert samples["North sill"]["headline"] == "Cut between autumn 1787 and spring 1788"
     assert (samples["Stray"]["status"], samples["Stray"]["label"]) == ("undated", "No date")
+
+
+def test_the_ring_under_the_bark_counts_for_the_cutting_year(tmp_path, house):
+    """The detector finds edges between two rings, so the outer edge of the last ring has no mark at first."""
+    scan = make_scan(0.6 * World(seed=1).tree(1787, 130), dpi=600, height=400, color=False)
+    entry = house.upload(write_scan(tmp_path / "sill.tif", scan))
+    session = house.call("POST", "/api/samples", {"scan_id": entry["id"], "name": "Sill"})["session"]
+    detection = house.call("GET", f"/api/scans/{entry['id']}")["detection"]
+    line = scan.path_a.points  # It ends where the wood ends.
+    found = house.call("POST", f"/api/scans/{entry['id']}/detect", {"points": line, "dpi": 600, **detection})
+    marks = [{**mark, "source": "detected"} for mark in found["boundaries"]]
+    session["scale"]["confirmed"] = True
+    revision = session["revision"]
+
+    def result(*more, **edge):
+        nonlocal revision
+        path = path_on(line, [*marks, *more])
+        path["edge"] |= edge
+        saved = save(house, {**session, "paths": [path]}, revision)
+        revision = saved["revision"]
+        last_ring = [point["text"] for point in saved["description"]["open_points"] if point.get("last_ring")]
+        dated = date(house, "sill", ring_count="verified")
+        rings = dated["settings"]["rings"]
+        return rings, last_ring, dated["result"]["outer_ring_year"], dated["meaning"]["headline"]
+
+    rings, (warning,), year, headline = result()
+    assert (rings, year, headline) == (129, 1786, "Cut between autumn 1786 and spring 1787")
+    assert "the date will be one year too early" in warning
+    # The step Outer edge adds a mark at the end of the path.
+    edge = {"position_px": path_length_px(line)}
+    assert result(edge) == (130, [], 1787, "Cut between autumn 1787 and spring 1788")
+    # A ring that was still growing is too narrow to compare, but its year counts.
+    assert result(edge, last_ring_complete="no") == (129, [], 1786, "Cut during the growing season of 1787")
 
 
 def test_dating_requests_are_checked(house, blank_scan):

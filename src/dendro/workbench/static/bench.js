@@ -8,6 +8,7 @@ import { StripView } from "./stripview.js";
 import { button, h, icon, iconButton, plural, toast } from "./ui.js";
 
 const DISPLAY = { brightness: 100, contrast: 100 };
+const RING_ON_SCREEN = 50; // Width of a ring in screen pixels, large enough to judge it.
 
 export class Bench extends EventTarget {
   constructor(store) {
@@ -21,6 +22,7 @@ export class Bench extends EventTarget {
     this.pair = [];
     this.editable = false;
     this.warnings = {};
+    this.walks = {};
     this.scanView = new ScanView(store.scan, {
       selectPoint: (index) => this.selectPoint(index),
       movePoint: (index, point) => this.changePoints("Moved a point", (points) => points.with(index, point)),
@@ -402,6 +404,46 @@ export class Bench extends EventTarget {
     else toast("Every place to check is done on this path.");
   }
 
+  /**
+   * The way of the user along the strip: the position where each part began, the part on the
+   * screen, `done` after the last part, and `sawLast` when the last rings were shown. New marks
+   * or another line need a new walk.
+   */
+  get walk() {
+    const { path } = this;
+    const marks = `${path.detection?.at} ${JSON.stringify(path.points)}`;
+    if (this.walks[path.id]?.marks !== marks) this.walks[path.id] = { marks, from: [], part: null, done: false, sawLast: false };
+    return this.walks[path.id];
+  }
+
+  /**
+   * Show the next or the previous part of the strip, large enough to judge each ring. The next part
+   * starts where this one ends, also when the user added or removed marks. After the last part the
+   * walk starts again at the pith side.
+   */
+  walkOn(direction = 1) {
+    const { path, walk, stripView } = this;
+    if (path.boundaries.length < 2) return;
+    if (walk.part?.last && direction > 0) walk.from = [];
+    if (direction > 0) walk.from.push(walk.from.length ? walk.part.end : 0);
+    else if (walk.from.length > 1) walk.from.pop();
+    walk.part = model.partFrom(path, walk.from.at(-1) ?? 0, Math.max(5, Math.floor(stripView.surface.width / RING_ON_SCREEN)));
+    walk.done ||= walk.part.last;
+    this.showPart(walk.part);
+  }
+
+  showLastRings() {
+    this.walk.sawLast = true;
+    this.showPart(model.lastRings(this.path));
+  }
+
+  /** Two more rings on both sides show the wood beside the part. */
+  showPart({ start, end, rings }) {
+    this.selection = null;
+    this.stripView.revealRange(start, end, (2 * (end - start)) / rings);
+    this.refresh();
+  }
+
   addMark(position) {
     let index = -1;
     const added = this.edit("Added a ring mark", (path) => {
@@ -536,6 +578,7 @@ export class Bench extends EventTarget {
         a: () => this.changeAbsent(shift ? -1 : 1),
         g: () => this.keyboardGap(),
         s: () => this.stripView.selected() !== null && this.setSapwood(this.stripView.selected()),
+        p: () => this.path && this.walkOn(shift ? -1 : 1),
       }),
     };
     this.run(event, actions);

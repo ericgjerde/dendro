@@ -140,6 +140,8 @@ def test_the_ring_count_is_confirmed_only_when_two_reviewed_paths_agree(tree):
 
     unseen = path_with(second, path_id="b", reviewed=False)
     assert count(path_with(first, reviewed=False)) == "automatic"
+    # An error in the last rings moves the date, so they need their own answer.
+    assert count(path_with(first, last_rings_checked=False)) == "automatic"
     assert count(path_with(first)) == "reviewed"
     assert count(path_with(first), path_with(second, path_id="b")) == "verified"
     assert count(path_with(first), path_with(other, path_id="b")) == "reviewed"

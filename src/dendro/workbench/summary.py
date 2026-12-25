@@ -14,7 +14,7 @@ from .compare import Combination, combine, measured_rings, path_title, shift_tab
 from .dating import page_words
 from .meaning import common_edge_meaning, outer_ring_meaning
 from .results import view_dating
-from .series import Series, count_kinds, mean_width, mm_per_px, path_series, sapwood_rings
+from .series import Series, count_kinds, is_reviewed, mean_width, mm_per_px, path_series, sapwood_rings
 
 ROLES = {
     "reference": "",
@@ -66,7 +66,7 @@ def describe_combination(
     """What a date would rest on: the paths, their common ring count and the outer edge."""
     if combination is None:
         return None
-    reviewed = {path["id"] for path in session["paths"] if path["reviewed"]}
+    reviewed = {path["id"] for path in session["paths"] if is_reviewed(path)}
     longest = combination.reference.series
     problems = {
         "": "",
@@ -169,6 +169,17 @@ def scale_disagreement(scale: Mapping[str, Any]) -> str:
     )
 
 
+def expected_errors(path: Mapping[str, Any]) -> str:
+    """The errors that the ring detector expects in its own marks, in words. They are calibrated."""
+    expected = (path["detection"] or {}).get("expected_errors")
+    if expected is None:
+        return ""
+    if expected < 1:
+        return "less than one wrong or missed mark"
+    count = int(expected + 0.5)
+    return f"about {count} wrong or missed {'mark' if count == 1 else 'marks'}"
+
+
 def wood_outside_last_mark(session: Mapping[str, Any], path: Mapping[str, Any]) -> float | None:
     """Width in mm of the wood between the last mark and the end of the path, when it can be a ring.
 
@@ -222,7 +233,20 @@ def open_points(
             add("rings", f"Path {name} has no measured rings yet.", path_id)
             continue
         if not path["reviewed"]:
-            add("rings", f"Path {name}: nobody confirmed that every ring was checked.", path_id)
+            errors = expected_errors(path)
+            add(
+                "rings",
+                f"Path {name}: nobody confirmed that every ring was checked."
+                f"{f' The program expects {errors} on this path.' if errors else ''}",
+                path_id,
+            )
+        elif not path["last_rings_checked"]:
+            add(
+                "rings",
+                f"Path {name}: nobody confirmed the last rings one by one. An error there moves the date, and the "
+                "comparison with the references cannot show it.",
+                path_id,
+            )
         uncertain = sum(mark["uncertain"] for mark in path["boundaries"])
         if uncertain:
             marks = "one ring mark is" if uncertain == 1 else f"{uncertain} ring marks are"

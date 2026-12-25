@@ -31,6 +31,9 @@ TILE_SIZE = 512
 MAX_CACHE_BYTES = 2_500_000_000
 OUTSIDE_SCAN = (128, 128, 128)
 PROFILE_SCALE = 1000
+# Start values for the detection. The study in docs/imaging-validation.md used this sensitivity and
+# this smallest width. The largest width only leads to a warning.
+DETECTION = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10.0}
 CHECK_RISK = 0.05  # A place with at least this probability of an error is shown to the user.
 # The pages say these two things in their own words.
 SAID_BY_THE_PAGES = ("Places that need a review", "The rings suggest that the path runs")
@@ -127,19 +130,6 @@ class OpenScan:
             raise WorkbenchError("The path is too short to measure.")
 
 
-def detection_start() -> dict[str, float]:
-    """Start values for the detection. They depend on the ring detector in use.
-
-    A detector with a review list accepts an edge by its probability. One half then gives the
-    fewest errors. The other one ranks edges by strength and misses many rings at one half.
-    """
-    return {
-        "sensitivity": 0.5 if hasattr(DetectionResult, "review_list") else 0.8,
-        "min_ring_width_mm": 0.15,
-        "max_ring_width_mm": 10.0,
-    }
-
-
 def find_rings(
     path: Path,
     points: Sequence[Sequence[float]],
@@ -152,7 +142,8 @@ def find_rings(
     """Run the shared ring detector and return positions measured from the pith end.
 
     ``weak_below`` is the confidence under which a mark needs a look. ``missed`` holds the
-    stretches in which the detector may have missed an edge, when it can tell.
+    stretches in which the detector may have missed an edge. ``expected_errors`` is the number of
+    false and missed marks that it expects on the whole path.
     """
     try:
         result = detect_rings(
@@ -170,45 +161,48 @@ def find_rings(
     def place(share: float) -> float:
         return min(max(length * (1.0 - float(share)), 0.0), length)
 
-    boundaries = []
-    for boundary in reversed(result.boundaries):
-        confidence = getattr(boundary, "confidence", None)
-        boundaries.append(
-            {
-                "position_px": place(boundary.position),
-                "confidence": None if confidence is None else round(min(max(float(confidence), 0.0), 1.0), 3),
-            }
-        )
-    rated = hasattr(result, "review_list")
+    boundaries = [
+        {
+            "position_px": place(boundary.position),
+            "confidence": round(min(max(float(boundary.confidence), 0.0), 1.0), 3),
+        }
+        for boundary in reversed(result.boundaries)
+    ]
     missed = [
         {
             "start_px": place(item.end_mm / result.path_length_mm),
             "end_px": place(item.start_mm / result.path_length_mm),
             "probability": round(min(float(item.risk), 1.0), 3),
         }
-        for item in (result.review_list(CHECK_RISK) if rated else ())
+        for item in result.review_list(CHECK_RISK)
         if item.kind == "interval" and item.end_mm > item.start_mm
     ]
     return {
         "boundaries": boundaries,
-        "weak_below": 1.0 - CHECK_RISK if rated else 0.5,
+        "weak_below": 1.0 - CHECK_RISK,
         "missed": sorted(missed, key=lambda item: item["start_px"]),
+        "expected_errors": round(float(result.expected_errors), 1),
         "warnings": _warnings(result),
     }
 
 
 def _warnings(result: DetectionResult) -> list[str]:
     """The detector's warnings in words for the user."""
-    check = getattr(result, "dpi_check", None)
     warnings = []
-    if getattr(result, "direction_agrees", None) is False:
+    if result.direction_agrees is False:
         warnings.append(
             "The rings look as if the pith side and the bark side are swapped. Check both ends in the step Path. "
             "If you swap them, find the rings again."
         )
     for text in map(str, result.warnings):
         # The step Scale compares the DPI value with the one in the file.
-        if text.startswith(SAID_BY_THE_PAGES) or (check and text == check.message):
+        if text.startswith(SAID_BY_THE_PAGES) or (result.dpi_check and text == result.dpi_check.message):
+            continue
+        if slanted := re.search(r"crosses the rings at an angle.* (\d+) % too wide", text):
+            warnings.append(
+                f"The path crosses the rings at an angle, so the widths are about {slanted[1]}% too large. "
+                "Draw it at right angles to the rings to get exact widths."
+            )
             continue
         # Leave out sentences that name a function or a field.
         sentences = [item for item in re.split(r"(?<=[.!?]) ", text) if not re.search(r"\w_\w|\(\)", item)]

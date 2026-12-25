@@ -16,7 +16,7 @@ from dendro.workbench.errors import NotFound, ScanUnavailable, WorkbenchError
 from dendro.workbench.exports import combined_csv, widths_csv, widths_tucson
 from dendro.workbench.jobs import Jobs
 from dendro.workbench.meaning import outer_ring_meaning
-from dendro.workbench.scans import OpenScan, ScanCache, find_rings
+from dendro.workbench.scans import DETECTION, OpenScan, ScanCache, find_rings
 from dendro.workbench.series import sample_series, sapwood_rings
 from dendro.workbench.summary import describe_sample
 
@@ -224,6 +224,27 @@ def test_open_points_name_what_is_missing():
     assert open_points(session_with(dpi=None))[0]["text"].startswith("The scale is not set")
 
 
+def test_an_unfinished_review_is_an_open_point():
+    """The count stays unchecked until a person confirms every ring, and the last ones separately."""
+    found = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10}
+
+    def review(expected=None, **values):
+        path = path_with([10, 20, 30], detection={**found, "expected_errors": expected}, **values)
+        return [item["text"] for item in open_points(session_with(path)) if item["step"] == "rings" and "nobody" in item["text"]]
+
+    start = "Path A: nobody confirmed that every ring was checked."
+    assert review(reviewed=False) == [start]
+    for expected, errors in (
+        (0.4, "less than one wrong or missed mark"),
+        (1.0, "about 1 wrong or missed mark"),
+        (3.5, "about 4 wrong or missed marks"),
+    ):
+        assert review(expected, reviewed=False) == [f"{start} The program expects {errors} on this path."]
+    (last,) = review(3.5, last_rings_checked=False)
+    assert last.startswith("Path A: nobody confirmed the last rings one by one.")
+    assert review(3.5) == []
+
+
 @pytest.mark.parametrize(
     ("values", "found"),
     [
@@ -349,18 +370,22 @@ def test_detected_rings_lie_on_the_true_boundaries(tmp_path):
     widths = np.random.default_rng(8).uniform(1.2, 2.4, 40)
     scan = make_scan(widths, dpi=600, height=500, color=False)
     path = write_scan(tmp_path / "scan.tif", scan)
-    found = find_rings(
-        path, scan.path_a.points, dpi=600, sensitivity=0.8, min_ring_width_mm=0.3, max_ring_width_mm=10
-    )
+    found = find_rings(path, scan.path_a.points, dpi=600, **DETECTION)
     positions = np.array([item["position_px"] for item in found["boundaries"]])
     assert np.all(np.diff(positions) > 0)
-    assert all(item["confidence"] is None or 0 <= item["confidence"] <= 1 for item in found["boundaries"])
+    assert all(0 <= item["confidence"] <= 1 for item in found["boundaries"])
     nearest = np.abs(positions[:, None] - scan.path_a.boundaries_px[None, :-1]).min(axis=0)
     assert np.mean(nearest < 5) > 0.9
+    assert 0 < found["expected_errors"] < 8 and not any("swapped" in text for text in found["warnings"])
+
+    # With the bark end taken for the pith end, the marks are useless and the program says so.
+    turned = find_rings(path, scan.path_a.points[::-1], dpi=600, **DETECTION)
+    assert "pith side and the bark side are swapped" in turned["warnings"][0]
+    assert turned["expected_errors"] > 8
 
 
 def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
-    """The newer detector measures from the bark end, rates each interval and words some warnings for programmers."""
+    """The detector measures from the bark end, rates each interval and words some warnings for programmers."""
 
     def review_list(min_risk):
         assert min_risk == pytest.approx(0.05)
@@ -374,6 +399,7 @@ def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
     result = SimpleNamespace(
         boundaries=[SimpleNamespace(position=share, confidence=sure) for share, sure in ((0.1, 0.99), (0.4, 0.8))],
         path_length_mm=10.0,
+        expected_errors=1.06,
         review_list=review_list,
         direction_agrees=False,
         dpi_check=SimpleNamespace(message=resolution),
@@ -382,7 +408,7 @@ def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
             "The rings suggest that the path runs from the pith to the bark. Draw it from the bark to the pith.",
             "Places that need a review: 3. The expected number of errors is 1.1. See review_list().",
             "The path crosses the rings at an angle. The raw widths are 5 % too wide in total. Use widths_corrected.",
-            "Low contrast along the path.",
+            "Low contrast along the path. Improve the surface. See check_contrast().",
         ],
     )
     monkeypatch.setattr(scans, "detect_rings", lambda *args, **settings: result)
@@ -395,37 +421,17 @@ def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
         {"position_px": pytest.approx(60), "confidence": 0.8},
         {"position_px": pytest.approx(90), "confidence": 0.99},
     ]
-    assert found["weak_below"] == 0.95
+    assert (found["weak_below"], found["expected_errors"]) == (0.95, 1.1)
     assert found["missed"] == [
         {"start_px": pytest.approx(25), "end_px": pytest.approx(60), "probability": 0.55},
         {"start_px": pytest.approx(90), "end_px": 100, "probability": 0.3},
     ]
     assert "pith side and the bark side are swapped" in found["warnings"][0]
     assert found["warnings"][1:] == [
-        "The path crosses the rings at an angle. The raw widths are 5 % too wide in total.",
-        "Low contrast along the path.",
+        "The path crosses the rings at an angle, so the widths are about 5% too large. "
+        "Draw it at right angles to the rings to get exact widths.",
+        "Low contrast along the path. Improve the surface.",
     ]
-
-
-def test_a_detector_without_a_review_list_works_too(tmp_path, monkeypatch):
-    result = SimpleNamespace(boundaries=[SimpleNamespace(position=0.25)], path_length_mm=10.0, warnings=["Only one."])
-    monkeypatch.setattr(scans, "detect_rings", lambda *args, **settings: result)
-    found = find_rings(
-        tmp_path / "beam.tif", [[0, 0], [100, 0]], dpi=254, sensitivity=0.5, min_ring_width_mm=0.1, max_ring_width_mm=5
-    )
-    assert found == {
-        "boundaries": [{"position_px": 75.0, "confidence": None}],
-        "weak_below": 0.5,
-        "missed": [],
-        "warnings": ["Only one."],
-    }
-
-
-def test_the_start_value_of_the_sensitivity_fits_the_detector(monkeypatch):
-    monkeypatch.setattr(scans, "DetectionResult", SimpleNamespace(review_list=None))
-    assert scans.detection_start()["sensitivity"] == 0.5
-    monkeypatch.setattr(scans, "DetectionResult", SimpleNamespace())
-    assert scans.detection_start()["sensitivity"] == 0.8
 
 
 def decode(data: bytes) -> np.ndarray:

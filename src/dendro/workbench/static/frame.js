@@ -44,6 +44,7 @@ const KEYS = [
       ["Shift + Left, Right", "Move the mark by one pixel. With Option or Alt: by ten"],
       ["N, Shift + N", "Go to the next or the previous place to check"],
       ["Enter", "This mark looks right, go to the next place"],
+      ["P, Shift + P", "Go along the strip: show the next or the previous part"],
       ["B", "Add a mark at the chosen place, or in the middle of the ring"],
       ["Delete", "Delete the mark or the gap"],
       ["U", "I am not sure about this mark"],

@@ -174,6 +174,7 @@ def test_validation_returns_a_complete_clean_copy():
         "absent": 0,
     }
     assert clean["paths"][0]["edge"]["outer_edge"] == "unknown"
+    assert clean["paths"][0]["last_rings_checked"] is False  # Sessions of earlier versions do not have it.
     assert sessions.validate_session(clean) == clean
     assert json.loads(sessions.session_bytes(clean)) == clean
 
@@ -186,14 +187,18 @@ def test_the_detection_keeps_what_the_program_was_not_sure_about():
     payload = make_session(boundaries=marks(0, 10.5, 30))
     payload["paths"][0]["detection"] = detection()
     plain = sessions.validate_session(payload)["paths"][0]["detection"]
-    assert (plain["weak_below"], plain["missed"]) == (0.5, [])
+    assert (plain["weak_below"], plain["missed"], plain["expected_errors"]) == (0.5, [], None)
 
     missed = [{"start_px": 10.5, "end_px": 30, "probability": 0.4}]
-    payload["paths"][0]["detection"] = detection(weak_below=0.95, missed=missed)
+    payload["paths"][0]["detection"] = detection(weak_below=0.95, missed=missed, expected_errors=2.6)
     clean = sessions.validate_session(payload)
     assert clean["paths"][0]["detection"]["weak_below"] == 0.95
     assert clean["paths"][0]["detection"]["missed"] == missed
+    assert clean["paths"][0]["detection"]["expected_errors"] == 2.6
     assert sessions.validate_session(clean) == clean
+    payload["paths"][0]["detection"] = detection(expected_errors=-1)
+    with pytest.raises(sessions.SessionError, match="expected_errors"):
+        sessions.validate_session(payload)
 
 
 def test_scan_name_never_keeps_a_folder():

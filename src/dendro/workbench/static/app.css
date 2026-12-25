@@ -168,6 +168,7 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 .next .meaning { padding-top: 0; border-top: 0; }
 .box { display: grid; gap: 0.6rem; justify-items: start; padding-top: 0.9rem; border-top: 1px solid var(--line); }
 .box > * { max-width: 100%; }
+.box > h3:not(:first-child) { margin-top: 0.7rem; }
 .box .stepper, .box .facts { width: 100%; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.9rem; }
 .facts dt { color: var(--ink-soft); }

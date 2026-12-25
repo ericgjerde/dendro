@@ -12,6 +12,18 @@ export const MIN_PATH_LENGTH = 9;
 const WIDE = 1.7;
 const NARROW = 0.45;
 const MOVED = 1.5; // A mark that a path edit moves farther than this must be checked again.
+const LAST_RINGS = 15; // An error in these moves the last year, and the references cannot show it.
+// How often an unchecked count was right, by the number of errors that the detector expected.
+// These are the held-out radii in docs/imaging-validation.md.
+export const RIGHT_COUNTS = [
+  { below: 1, share: 0.77, words: "right in about 3 of 4 such cases" },
+  { below: 2, share: 0.5, words: "right in about half of such cases" },
+  { below: 4, share: 0.22, words: "right in about 1 of 5 such cases" },
+  { below: 8, share: 0.04, words: "right in about 1 of 25 such cases" },
+  { below: Infinity, share: 0, words: "almost never right in such cases" },
+];
+const TOO_MANY = 8; // From this many expected errors on, almost no unchecked count was right.
+const TOO_DENSE = 10; // From this many in 100 marks on, the marks are not a good start for a correction.
 
 export function mmPerPx(session) {
   return session.scale.dpi ? MM_PER_INCH / session.scale.dpi : null;
@@ -156,6 +168,44 @@ export function placesToCheck(path, scale) {
   return [...reasons].sort((a, b) => a[0] - b[0]).map(([index, texts]) => ({ index, texts }));
 }
 
+/**
+ * The errors that the detector expects in its own marks, in words, or null when it gave no number.
+ * `advice` is "" for few errors, "check" for many errors on a long path, and "by hand" when so many
+ * of the marks are wrong that a person does better without them.
+ */
+export function errorsInWords(path) {
+  const expected = path.detection?.expected_errors ?? null;
+  if (expected === null) return null;
+  const count = Math.round(expected);
+  const errors = expected < 1 ? "less than one wrong or missed mark" : `about ${count} wrong or missed ${count === 1 ? "mark" : "marks"}`;
+  const { words } = RIGHT_COUNTS.find(({ below }) => expected < below);
+  const dense = 100 * expected >= TOO_DENSE * path.detection.found;
+  return {
+    text: `The program expects ${errors} on this path. A count without a check is ${words}.`,
+    advice: expected < TOO_MANY ? "" : dense ? "by hand" : "check",
+  };
+}
+
+/** Whether a person checked every ring and then the last ones one by one. The server uses the same rule. */
+export const isReviewed = (path) => path.reviewed && path.last_rings_checked;
+
+/**
+ * A part of the path for a look at every ring: about `count` rings from the last mark at or before
+ * `from`. A short rest at the bark side belongs to the last part. The path needs two marks.
+ */
+export function partFrom(path, from, count) {
+  const marks = path.boundaries.map((mark) => mark.position_px);
+  const end = marks.length - 1;
+  const first = Math.min(Math.max(0, marks.findLastIndex((position) => position <= from)), end - 1);
+  const last = first + count * 1.25 >= end ? end : first + count;
+  return { start: marks[first], end: marks[last], rings: last - first, first: first === 0, last: last === end };
+}
+
+/** The last rings of a path, or all rings when there are fewer. */
+export function lastRings(path) {
+  return partFrom(path, path.boundaries.at(-1 - LAST_RINGS)?.position_px ?? 0, LAST_RINGS);
+}
+
 const whole = (share) => `${Math.round(share * 100)}%`;
 
 function median(values) {
@@ -215,8 +265,15 @@ export function removeMark(path, index) {
   path.boundaries.splice(index, 1);
 }
 
+/** Forget the marks and the review of a path. Its gaps stay. */
+export function removeAllMarks(path) {
+  path.boundaries = [];
+  path.detection = null;
+  path.reviewed = path.last_rings_checked = false;
+}
+
 /** Replace all marks with the result of a detection. Marks inside a gap are left out. */
-export function setDetected(path, { boundaries, weak_below, missed }, settings) {
+export function setDetected(path, { boundaries, weak_below, missed, expected_errors }, settings) {
   const marks = [];
   for (const item of boundaries) {
     const position = item.position_px;
@@ -224,9 +281,9 @@ export function setDetected(path, { boundaries, weak_below, missed }, settings) 
     if (marks.length && position - marks[marks.length - 1].position_px < MIN_SPACING) continue;
     marks.push(newMark(position, { position_px: position, source: "detected", confidence: item.confidence, checked: false }));
   }
+  removeAllMarks(path);
   path.boundaries = marks;
-  path.reviewed = false;
-  path.detection = { ...settings, found: boundaries.length, weak_below, missed, at: new Date().toISOString() };
+  path.detection = { ...settings, found: boundaries.length, weak_below, missed, expected_errors, at: new Date().toISOString() };
 }
 
 // ---------------------------------------------------------------------------
@@ -288,6 +345,7 @@ export function newPath(paths, points) {
     points: points.map(([x, y]) => [Math.round(x), Math.round(y)]),
     direction_confirmed: false,
     reviewed: false,
+    last_rings_checked: false,
     boundaries: [],
     gaps: [],
     sapwood_px: null,
@@ -306,6 +364,7 @@ export function reversePath(path) {
   path.gaps = turnAll(path.gaps);
   if (path.detection) path.detection.missed = turnAll(path.detection.missed ?? []);
   if (path.sapwood_px !== null) path.sapwood_px = turn(path.sapwood_px);
+  path.last_rings_checked = false; // The last rings are others now.
 }
 
 /**
@@ -348,6 +407,6 @@ export function replacePoints(path, points) {
   path.boundaries = marks.filter((mark) => !gapAt(path, mark.position_px));
   result.dropped += marks.length - path.boundaries.length;
   if (path.sapwood_px !== null) path.sapwood_px = carry(path.sapwood_px).position;
-  if (result.moved || result.dropped) path.reviewed = false;
+  if (result.moved || result.dropped) path.reviewed = path.last_rings_checked = false;
   return result;
 }

@@ -75,6 +75,7 @@ def random_path(rng: random.Random) -> dict:
         "gaps": gaps,
         "sapwood_px": rng.choice([None, length / 2]),
         "reviewed": True,
+        "last_rings_checked": True,
     }
 
 
@@ -258,6 +259,104 @@ result.empty = places(data);
     assert result["shorter"] == [[0, 50], [70, 90], [110, 130], [150, 170], [230, 250]]
     assert result["turned"] == [[0, 20], [80, 100], [120, 140], [160, 180], [200, 250]]
     assert result["empty"] == []
+
+
+def test_the_walk_along_the_strip_shows_every_ring():
+    """Each part starts where the last one ended, also when the user changed marks since then."""
+    rng = random.Random(6)
+    paths = [
+        {**new_path("a", "A", [[0, 10], [2900, 10]]), "boundaries": [{"position_px": value} for value in sorted(rng.sample(range(2900), count))]}
+        for count in (2, 3, 6, 7, 21, 26, 27, 40, 41, 96, 97, 200)
+    ]
+    script = """
+const walk = (path, change) => {
+  const parts = [model.partFrom(path, 0, 20)];
+  while (!parts.at(-1).last && parts.length < 100) {
+    change(path, parts.at(-1));
+    parts.push(model.partFrom(path, parts.at(-1).end, 20));
+  }
+  return parts;
+};
+const copies = () => structuredClone(data);
+result = {
+  plain: copies().map((path) => walk(path, () => {})),
+  // The user removes the mark at the end of each part.
+  removed: copies().map((path) => walk(path, ({ boundaries }, { end }) => boundaries.splice(boundaries.findIndex((mark) => mark.position_px === end), 1))),
+  // The user removes every mark that is left.
+  cut: copies().map((path) => walk(path, ({ boundaries }, { end }) => boundaries.splice(boundaries.findIndex((mark) => mark.position_px === end) + 1))),
+  last: copies().map((path) => model.lastRings(path)),
+};
+"""
+    result = run(script, [session_with([path])["paths"][0] for path in paths])
+
+    for path, parts, removed, cut, last in zip(paths, *(result[key] for key in ("plain", "removed", "cut", "last")), strict=True):
+        marks = [mark["position_px"] for mark in path["boundaries"]]
+        assert (parts[0]["start"], parts[-1]["end"]) == (marks[0], marks[-1])
+        assert all(later["start"] == earlier["end"] for earlier, later in zip(parts, parts[1:]))
+        assert sum(part["rings"] for part in parts) == len(marks) - 1
+        assert all(5 < part["rings"] <= 25 for part in parts) or len(marks) < 8
+        # No ring is skipped when marks are gone.
+        assert all(later["start"] < earlier["end"] for earlier, later in zip(removed, removed[1:]))
+        assert removed[-1]["end"] == marks[-1] and all(part["rings"] >= 1 for part in cut)
+        assert last["rings"] == min(15, len(marks) - 1)
+        assert (last["start"], last["end"]) == (marks[-1 - last["rings"]], marks[-1])
+
+
+def test_other_marks_and_another_line_need_a_new_review():
+    marks = [{"position_px": value} for value in (100, 300, 700, 900)]
+    path = session_with([{**new_path("a", "A", [[0, 100], [1000, 100]]), "boundaries": marks, "reviewed": True, "last_rings_checked": True}])
+    script = """
+const after = (change) => {
+  const path = structuredClone(data);
+  change(path);
+  return [path.reviewed, path.last_rings_checked, model.isReviewed(path)];
+};
+const found = { boundaries: [{ position_px: 50, confidence: 0.9 }], weak_below: 0.95, missed: [], expected_errors: 0.1 };
+result = {
+  none: after(() => {}),
+  detected: after((path) => model.setDetected(path, found, { sensitivity: 0.5, min_ring_width_mm: 0.1, max_ring_width_mm: 10 })),
+  removed: after(model.removeAllMarks),
+  longer: after((path) => model.replacePoints(path, [[0, 100], [1200, 100]])),
+  moved: after((path) => model.replacePoints(path, [[0, 100], [1000, 200]])),
+  turned: after(model.reversePath),
+  new: model.isReviewed(model.newPath([], [[0, 0], [100, 0]])),
+};
+"""
+    assert run(script, path["paths"][0]) == {
+        "none": [True, True, True],
+        "detected": [False, False, False],
+        "removed": [False, False, False],
+        "longer": [True, True, True],
+        "moved": [False, False, False],
+        "turned": [True, False, False],  # Other rings are the last ones now.
+        "new": False,
+    }
+
+
+def test_the_expected_errors_are_explained_with_the_shares_of_the_study():
+    study = (STATIC.parents[3] / "docs" / "imaging-validation.md").read_text(encoding="utf-8")
+    table = re.findall(r"^\| (?:below|\d+ (?:to|and)) (\d+|more) \| \d+ \| (\d+) % \|", study, re.MULTILINE)
+    shares = run("result = model.RIGHT_COUNTS.map(({ below, share }) => [below === Infinity ? 'more' : String(below), share]);", None)
+    assert [[below, int(share) / 100] for below, share in table] == shares and len(shares) == 5
+
+    words = run("result = data.map((expected_errors) => model.errorsInWords({ detection: { expected_errors } }));", [None, 0.3, 1.0, 1.6, 3.8, 7.9, 8, 12.4])
+    assert words[0] is None and run("result = model.errorsInWords({ detection: null });", None) is None
+    start = "The program expects {} on this path. A count without a check is {} such cases."
+    assert [item["text"] for item in words[1:]] == [
+        start.format(errors, right)
+        for errors, right in (
+            ("less than one wrong or missed mark", "right in about 3 of 4"),
+            ("about 1 wrong or missed mark", "right in about half of"),
+            ("about 2 wrong or missed marks", "right in about half of"),
+            ("about 4 wrong or missed marks", "right in about 1 of 5"),
+            ("about 8 wrong or missed marks", "right in about 1 of 25"),
+            ("about 8 wrong or missed marks", "almost never right in"),
+            ("about 12 wrong or missed marks", "almost never right in"),
+        )
+    ]
+    # Many errors on a long path with good marks need care. Many errors on few marks need another start.
+    advice = "result = data.map(([expected_errors, found]) => model.errorsInWords({ detection: { expected_errors, found } }).advice);"
+    assert run(advice, [[7.9, 20], [8, 200], [19.9, 200], [20, 200], [8, 60], [8, 0]]) == ["", "check", "check", "by hand", "by hand", "by hand"]
 
 
 def test_marks_and_gaps_do_not_overlap():

@@ -52,7 +52,7 @@ from .results import (
     strongest_matches,
     view_dating,
 )
-from .scans import OpenScan, ScanCache, detection_start, find_rings, jpeg
+from .scans import DETECTION, OpenScan, ScanCache, find_rings, jpeg
 from .series import Series, json_widths, sample_series
 from .summary import describe_combination, describe_sample
 
@@ -239,7 +239,7 @@ class Workbench:
             "width": scan.width,
             "height": scan.height,
             "levels": len(scan.levels),
-            "detection": detection_start(),
+            "detection": DETECTION,
         }
 
     @route("GET", "/scans/:id/thumbnail")

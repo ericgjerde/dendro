@@ -16,7 +16,7 @@ import numpy as np
 
 from ..dating import CombinedRadii, RadiusComparison, combine_radii
 from ..dating.series import MIN_RINGS, standardize_widths
-from .series import Series, sample_series
+from .series import Series, is_reviewed, sample_series
 
 RING_COUNTS = ("automatic", "reviewed", "verified")  # From the least to the most certain.
 SHIFTS_SHOWN = 10
@@ -114,7 +114,7 @@ def combine(session: Mapping[str, Any], without: Collection[str] = ()) -> Combin
             members.append(Member(item, result.status, result.offset, places))
         else:
             members.append(Member(item, "off" if item.key in without else problems[item.key] or "gap"))
-    reviewed = {path["id"] for path in session["paths"] if path["reviewed"]}
+    reviewed = {path["id"] for path in session["paths"] if is_reviewed(path)}
     checked = all(member.series.path_id in reviewed for member in members if member.used)
     return Combination(
         members=tuple(members),

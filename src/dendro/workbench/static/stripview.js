@@ -195,9 +195,8 @@ export class StripView {
     if (x < this.surface.width * 0.1 || x > this.surface.width * 0.9) this.centerOn(position);
   }
 
-  /** Show the range from `start` to `end` with some rings on both sides. */
-  revealRange(start, end) {
-    const room = Math.max((this.usualRing() || 20) * 6, (end - start) * 0.4);
+  /** Show the range from `start` to `end`, with `room` on both sides. Usually this shows some more rings. */
+  revealRange(start, end, room = Math.max((this.usualRing() || 20) * 6, (end - start) * 0.4)) {
     this.scale = Math.min(this.surface.width / (end - start + 2 * room), LARGEST);
     this.fitted = false;
     this.centerOn((start + end) / 2);
@@ -369,6 +368,16 @@ export class StripView {
       if (ring) return ring;
     }
     return null;
+  }
+
+  /** The rings between two positions, in words. */
+  rangeText(start, end) {
+    const rings = this.series.flatMap((part) => part.rings);
+    const inside = rings.filter((ring) => ring.inner >= start && ring.outer <= end);
+    if (!inside.length) return "";
+    const [from, to] = [inside[0], inside.at(-1)];
+    if (this.series.length > 1) return `From part ${from.part}, ring ${from.number}, to part ${to.part}, ring ${to.number}`;
+    return `Rings ${from.number} to ${to.number} of ${rings.length}`;
   }
 
   ringText(ring) {
