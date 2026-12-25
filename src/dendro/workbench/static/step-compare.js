@@ -172,7 +172,7 @@ function places(context, item) {
   const link = (key, [from, to], why) =>
     h("li", {}, h("a", { href: context.link("rings", { series: key, from, to, why }) }, `Look at rings ${from} to ${to} of path ${name(store, key)}`));
   const list = item.differences.flatMap(({ longer, longer_rings: more, shorter, shorter_rings: fewer }) => [
-    link(longer, more, `Path ${name(store, shorter)} has one ring less near here. Look for a mark that is not a ring boundary.`),
+    link(longer, more, `Path ${name(store, shorter)} has one ring less near here. Look for a mark that is not a ring edge.`),
     link(shorter, fewer, `Path ${name(store, longer)} has one ring more near here. Look for a ring without a mark, or an absent ring.`),
   ]);
   if (item.open && item.offset) {
