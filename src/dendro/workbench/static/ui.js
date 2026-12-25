@@ -190,13 +190,14 @@ export function notice(kind, ...content) {
 
 let messages;
 
-/** A short message at the top of the page. `action` adds one button. */
+/** A short message at the top of the page. `action` adds one button. Returns a function that removes the message. */
 export function toast(text, { action, onaction, seconds = 6 } = {}) {
   messages ??= document.body.appendChild(h("div", { class: "toasts", role: "status", "aria-live": "polite" }));
   const node = h("div", { class: "toast" }, h("span", {}, text));
   if (action) node.append(button(action, () => (node.remove(), onaction()), { kind: "quiet" }));
   messages.replaceChildren(node);
   setTimeout(() => node.remove(), seconds * 1000);
+  return () => node.remove();
 }
 
 /** Remove the message, unless it offers an action. */

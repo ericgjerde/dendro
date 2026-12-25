@@ -310,11 +310,20 @@ export class Bench extends EventTarget {
     const count = result.moved + result.dropped;
     if (!count) return;
     const removed = result.dropped ? ` ${plural(result.dropped, "mark")} did not fit and ${result.dropped === 1 ? "was" : "were"} removed.` : "";
-    toast(`The path crosses other wood now. ${plural(count, "ring mark")} must be checked again.${removed}`, {
-      action: "Undo",
-      onaction: () => this.store.undo(),
-      seconds: 10,
-    });
+    this.offerUndo(`The path crosses other wood now. ${plural(count, "ring mark")} must be checked again.${removed}`);
+  }
+
+  /** Say what happened and offer to take it back. The next change removes the offer, because Undo would take back that one. */
+  offerUndo(text) {
+    const { store } = this;
+    const last = store.past.at(-1);
+    const remove = toast(text, { action: "Undo", onaction: () => store.undo(), seconds: 12 });
+    const watch = () => {
+      if (store.past.at(-1) === last) return;
+      store.removeEventListener("change", watch);
+      remove();
+    };
+    store.addEventListener("change", watch);
   }
 
   finishPath() {
@@ -344,7 +353,7 @@ export class Bench extends EventTarget {
     this.store.change(`Removed path ${name}`, (draft) => {
       draft.paths = draft.paths.filter((path) => path.id !== id);
     });
-    toast(`Path ${name} was removed.`, { action: "Undo", onaction: () => this.store.undo(), seconds: 10 });
+    this.offerUndo(`Path ${name} was removed.`);
   }
 
   // -------------------------------------------------------------------------
@@ -537,13 +546,7 @@ export class Bench extends EventTarget {
     const count = found.boundaries.length;
     store.changePath(id, `Found ${count} ring marks on path ${name}`, (path) => model.setDetected(path, found, settings));
     const byHand = boundaries.filter((mark) => mark.checked).length;
-    if (byHand) {
-      toast(`The new marks replaced ${plural(byHand, "mark")} that you had checked or set.`, {
-        action: "Undo",
-        onaction: () => store.undo(),
-        seconds: 12,
-      });
-    }
+    if (byHand) this.offerUndo(`The new marks replaced ${plural(byHand, "mark")} that you had checked or set.`);
     return count;
   }
 
