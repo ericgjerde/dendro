@@ -33,7 +33,7 @@ export class SamplePage {
     this.tools = live(() => this.toolState(), () => this.buildTools(), "group");
     this.title = live(
       () => store.session.sample.name,
-      () => [h("h1", {}, store.session.sample.name), button("Details", () => this.showDetails(), { kind: "plain small" })],
+      () => [h("h1", { title: store.session.sample.name }, store.session.sample.name), button("Details", () => this.showDetails(), { kind: "plain small" })],
       "group",
     );
     this.nav = live(
