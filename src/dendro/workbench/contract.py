@@ -38,7 +38,7 @@ import numpy as np
 STATUS_LABELS = {
     "recommended": "Dated",
     "placed": "Dated to within two years",
-    "candidate": "Possible date, not confirmed",
+    "candidate": "Not confirmed",
     "undated": "No date",
 }
 NO_RESULT: dict[str, Any] = {

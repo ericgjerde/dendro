@@ -21,13 +21,19 @@ from dendro.workbench import charts, dating
 from dendro.workbench.compare import compare_series
 from dendro.workbench.contract import complete_result
 from dendro.workbench.errors import NotFound, ScanUnavailable, WorkbenchError
-from dendro.workbench.exports import confirmed_year, widths_csv, widths_tucson
+from dendro.workbench.exports import confirmed_years, widths_csv, widths_tucson
 from dendro.workbench.jobs import Jobs
 from dendro.workbench.meaning import outer_ring_meaning
 from dendro.workbench.report import build_report
 from dendro.workbench.scans import OpenScan, ScanCache, find_rings
-from dendro.workbench.series import find_series, ring_count_status, sample_series, sapwood_rings
-from dendro.workbench.summary import describe_sample, open_points
+from dendro.workbench.series import (
+    compare_paths,
+    find_series,
+    ring_count_status,
+    sample_series,
+    sapwood_rings,
+)
+from dendro.workbench.summary import describe_sample, last_years, open_points
 
 from .workbench_scan import ROOT, make_scan, real_widths, write_scan
 
@@ -190,9 +196,21 @@ def test_an_unfinished_ring_under_the_bark_moves_the_cutting_year():
     assert result["year"] == 1788
 
 
-def test_meaning_stays_conditional_until_the_year_is_recommended():
-    assert "within two years" in meaning({"outer_edge": "bark"}, status="placed")["text"]
-    assert "not confirmed" in meaning({"outer_edge": "bark"}, status="candidate")["text"]
+@pytest.mark.parametrize(
+    ("edge", "status", "headline", "words"),
+    [
+        ("bark", "placed", "Cut within two years of 1787", "certain to within two years"),
+        ("none", "placed", "Not cut before about 1787", "certain to within two years"),
+        ("bark", "candidate", "Possible date: cut between autumn 1787 and spring 1788", "not confirmed"),
+        ("none", "candidate", "Possible date: not cut before 1787", "not confirmed"),
+    ],
+)
+def test_meaning_stays_conditional_until_the_year_is_recommended(edge, status, headline, words):
+    result = meaning({"outer_edge": edge, "last_ring_complete": "yes"}, status=status)
+    assert result["headline"] == headline and words in result["text"]
+
+
+def test_an_undated_sample_has_no_year():
     assert meaning({"outer_edge": "bark"}, year=None, status="undated")["year"] is None
 
 
@@ -257,14 +275,36 @@ def test_tucson_keeps_the_years_on_both_sides_of_a_gap(tmp_path):
     np.testing.assert_allclose(values / values.mean(), np.delete(widths, 20) / np.delete(widths, 20).mean(), rtol=0.01)
 
 
+def dated_view(**values) -> dict:
+    result = {"status": "recommended", "outer_ring_year": 1787}
+    return {"stale": False, "series": "a", "result": {**result, **values.pop("result", {})}, **values}
+
+
 def test_only_a_valid_recommended_date_enters_an_export():
-    (series,) = sample_series(session_with(path_with([10, 20, 30])))
-    view = {"stale": False, "series": "a", "result": {"status": "recommended", "outer_ring_year": 1787}}
-    assert confirmed_year(view, series) == 1787
-    assert confirmed_year({**view, "stale": True}, series) is None
-    assert confirmed_year({**view, "series": "b"}, series) is None
-    assert confirmed_year({**view, "result": {"status": "placed", "outer_ring_year": 1787}}, series) is None
-    assert confirmed_year(None, series) is None
+    series = sample_series(session_with(path_with([10, 20, 30])))
+    assert confirmed_years(dated_view(), series, []) == {"a": 1787}
+    assert confirmed_years(dated_view(stale=True), series, []) == {}
+    assert confirmed_years(dated_view(result={"status": "placed"}), series, []) == {}
+    assert confirmed_years(None, series, []) == {}
+    assert last_years(dated_view(result={"status": "placed"}), series, []) == {"a": 1787}
+    assert last_years(dated_view(result={"status": "undated", "outer_ring_year": None}), series, []) == {}
+
+
+def test_a_second_path_gets_its_years_only_when_the_rings_match():
+    widths = pattern(80)
+    noise = np.random.default_rng(5).normal(1, 0.05, len(widths))
+
+    def years(other, dated="a"):
+        session = session_with(path_with(positions_of(widths)), path_with(positions_of(other), path_id="b"))
+        return last_years(dated_view(series=dated), sample_series(session), compare_paths(session))
+
+    assert years(widths * noise) == {"a": 1787, "b": 1787}
+    # Four outer rings of path B are lost.
+    assert years((widths * noise)[:-4]) == {"a": 1787, "b": 1783}
+    assert years((widths * noise)[:-4], dated="b") == {"b": 1787, "a": 1791}
+    # One ring in the middle was missed, or the paths come from different trees.
+    assert years(np.delete(widths, 40)) == {"a": 1787}
+    assert years(pattern(80, seed=9)) == {"a": 1787}
 
 
 # --------------------------------------------------------------------------
@@ -279,6 +319,30 @@ def test_open_points_name_what_is_missing():
     assert open_points(session_with(dpi=None), [])[0]["text"].startswith("The scale is not set")
 
 
+@pytest.mark.parametrize(
+    ("values", "found"),
+    [
+        ({"edge": {"outer_edge": "bark"}}, True),
+        ({"edge": {"outer_edge": "waney"}}, True),
+        ({"edge": {"outer_edge": "none"}}, False),
+        ({"edge": {"outer_edge": "bark", "unmeasured_outer_rings": 1}}, False),
+        ({"edge": {"outer_edge": "bark"}, "gaps": [{"start_px": 1885, "end_px": 1895, "rings": 1}]}, False),
+    ],
+)
+def test_wood_outside_the_last_mark_is_an_open_point(values, found):
+    """The ring under the bark is easy to forget, and the date is then one year too early."""
+    session = session_with(path_with([1850, 1860, 1870, 1880], **values))
+    points = [item for item in open_points(session, []) if item.get("last_ring")]
+    assert len(points) == found
+    if found:
+        assert "2.00 mm of wood lie outside the last mark" in points[0]["text"] and points[0]["path"] == "a"
+
+
+def test_a_mark_at_the_end_of_the_path_leaves_no_open_point():
+    session = session_with(path_with([1880, 1890, 1899], edge={"outer_edge": "bark"}))
+    assert not [item for item in open_points(session, []) if item.get("last_ring")]
+
+
 def test_a_changed_ring_makes_a_dating_result_stale():
     session = session_with(path_with([10, 20, 30]))
     series = find_series(session, "a")
@@ -288,7 +352,8 @@ def test_a_changed_ring_makes_a_dating_result_stale():
         "digest": series.digest,
         "result": complete_result({"status": "recommended", "outer_ring_year": 1787, "summary": "Dated."}),
     }
-    assert describe_sample(session, stored)["dating"]["stale"] is False
+    view = describe_sample(session, stored)["dating"]
+    assert view["stale"] is False and view["rings"] == 2
     session["paths"][0]["boundaries"][1]["position_px"] = 21
     view = describe_sample(session, stored)["dating"]
     assert view["stale"] is True and view["label"] == "Dated"
@@ -552,14 +617,20 @@ def test_charts_with_no_data_are_empty():
 
 
 def test_probabilities_never_claim_more_than_they_hold():
-    assert [charts.percent(value) for value in (None, 0.99996, 0.9949, 0.42, 0.033, 0.0002)] == [
-        "not known",
-        "more than 99.9%",
-        "99.5%",
-        "42%",
-        "3.3%",
-        "less than 0.1%",
-    ]
+    words = {
+        None: "not known",
+        0.99996: "more than 99.9%",
+        0.997: "99.7%",
+        0.99: "99.0%",
+        0.98999: "98.9%",
+        0.984: "98%",
+        0.42: "42%",
+        0.06: "6%",
+        0.0094: "0.9%",
+        0.001: "0.1%",
+        0.0002: "less than 0.1%",
+    }
+    assert {value: charts.percent(value) for value in words} == words
 
 
 class _Page(HTMLParser):
@@ -663,6 +734,21 @@ def test_report_escapes_every_text():
     text = report_for(full_result(), name='<img src=x onerror="alert(1)">')
     assert "<img" not in text and "<b>Guilford" not in text
     assert "&lt;img" in text and "House &amp; barn" in text
+
+
+def test_report_gives_years_to_both_radii_and_keeps_labels_apart():
+    text = report_for(full_result(status="recommended"))
+    assert text.count("<tr><td>1780</td>") == 2
+    # Both paths start at the left edge, 50 pixels apart.
+    places = {name: float(y) for y, name in re.findall(r'<text x="0" y="([\d.]+)"[^>]*>([AB]) pith side', text)}
+    assert abs(places["A"] - places["B"]) > 2000 / 46
+
+
+def test_report_shows_distances_only_when_one_is_known():
+    evidence = full_result()["evidence"]
+    assert "41 km" in report_for(full_result())
+    unknown = report_for(full_result(evidence=[{**evidence[0], "distance_km": None}]))
+    assert "Distance" not in unknown and "Guilford" in unknown
 
 
 def test_report_of_an_undated_sample_makes_no_claim():

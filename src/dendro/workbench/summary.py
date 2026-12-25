@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
+from statistics import median
 from typing import Any
 
+from ..imaging.session import path_length_px
 from .contract import STATUS_LABELS
 from .meaning import outer_ring_meaning
 from .series import (
@@ -13,6 +16,7 @@ from .series import (
     count_kinds,
     find_series,
     mean_width,
+    mm_per_px,
     path_series,
     ring_count_status,
     sample_series,
@@ -81,6 +85,7 @@ def view_dating(
         "label": STATUS_LABELS.get(result["status"], "No date"),
         "stale": series is None or series.digest != stored["digest"],
         "series_name": series.name if series else None,
+        "rings": len(series.rings) if series else None,
         "meaning": None,
         "ring_count_now": None,
     }
@@ -89,6 +94,28 @@ def view_dating(
         view["meaning"] = outer_ring_meaning(path, series, result["outer_ring_year"], result["status"])
         view["ring_count_now"] = ring_count_status(session, path["id"], comparisons)
     return view
+
+
+def last_years(
+    dating: Mapping[str, Any] | None, series: Sequence[Series], comparisons: Sequence[Mapping[str, Any]]
+) -> dict[str, int]:
+    """Year of the last ring of each series that the dating result fixes.
+
+    The result dates one series. Another path of the sample gets its years from
+    it when both show the same rings without a missed or a false one.
+    """
+    if not dating or dating["stale"] or dating["result"]["status"] == "undated":
+        return {}
+    year = dating["result"]["outer_ring_year"]
+    years = {dating["series"]: year}
+    outer = {item.path_id: item.key for item in series if item.is_outermost}
+    for item in comparisons:
+        if not item["matches"] or item["steps"]:
+            continue
+        for path, other, shift in (("a", "b", 1), ("b", "a", -1)):
+            if outer[item[path]] == dating["series"]:
+                years[outer[item[other]]] = year + shift * item["best_offset"]
+    return years
 
 
 def scale_text(scale: Mapping[str, Any]) -> str:
@@ -115,12 +142,32 @@ def scale_disagreement(scale: Mapping[str, Any]) -> str:
     )
 
 
-def open_points(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+def wood_outside_last_mark(session: Mapping[str, Any], path: Mapping[str, Any]) -> float | None:
+    """Width in mm of the wood between the last mark and the end of the path, when it can be a ring.
+
+    The program finds the edge between two rings. The outer edge of the last
+    ring lies under the bark, so this ring is easy to forget, and the date is
+    then one year too early.
+    """
+    scale, marks, edge = mm_per_px(session), path["boundaries"], path["edge"]
+    if scale is None or len(marks) < 2 or edge["outer_edge"] not in ("bark", "waney"):
+        return None
+    if edge["unmeasured_outer_rings"] != 0:
+        return None
+    last = marks[-1]["position_px"]
+    rest = path_length_px(path["points"]) - last
+    if any(gap["end_px"] > last for gap in path["gaps"]):
+        return None
+    near = [outer["position_px"] - inner["position_px"] for inner, outer in pairwise(marks[-11:])]
+    return rest * scale if rest > max(3.0, 0.3 * median(near)) else None
+
+
+def open_points(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Everything a careful reader should know before trusting the widths."""
     points = []
 
-    def add(step: str, text: str, path_id: str = "") -> None:
-        points.append({"step": step, "text": text, "path": path_id})
+    def add(step: str, text: str, path_id: str = "", **values: Any) -> None:
+        points.append({"step": step, "text": text, "path": path_id, **values})
 
     if session["scan"]["binding"] == "unverified":
         add(
@@ -158,6 +205,14 @@ def open_points(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, A
             )
         if path["edge"]["outer_edge"] == "unknown":
             add("edge", f"Path {name}: the outer edge is not recorded.", path_id)
+        if (rest := wood_outside_last_mark(session, path)) is not None:
+            add(
+                "edge",
+                f"Path {name}: {rest:.2f} mm of wood lie outside the last mark. If this is the last ring, it is "
+                "not counted yet, and the date will be one year too early.",
+                path_id,
+                last_ring=True,
+            )
     names = {path["id"]: path["name"] for path in session["paths"]}
     for item in comparisons:
         if not item["agrees"]:

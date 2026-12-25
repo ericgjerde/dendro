@@ -15,16 +15,18 @@ import numpy as np
 from ..imaging.path_sampler import widths_to_tucson
 from .errors import WorkbenchError
 from .series import Series
+from .summary import last_years
 
 _RUN_LETTERS = string.ascii_lowercase + string.digits
 
 
-def confirmed_year(dating: Mapping[str, Any] | None, series: Series) -> int | None:
-    """Year of the last ring of a series, when the date is recommended and still valid."""
-    if not dating or dating["stale"] or dating["series"] != series.key:
-        return None
-    result = dating["result"]
-    return result["outer_ring_year"] if result["status"] == "recommended" else None
+def confirmed_years(
+    dating: Mapping[str, Any] | None, series: Sequence[Series], comparisons: Sequence[Mapping[str, Any]]
+) -> dict[str, int]:
+    """Year of the last ring of each series. Only a recommended date that is still valid counts."""
+    if not dating or dating["result"]["status"] != "recommended":
+        return {}
+    return last_years(dating, series, comparisons)
 
 
 def widths_csv(series: Series, last_year: int | None = None) -> str:

@@ -64,13 +64,14 @@ def outer_ring_meaning(
     else:
         headline, text = _dated(edge, cutting, count_known, last)
         if status == "placed":
+            headline = f"Cut within two years of {last}" if cutting else f"Not cut before about {last}"
             text = f"The position is certain to within two years. If {year} is the exact year of the last dated ring: {text}"
         elif status != "recommended":
+            headline = f"Possible date: {headline[0].lower()}{headline[1:]}"
             text = f"The year {year} is not confirmed. If it is correct: {text}"
     return {
         "kind": "cutting_date" if cutting else "not_before",
         "year": last,
-        "certain": status == "recommended",
         "headline": headline,
         "text": text,
         "reasons": reasons,

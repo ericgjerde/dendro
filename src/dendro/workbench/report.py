@@ -21,7 +21,7 @@ from .meaning import BUILDING_NOTE, outer_ring_meaning
 from .references import species_name
 from .scans import jpeg
 from .series import Series, path_series
-from .summary import scale_text
+from .summary import last_years, scale_text
 
 CHART_WIDTH = 720
 EDGE_WORDS = {
@@ -29,6 +29,12 @@ EDGE_WORDS = {
     "waney": "Waney edge: bark gone, rounded outer surface present",
     "none": "Outer wood missing",
     "unknown": "Not recorded",
+}
+YEAR_WORDS = {
+    "recommended": "year of the last dated ring",
+    "placed": "year of the last dated ring, certain to within two years",
+    "candidate": "possible year of the last ring, not confirmed",
+    "undated": "no reliable year",
 }
 YES_NO = {"yes": "Yes", "no": "No", "unknown": "Not recorded"}
 RING_COUNT_WORDS = {
@@ -51,18 +57,18 @@ def build_report(
 ) -> str:
     dating = description["dating"]
     series = [(path, item) for path in session["paths"] for item in path_series(session, path)]
+    years = last_years(dating, [item for _, item in series], description["comparisons"])
     name = session["sample"]["name"]
-    now = datetime.now().astimezone()
     place = project["place"]["name"]
     sections = [
         _verdict(dating),
         _edge(session, series, description),
         _scan(session, scan, preview),
-        _widths(series, dating),
+        _widths(series, years, dating),
         _evidence(dating),
         _comparison(session, description["comparisons"]),
         _open_points(description["open_points"], dating),
-        _measurements(series, dating),
+        _measurements(series, years),
         _method(session, scan, dating),
     ]
     subject = ", ".join(part for part in (project["name"], place) if part)
@@ -72,7 +78,7 @@ def build_report(
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>Tree-ring report: {escape(name)}</title><style>{_style()}</style></head><body><main>"
         f"<header><h1>{escape(name)}</h1><p>Tree-ring report. {escape(subject)}. "
-        f"Written on {now:%B} {now.day}, {now.year} with {escape(SOFTWARE)}.</p></header>"
+        f"Written on {_day(datetime.now())} with {escape(SOFTWARE)}.</p></header>"
         f"{''.join(section for section in sections if section)}</main></body></html>\n"
     )
 
@@ -82,8 +88,8 @@ def _verdict(dating: Mapping[str, Any] | None) -> str:
         return _section("Result", "<p>This sample is measured. It has not been dated yet.</p>")
     result = dating["result"]
     year = result["outer_ring_year"]
-    shown = str(year) if year is not None and result["status"] != "undated" else "No date"
-    caption = "year of the last dated ring" if shown != "No date" else "no reliable year"
+    shown = "No date" if result["status"] == "undated" else str(year)
+    caption = YEAR_WORDS[result["status"]]
     facts = []
     if result["probability"] is not None:
         facts.append(f"Probability of exactly this year: {percent(result['probability'])}.")
@@ -162,36 +168,58 @@ def _edge(
 def _scan(session: Mapping[str, Any], scan: Mapping[str, Any], preview: np.ndarray) -> str:
     width, height = scan["width"], scan["height"]
     size = max(width, height) / 46
-    shapes = []
+    lines, ends, names, used = [], [], [], []
     for path in session["paths"]:
         points = " ".join(f"{x},{y}" for x, y in path["points"])
-        shapes.append(
+        lines.append(
             f'<polyline class="path-edge" points="{points}"/><polyline class="path" points="{points}"/>'
         )
-        labels = (
-            (path["points"][0], f"{path['name']} pith side"),
-            (path["points"][-1], f"{path['name']} bark side"),
+        ends.append((path["points"][0], f"{path['name']} pith side"))
+        ends.append((path["points"][-1], f"{path['name']} bark side"))
+    # From top to bottom: of two ends that are close, the upper one gets the label above it.
+    for (x, y), text in sorted(ends, key=lambda end: end[0][1]):
+        anchor = "start" if x < width * 0.15 else "end" if x > width * 0.85 else "middle"
+        base = _label_base(x, y, 0.56 * size * len(text), size, anchor, height, used)
+        lines.append(f'<circle class="path-end" cx="{x}" cy="{y}" r="{size / 4:.1f}"/>')
+        names.append(
+            f'<text x="{x}" y="{base:.1f}" font-size="{size:.1f}" text-anchor="{anchor}">'
+            f"{escape(text)}</text>"
         )
-        for (x, y), text in labels:
-            anchor = "start" if x < width * 0.15 else "end" if x > width * 0.85 else "middle"
-            shapes.append(f'<circle class="path-end" cx="{x}" cy="{y}" r="{size / 4:.1f}"/>')
-            shapes.append(
-                f'<text x="{x}" y="{y - size * 0.6:.1f}" font-size="{size:.1f}" text-anchor="{anchor}">'
-                f"{escape(text)}</text>"
-            )
     image = base64.b64encode(jpeg(preview)).decode()
     figure = (
         f'<svg class="scan" viewBox="0 0 {width} {height}" role="img" aria-label="Scan with measuring paths">'
         f'<image width="{width}" height="{height}" preserveAspectRatio="none" href="data:image/jpeg;base64,{image}"/>'
-        f"{''.join(shapes)}</svg>"
+        f"{''.join(lines)}{''.join(names)}</svg>"
     )
     return _section("Scan and measuring paths", f"<figure>{figure}</figure>")
 
 
-def _widths(series: Sequence[tuple[Mapping[str, Any], Series]], dating: Mapping[str, Any] | None) -> str:
+def _label_base(
+    x: float, y: float, wide: float, size: float, anchor: str, height: int, used: list[tuple[float, ...]]
+) -> float:
+    """Base line of a label near a point: above it, below it or farther away, but not on another label."""
+    left = x - {"start": 0.0, "middle": 0.5, "end": 1.0}[anchor] * wide
+    for shift in (-0.6, 1.4, 2.6, -1.8):
+        base = y + shift * size
+        box = (left, base - size, left + wide, base + 0.3 * size)
+        free = all(
+            box[2] <= other[0] or box[0] >= other[2] or box[3] <= other[1] or box[1] >= other[3]
+            for other in used
+        )
+        if free and box[1] >= 0 and box[3] <= height:
+            break
+    used.append(box)
+    return base
+
+
+def _widths(
+    series: Sequence[tuple[Mapping[str, Any], Series]],
+    years: Mapping[str, int],
+    dating: Mapping[str, Any] | None,
+) -> str:
     parts = []
     for _, item in series:
-        last = _last_year(item, dating)
+        last = years.get(item.key)
         shift = 0 if last is None else last - len(item.rings)
         points = [
             (ring.number + shift, None if ring.kind == "missing" else ring.width_mm, "")
@@ -208,7 +236,7 @@ def _widths(series: Sequence[tuple[Mapping[str, Any], Series]], dating: Mapping[
     if not parts:
         return ""
     note = "<p>Gray bands are rings without a width. Open circles are rings that are absent on this path.</p>"
-    return _section("Ring widths", "".join(parts) + note)
+    return _section("Ring widths", note + "".join(parts))
 
 
 def _evidence(dating: Mapping[str, Any] | None) -> str:
@@ -232,7 +260,7 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
         rows = [
             [
                 f"{item['from_ring']} to {item['to_ring']}",
-                "A ring may be missing" if item["kind"] == "missing" else "A ring may be counted twice",
+                "A ring may be missing" if item["kind"] == "missing" else "One mark may be too many",
                 f"{item['years'][0]} to {item['years'][1]}",
                 percent(item["probability"]),
             ]
@@ -243,13 +271,15 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
         parts.append(
             "<p>Each reference is a set of dated trees from one site. The correlation r shows how well the wide and "
             "narrow rings agree (1 is perfect). The t value also counts the number of shared years. "
-            "Values above 3.5 are rarely chance.</p>"
+            "One value above 3.5 can be chance, because many years are tried. Several high values at the "
+            "same year are strong evidence.</p>"
         )
+        located = any(item["distance_km"] is not None for item in result["evidence"])
         rows = [
             [
                 item["name"],
                 species_name(item["species"]),
-                "" if item["distance_km"] is None else f"{item['distance_km']:.0f} km",
+                *([_kilometers(item["distance_km"])] if located else []),
                 f"{item['correlation']:.2f}",
                 f"{item['t']:.1f}",
                 str(item["overlap"]),
@@ -257,8 +287,16 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
             ]
             for item in result["evidence"]
         ]
-        head = ["Reference site", "Species", "Distance", "r", "t", "Shared rings", "Years compared"]
-        parts.append(_table(head, rows, numbers={2, 3, 4, 5}))
+        head = [
+            "Reference site",
+            "Species",
+            *(["Distance"] if located else []),
+            "r",
+            "t",
+            "Shared rings",
+            "Years compared",
+        ]
+        parts.append(_table(head, rows, numbers=set(range(2, len(head) - 1))))
     if result["alternatives"]:
         others = ", ".join(
             str(item["year"])
@@ -266,7 +304,7 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
             for item in result["alternatives"]
         )
         parts.append(f"<p>Other years that were considered: {escape(others)}.</p>")
-    return _section("Evidence", "".join(parts)) if parts else ""
+    return _section("Evidence", "".join(parts), css="evidence") if parts else ""
 
 
 def _comparison(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, Any]]) -> str:
@@ -297,12 +335,10 @@ def _open_points(points: Sequence[Mapping[str, str]], dating: Mapping[str, Any] 
     return _section("Points to know", f"<ul>{''.join(f'<li>{escape(text)}</li>' for text in texts)}</ul>")
 
 
-def _measurements(
-    series: Sequence[tuple[Mapping[str, Any], Series]], dating: Mapping[str, Any] | None
-) -> str:
+def _measurements(series: Sequence[tuple[Mapping[str, Any], Series]], years: Mapping[str, int]) -> str:
     parts = []
     for path, item in series:
-        last = _last_year(item, dating)
+        last = years.get(item.key)
         shift = 0 if last is None else last - len(item.rings)
         rows: dict[int, list[str]] = {}
         for ring in item.rings:
@@ -359,10 +395,11 @@ def _method(session: Mapping[str, Any], scan: Mapping[str, Any], dating: Mapping
             ("Possible years of the last ring", f"{used.get('year_from')} to {used.get('year_to')}"),
             ("Ring count", RING_COUNT_WORDS.get(used.get("ring_count"), "Not given")),
             ("Dating engine", dating["result"]["engine"]),
+            ("Date calculated", _moment(dating["at"])),
         ]
     rows += [
         ("Software", SOFTWARE),
-        ("Session", f"revision {session['revision']}, saved {session['saved_at']}"),
+        ("Session", f"revision {session['revision']}, saved {_moment(session['saved_at'])}"),
         ("Notes", session["sample"]["notes"]),
     ]
     cells = "".join(
@@ -375,15 +412,22 @@ def _method(session: Mapping[str, Any], scan: Mapping[str, Any], dating: Mapping
 # Parts
 
 
-def _last_year(series: Series, dating: Mapping[str, Any] | None) -> int | None:
-    if not dating or dating["stale"] or dating["series"] != series.key:
-        return None
-    result = dating["result"]
-    return result["outer_ring_year"] if result["status"] != "undated" else None
+def _day(moment: datetime) -> str:
+    return f"{moment:%B} {moment.day}, {moment.year}"
+
+
+def _moment(text: str) -> str:
+    """A stored time in the time zone of this computer."""
+    moment = datetime.fromisoformat(text).astimezone()
+    return f"{_day(moment)}, {moment:%H:%M %Z}"
 
 
 def _year_word(dating: Mapping[str, Any]) -> str:
     return "Year" if dating["result"]["status"] == "recommended" else "Year, if the date is correct"
+
+
+def _kilometers(distance: float | None) -> str:
+    return "Not known" if distance is None else f"{distance:.0f} km"
 
 
 def _channels(count: int) -> str:
@@ -425,6 +469,7 @@ h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
 p { margin: 0 0 .7rem; }
 .verdict { display: grid; grid-template-columns: auto 1fr; gap: 2rem; align-items: start; }
 .verdict h3 { margin-top: .5rem; font-size: 1.2rem; }
+.year { max-width: 12rem; }
 .year strong { display: block; font-size: 4rem; line-height: 1.1; font-variant-numeric: lining-nums;
   white-space: nowrap; }
 .year span { color: var(--soft); font-size: .9rem; }
@@ -441,16 +486,20 @@ table { border-collapse: collapse; width: 100%; font-size: .88rem; margin: 0 0 1
 th, td { text-align: left; vertical-align: top; padding: .28rem .6rem .28rem 0; border-bottom: 1px solid var(--line); }
 thead th { border-bottom-color: var(--ink); }
 .number { text-align: right; }
-.facts th { width: 14rem; font-weight: 600; }
+.facts th { width: 12.5rem; font-weight: 600; }
 .facts td { overflow-wrap: anywhere; }
-.measurements table { font-size: .8rem; }
+.evidence td:not(:first-child) { white-space: nowrap; }
+.measurements table { font-size: .8rem; table-layout: fixed; }
 .measurements td:first-child, .measurements th:first-child { font-weight: 600; }
 ul { margin: 0; padding-left: 1.2rem; }
 @page { margin: 16mm 14mm; }
 @media print {
   body { font-size: 10.5pt; }
   main { max-width: none; padding: 0; }
+  section { margin-top: 1.5rem; }
+  .scan { width: auto; max-width: 100%; max-height: 9.5cm; margin: 0 auto; }
   h2, h3, figcaption { break-after: avoid; }
+  th, td { padding-top: .2rem; padding-bottom: .2rem; }
   figure, tr, .verdict { break-inside: avoid; }
   thead { display: table-header-group; }
 }

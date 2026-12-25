@@ -219,12 +219,10 @@ def offset_chart(offsets: Sequence[Mapping[str, Any]], *, width: int, height: in
         x, value = px(item["offset"]), item["correlation"]
         top, bottom = min(py(value), py(0)), max(py(value), py(0))
         current = " best" if item["offset"] == chosen else ""
-        tip = (
-            f"Shift {item['offset']:+d}\nr = {value:.2f}, t = {item['t']:.1f}, {item['overlap']} shared rings"
-        )
+        tip = f"Shift {_signed(item['offset'])}\nr = {value:.2f}, t = {item['t']:.1f}, {item['overlap']} shared rings"
         parts.append(_bar(f"bar{current}", x - bar / 2, top, bar, max(1.0, bottom - top)))
         parts.append(
-            f'<text class="tick" x="{x:.1f}" y="{height - 20}" text-anchor="middle">{item["offset"]:+d}</text>'
+            f'<text class="tick" x="{x:.1f}" y="{height - 20}" text-anchor="middle">{_signed(item["offset"])}</text>'
         )
         parts.append(
             f'<rect class="hit" x="{x - column / 2:.1f}" y="{TOP}" width="{column:.1f}" height="{plot_height}" '
@@ -238,12 +236,13 @@ def percent(value: float | None) -> str:
     """A probability in words that never claim more than the number holds."""
     if value is None:
         return "not known"
-    if value >= 0.9995:
+    if value > 0.999:
         return "more than 99.9%"
     if value < 0.001:
         return "less than 0.1%"
-    share = value * 100
-    return f"{share:.1f}%" if share >= 99 or share < 10 else f"{share:.0f}%"
+    if value >= 0.985:
+        return f"{math.floor(value * 1000 + 1e-6) / 10:.1f}%"
+    return f"{value * 100:.{1 if value < 0.0095 else 0}f}%"
 
 
 # --------------------------------------------------------------------------
@@ -255,6 +254,10 @@ def _svg(parts: Sequence[str], width: int, height: int, label: str) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" class="chart" viewBox="0 0 {width} {height}" '
         f'width="{width}" height="{height}" role="img" aria-label="{escape(label)}">{"".join(parts)}</svg>'
     )
+
+
+def _signed(number: int) -> str:
+    return f"{number:+d}" if number else "0"
 
 
 def _grid(ticks: Sequence[float], py: Any, width: int, *, percent: bool = False) -> str:

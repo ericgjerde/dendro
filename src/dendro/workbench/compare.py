@@ -47,7 +47,8 @@ def compare_series(a: np.ndarray, b: np.ndarray, name_a: str = "A", name_b: str 
     """Correlation, best offset and places where the ring counts disagree.
 
     An offset of 2 means that the outermost ring of ``a`` matches the third
-    ring from the outside of ``b``.
+    ring from the outside of ``b``. ``matches`` is true when the patterns show
+    that both paths come from one tree. ``agrees`` also needs the same count.
     """
     # Outermost ring first, so that position 0 is the shared end.
     x, y = ring_index(a)[::-1], ring_index(b)[::-1]
@@ -61,6 +62,7 @@ def compare_series(a: np.ndarray, b: np.ndarray, name_a: str = "A", name_b: str 
             "t": None,
             "overlap": 0,
             "steps": [],
+            "matches": False,
             "agrees": False,
             "text": f"Paths {name_a} and {name_b} share too few rings to compare. "
             f"Each needs at least {MIN_OVERLAP} measured rings.",
@@ -71,7 +73,7 @@ def compare_series(a: np.ndarray, b: np.ndarray, name_a: str = "A", name_b: str 
     pairs = [(x[i], y[j]) for i, j in matched if np.isfinite(x[i]) and np.isfinite(y[j])]
     correlation, t = _correlation(np.array(pairs).reshape(-1, 2))
     best = matched[0][1] - matched[0][0] if matched else 0
-    significant = score >= MIN_SCORE
+    significant = bool(score >= MIN_SCORE)
     return {
         "offsets": offsets,
         "best_offset": best,
@@ -79,7 +81,8 @@ def compare_series(a: np.ndarray, b: np.ndarray, name_a: str = "A", name_b: str 
         "t": round(t, 1),
         "overlap": len(pairs),
         "steps": steps if significant else [],
-        "agrees": bool(significant and not steps and best == 0),
+        "matches": significant,
+        "agrees": significant and not steps and best == 0,
         "text": _describe(name_a, name_b, best, steps, significant),
     }
 

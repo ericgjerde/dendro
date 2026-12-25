@@ -28,6 +28,7 @@ TIMBERS = ROOT / "data" / "walpole_open_sources" / "noaa" / "vt013.rwl"
 MM_PER_INCH = 25.4
 INNER_RINGS_MM = (1.6, 1.4, 1.3)  # Rings next to the pith. They are not part of the series.
 ANGLE_B = -0.2
+OFF_CENTER = 0.22  # The rings are wider on one side of the pith.
 
 
 @dataclass(frozen=True)
@@ -78,14 +79,14 @@ def make_scan(
     reach = longest * 1.3 + 6 * px_per_mm
     angles = np.linspace(-np.pi, np.pi, min(2401, 401 + round(longest / 2)))
     uneven = rng.normal(0, (0.17, 0.09), size=(len(widths), 2))
-    factors = 1 - 0.22 * np.sin(angles) + uneven[:, :1] * np.sin(2 * angles) + uneven[:, 1:] * np.sin(3 * angles)
+    factors = _shape(angles) + uneven[:, :1] * np.sin(2 * angles) + uneven[:, 1:] * np.sin(3 * angles)
     if pinched_ring is not None:
         ring = len(INNER_RINGS_MM) + pinched_ring - 1
         factors[ring] *= 1 - np.exp(-(((angles - ANGLE_B) / 0.07) ** 2))
         factors[ring, np.argmin(np.abs(angles - ANGLE_B))] = 0
     edges = np.vstack([np.zeros(len(angles)), np.cumsum(widths[:, None] * np.clip(factors, 0, None), axis=0)])
 
-    dark, bark = _polar_wood(edges, reach, px_per_mm, rng)
+    dark, bark = _polar_wood(edges, angles, reach, px_per_mm, rng)
     width = round(pith_x + longest + 7 * px_per_mm)
     image = _to_scan(dark, bark, angles, (pith_x, pith_y), (width, height), px_per_mm, color, rng)
 
@@ -124,17 +125,28 @@ def write_scan(path: Path, scan: SyntheticScan, *, compression: str | None = Non
     return path
 
 
-def _polar_wood(edges: np.ndarray, reach: float, px_per_mm: float, rng: np.random.Generator):
-    """Darkness of the wood and a bark mask, by direction and distance from the pith."""
-    radii = np.arange(math.ceil(reach), dtype=np.float32)
+def _shape(angles: np.ndarray) -> np.ndarray:
+    """Width of the rings by direction, beside the direction of path A."""
+    return 1 - OFF_CENTER * np.sin(angles)
+
+
+def _polar_wood(
+    edges: np.ndarray, angles: np.ndarray, reach: float, px_per_mm: float, rng: np.random.Generator
+):
+    """Darkness of the wood and a bark mask, by direction and distance from the pith.
+
+    The distance is divided by ``_shape``. Rings then lie at almost the same distance in every
+    direction, so the lookup between two directions keeps slanted ring edges smooth.
+    """
+    distances = np.arange(math.ceil(reach / (1 - OFF_CENTER)), dtype=np.float32)
     count = len(edges) - 1
     latewood = rng.uniform(0.62, 1.0, count)
     false_ring = np.where(rng.random(count) < 0.06, rng.uniform(0.2, 0.42, count), 0.0)
-    dark = np.empty((edges.shape[1], len(radii)), dtype=np.float32)
+    dark = np.empty((edges.shape[1], len(distances)), dtype=np.float32)
     bark = np.zeros_like(dark)
     rough = np.convolve(rng.normal(0, 1, edges.shape[1] + 24), np.ones(25) / 25, mode="valid") * 2
     for index in range(edges.shape[1]):
-        limits = edges[:, index]
+        limits, radii = edges[:, index], distances * _shape(angles[index])
         ring = np.clip(np.searchsorted(limits, radii, side="right") - 1, 0, count - 1)
         span = np.maximum(limits[ring + 1] - limits[ring], 1e-3)
         share = np.clip((radii - limits[ring]) / span, 0, 1)
@@ -145,7 +157,7 @@ def _polar_wood(edges: np.ndarray, reach: float, px_per_mm: float, rng: np.rando
         bark_width = px_per_mm * (1.9 + 0.5 * rough[index])
         bark[index] = np.where(radii < limits[-1], 0, np.where(radii < limits[-1] + bark_width, 1, 2))
     # Rays: short streaks that run outward.
-    rays = rng.normal(0, 1, size=(dark.shape[0], max(2, len(radii) // 40))).astype(np.float32)
+    rays = rng.normal(0, 1, size=(dark.shape[0], max(2, len(distances) // 40))).astype(np.float32)
     dark += 0.035 * cv2.resize(rays, (dark.shape[1], dark.shape[0]), interpolation=cv2.INTER_LINEAR)
     return dark, bark
 
@@ -171,8 +183,9 @@ def _to_scan(dark, bark, angles, pith, size, px_per_mm, color, rng) -> np.ndarra
     for top in range(0, height, 512):
         rows = np.arange(top, min(height, top + 512), dtype=np.float32)
         y = (rows - pith[1])[:, None]
-        radius = np.hypot(x[None, :], y).astype(np.float32)
-        angle = ((np.arctan2(y, x[None, :]) - angles[0]) * scale).astype(np.float32)
+        direction = np.arctan2(y, x[None, :])
+        radius = (np.hypot(x[None, :], y) / _shape(direction)).astype(np.float32)
+        angle = ((direction - angles[0]) * scale).astype(np.float32)
         shade = _polar_lookup(dark, radius, angle, cv2.INTER_LINEAR)
         kind = _polar_lookup(bark, radius, angle, cv2.INTER_NEAREST)
         shade = np.clip(shade + 0.05 * stain[top : top + len(rows)], 0, 1.15)[..., None]

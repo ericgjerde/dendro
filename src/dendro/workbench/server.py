@@ -40,7 +40,7 @@ from .charts import Line, line_chart, offset_chart, probability_chart, support_c
 from .compare import compare_series
 from .contract import complete_result
 from .errors import NotFound, ScanUnavailable, WorkbenchError
-from .exports import confirmed_year, widths_csv, widths_tucson
+from .exports import confirmed_years, widths_csv, widths_tucson
 from .jobs import Jobs
 from .project import Project, check_number, check_years
 from .references import describe_references
@@ -506,8 +506,8 @@ class Workbench:
         sample_id, kind = call.names[0], call.json().get("kind")
         session, _ = self.project.load_sample(sample_id)
         description = describe_sample(session, self.project.load_dating(sample_id))
-        dating = description["dating"]
         series = sample_series(session)
+        years = confirmed_years(description["dating"], series, description["comparisons"])
         folder = self.project.folder / "measurements"
         if kind == "session":
             return {"files": [self._write(folder / f"{sample_id}.session.json", session_bytes(session))]}
@@ -536,16 +536,26 @@ class Workbench:
                 "files": [
                     self._write(
                         folder / f"{sample_id}-{item.key}.csv",
-                        widths_csv(item, confirmed_year(dating, item)).encode(),
+                        widths_csv(item, years.get(item.key)).encode(),
                     )
                     for item in series
                 ]
             }
         if kind == "tucson":
-            dated = [(item, confirmed_year(dating, item)) for item in series]
-            suffix = "" if all(year is not None for _, year in dated) else "-ring-numbers"
-            data = widths_tucson(sample_id, dated).encode("ascii")
-            return {"files": [self._write(folder / f"{sample_id}{suffix}.rwl", data)]}
+            # Calendar years and ring numbers never share a file.
+            groups = {
+                "": [(item, years[item.key]) for item in series if item.key in years],
+                "-ring-numbers": [(item, None) for item in series if item.key not in years],
+            }
+            return {
+                "files": [
+                    self._write(
+                        folder / f"{sample_id}{suffix}.rwl", widths_tucson(sample_id, group).encode("ascii")
+                    )
+                    for suffix, group in groups.items()
+                    if group
+                ]
+            }
         raise WorkbenchError("This file type is not known.")
 
     def _write(self, path: Path, data: bytes) -> dict[str, Any]:
