@@ -33,7 +33,7 @@ export const ringsStep = {
     bench.band = { ...range, path: path.id, text: from === to ? `Ring ${from}` : `Rings ${from} to ${to}`, why: query.get("why") };
     bench.pickPath(path.id);
     // The strip has its size after the next layout.
-    requestAnimationFrame(() => requestAnimationFrame(() => bench.stripView.revealRange(range.start, range.end)));
+    requestAnimationFrame(() => requestAnimationFrame(() => bench.showRange(range.start, range.end)));
   },
 
   state({ store }) {
@@ -114,7 +114,7 @@ function asked({ bench }) {
     h("p", {}, h("strong", {}, `${band.text} of path ${bench.path.name}`)),
     band.why && h("p", {}, band.why),
     h("div", { class: "row" },
-      button("Show these rings", () => bench.stripView.revealRange(band.start, band.end)),
+      button("Show these rings", () => bench.showRange(band.start, band.end)),
       button("Done", () => {
         bench.band = null;
         bench.refresh();

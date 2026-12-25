@@ -449,8 +449,18 @@ export class Bench extends EventTarget {
   /** Two more rings on both sides show the wood beside the part. */
   showPart({ start, end, rings }) {
     this.selection = null;
-    this.stripView.revealRange(start, end, (2 * (end - start)) / rings);
+    this.showRange(start, end, (2 * (end - start)) / rings);
     this.refresh();
+  }
+
+  /** Show a range of the path on the strip. When the scan is zoomed in, it follows. */
+  showRange(start, end, room) {
+    this.stripView.revealRange(start, end, room);
+    // The start comes last, so that it is in view also when the range is longer than the view.
+    for (const position of [end, start]) {
+      const place = model.pointAt(this.path.points, position);
+      this.scanView.reveal(place.x, place.y);
+    }
   }
 
   addMark(position) {
