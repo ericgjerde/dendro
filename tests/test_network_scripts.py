@@ -215,8 +215,12 @@ def test_contested_dates_need_evidence_from_the_archive_itself():
     claims[3] = ("A", "recommended", 1901, 1899, 0.999, 0.999)
     claims[5] = ("A", "recommended", 1899, 1897, 0.999, 0.999)  # a plain error of the engine
     assert study.contested([site], rows(*claims)) == {("A", "S3"): -2}
-    shifted = [("A", "recommended", 1899, 1898, 0.999, 0.999)] * 5 + claims[:1]
-    assert study.contested([site], rows(*shifted)) == {("A", None): -1}
+    # All trees filed one year early: the audit finds the site, also without a claim.
+    early = {name: (first - 1, widths) for name, (first, widths) in series.items() if name != "S3"}
+    undated = rows(("A", "undated", 1899, 1898, 0.4, 0.4))
+    doubts = study.contested([study.Site("A", "Name", "TSCA", *PLACE, early)], undated)
+    assert doubts == {("A", None): 1}
+    assert study.without(undated, doubts).empty
 
 
 def test_the_sealed_sites_open_only_under_the_frozen_protocol(tmp_path, monkeypatch):

@@ -467,28 +467,39 @@ def wrong_claims(rows: pd.DataFrame) -> pd.DataFrame:
 def contested(sites: list[Site], rows: pd.DataFrame) -> dict[tuple[str, str | None], int]:
     """Archive dates that the archive itself makes doubtful, with the years they are off.
 
-    A site is contested if at least three of its whole series, and two thirds of
-    those with a recommended year, agree on one shift. A series is contested if
-    the other trees of its own site put it at the engine's year, without the
-    network, with a probability of 99 %.
+    A site is contested if the audit of the bank puts all its trees together at
+    another date with a probability of 99 %. A series is contested if the other
+    trees of its own site, without the network, put it at the year that the
+    engine claims, with the same probability.
     """
     out: dict[tuple[str, str | None], int] = {}
-    whole = rows[(rows.kind == "whole, archive") & (rows.status == "recommended")]
-    places = {site.id: site for site in sites}
-    for site, part in whole.groupby("site"):
+    claims = rows[rows.true_year.notna() & rows.status.isin(("recommended", "placed"))]
+    for site in sites:
+        options = (site.species, *site.place, site.series)
+        try:
+            whole = check_site(NetworkModel(_bank, ~_bank.related(site.name, *site.place)), *options)[0]
+        except ValueError:  # too short to check
+            continue
+        if whole.verdict == "misdated":
+            out[site.id, None] = whole.shift
+            continue
+        part = claims[claims.site == site.id]
         shifts = (part.year - part.true_year).astype(int)
-        common = int(shifts.mode().iloc[0])
-        if common and (shifts == common).sum() >= 3 and (shifts == common).mean() >= 2 / 3:
-            out[str(site), None] = common
-        elif shifts.any():
-            own = places[str(site)]
-            _, _, checks = check_site(_NoNetwork(), own.species, *own.place, own.series)
-            internal = {check.name: check for check in checks}
+        if shifts.any():
+            checks = {check.name: check for check in check_site(_NoNetwork(), *options)[2]}
             for name, shift in zip(part.series, shifts, strict=True):
-                check = internal.get(name)
+                check = checks.get(name)
                 if shift and check and check.verdict == "misdated" and check.shift == shift:
-                    out[str(site), str(name)] = int(shift)
+                    out[site.id, name] = int(shift)
     return out
+
+
+def without(rows: pd.DataFrame, doubts: dict) -> pd.DataFrame:
+    keep = [
+        (site, None) not in doubts and (site, name) not in doubts
+        for site, name in zip(rows.site, rows.series, strict=True)
+    ]
+    return rows[np.array(keep, dtype=bool)]
 
 
 class _NoNetwork:
@@ -536,14 +547,8 @@ def sealed(bank: ReferenceBank, jobs: int) -> dict:
         raise SystemExit
     _start(bank, sites)
     doubts = contested(sites, rows)
-    clean = [
-        (site, None) not in doubts and (site, name) not in doubts
-        for site, name in zip(rows.site, rows.series, strict=True)
-    ]
     dates = rows[rows.true_year.notna()]
-    save("sealed", rows)
-    save("sealed-buildings", groups)
-    return {
+    summary = {
         "sites": len(sites),
         "series": sum(len(site.series) for site in sites),
         "left_out": notes,
@@ -552,10 +557,14 @@ def sealed(bank: ReferenceBank, jobs: int) -> dict:
         "contested": [
             {"site": site, "series": name, "years": years} for (site, name), years in doubts.items()
         ],
-        "without_contested": summarize(rows[clean & rows.true_year.notna()]),
+        "without_contested": summarize(without(dates, doubts)),
         "buildings": by_kind(groups),
+        "buildings_without_contested": by_kind(without(groups, doubts)),
         "building_matches": by_kind(matches, summarize_matches),
     }
+    save("sealed", rows)
+    save("sealed-buildings", groups)
+    return summary
 
 
 def save(name: str, rows: pd.DataFrame) -> None:
