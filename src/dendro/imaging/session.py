@@ -63,6 +63,10 @@ class ScanMismatchError(SessionError):
     """A session belongs to a different scan."""
 
 
+class NewerSessionError(SessionError):
+    """A newer program wrote this session, so it must not be changed here."""
+
+
 # --------------------------------------------------------------------------
 # Files
 
@@ -388,7 +392,7 @@ def validate_session(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise SessionError("This file is not a Dendro session")
     version = _schema_version(payload)
     if version > SCHEMA_VERSION:
-        raise SessionError(
+        raise NewerSessionError(
             f"This session uses schema version {version}. This program reads up to version "
             f"{SCHEMA_VERSION}. Use a newer version of Dendro."
         )
@@ -532,6 +536,7 @@ def _clean_path(path: Mapping[str, Any], index: int, scan: Mapping[str, Any]) ->
         "name": _text(path.get("name") or path.get("id"), f"{where}.name", 40),
         "points": points,
         "direction_confirmed": _flag(path.get("direction_confirmed", False), f"{where}.direction_confirmed"),
+        "reviewed": _flag(path.get("reviewed", False), f"{where}.reviewed"),
         "boundaries": boundaries,
         "gaps": gaps,
         "sapwood_px": _optional(path.get("sapwood_px"), f"{where}.sapwood_px", low=0, high=limit),
@@ -592,6 +597,7 @@ def upgrade_session(payload: Mapping[str, Any], *, sample_id: str = "sample", na
             {
                 **new_path("a", "A", points),
                 "direction_confirmed": True,
+                "reviewed": old.is_finalized,
                 "boundaries": [
                     {
                         "position_px": min(max(length - distance, 0.0), length),

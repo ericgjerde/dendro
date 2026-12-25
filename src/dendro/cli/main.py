@@ -44,6 +44,7 @@ from ..validation.intake import (
     init_local_validation_suite,
     summarize_local_validation_suite,
 )
+from ..workbench.cli import workbench
 from .audit import audit_date
 from .coeval import date_coeval
 from .validation import validate_suite
@@ -976,6 +977,7 @@ def _json_dumps(payload: object) -> str:
 cli.add_command(audit_date)
 cli.add_command(date_coeval)
 cli.add_command(validate_suite)
+cli.add_command(workbench)
 
 
 def main():
