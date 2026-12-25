@@ -159,10 +159,8 @@ export class SamplePage {
 
   nextButton() {
     const next = STEPS[STEPS.indexOf(this.step) + 1];
-    return (
-      next &&
-      h("div", { class: "next" }, this.step.action?.(this.context), h("a", { class: "button", href: this.context.link(next.key) }, `Next: ${next.title}`))
-    );
+    const [href, text] = next ? [this.context.link(next.key), `Next: ${next.title}`] : ["#/", "All samples"];
+    return h("div", { class: "next" }, this.step.action?.(this.context), h("a", { class: "button", href }, text));
   }
 
   /** Build every changed part again, once for each picture on the screen. */
