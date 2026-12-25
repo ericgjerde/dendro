@@ -52,6 +52,17 @@ def test_a_ring_that_only_one_radius_shows_under_the_bark_is_not_confirmed():
     assert third.ring_count == "verified"
 
 
+def test_the_combined_series_covers_the_rings_of_all_radii():
+    first, second = radii(9, rings=150)
+    combined = combine_radii({"long": first[10:140], "short": second[60:]})
+    assert (combined.reference, combined.older_rings, combined.newer_rings) == ("long", 0, 10)
+    assert len(combined.widths) == 140
+    np.testing.assert_allclose(combined.widths[:50], first[10:60])
+    inner = combine_radii({"long": first[10:], "short": second[:120]})
+    assert (inner.older_rings, inner.newer_rings, len(inner.widths)) == (10, 0, 150)
+    assert radii_to_dict(inner)["older_rings"] == 10
+
+
 def test_unrelated_radii_do_not_match():
     first, _ = radii(3)
     _, second = radii(4)

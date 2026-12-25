@@ -238,6 +238,8 @@ def _different_ends(comparison: RadiusComparison) -> str:
 def radii_to_dict(combined: CombinedRadii) -> dict:
     return {
         "reference_radius": combined.reference,
+        "older_rings": combined.older_rings,
+        "newer_rings": combined.newer_rings,
         "ring_count": combined.ring_count,
         "rings": len(combined.widths),
         "comparisons": [

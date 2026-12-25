@@ -2,8 +2,8 @@
 
 A ring can be too narrow to see on one radius, and a crack or a false ring can
 add one. Two radii that agree rule most of these errors out. In the reference
-archive about one tree in 35 still has a ring that is absent on both of its
-cores, so agreement makes the count reliable and does not make it certain.
+archive 1.7 % of such pairs with 100 rings still lack a ring, because it is
+absent on both cores. So agreement makes the count reliable, not certain.
 """
 
 from __future__ import annotations
@@ -61,6 +61,8 @@ class CombinedRadii:
     ring_count: str
     reference: str
     comparisons: list[RadiusComparison]
+    older_rings: int = 0  # rings before the first ring of the reference radius
+    newer_rings: int = 0  # rings after its last ring
 
 
 def compare_radii(
@@ -183,7 +185,8 @@ def combine_radii(radii: Mapping[str, np.ndarray]) -> CombinedRadii:
     widths[(counts == 0) & absent.any(axis=0)] = 0.0
     ends = [0, *(item.offset for item in usable)]
     agree = all(item.status == "agree" for item in comparisons) and ends.count(max(ends)) > 1
-    return CombinedRadii(widths, "verified" if agree else "reviewed", reference, comparisons)
+    ring_count = "verified" if agree else "reviewed"
+    return CombinedRadii(widths, ring_count, reference, comparisons, -first, last - len(base) + 1)
 
 
 def _place(row, absent, widths, positions) -> None:
