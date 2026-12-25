@@ -48,6 +48,7 @@ uv run python scripts/validate_network.py buildings   # simulated groups of timb
 uv run python scripts/validate_network.py stress      # wrong species, place, direction or ring count
 uv run python scripts/validate_network.py distance    # New England pieces without references nearby
 uv run python scripts/validate_network.py elsewhere   # wood from other parts of the world
+uv run python scripts/validate_network.py classic     # both engines on the same samples and sites
 ```
 
 Those results can be too good, because the same data shaped the engine. The blind test uses 36 families of sites that nobody had looked at. [Its rules](blind-test.md) were fixed before the first of these files was opened.

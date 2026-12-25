@@ -2,6 +2,7 @@
 
 import hashlib
 from dataclasses import replace
+from types import SimpleNamespace
 
 import build_network_bank as build
 import numpy as np
@@ -371,6 +372,35 @@ def test_the_summary_counts_every_wrong_claim():
     # Each status counts alone. Good claims of an exact year must not hide bad ones of a placement.
     assert (near["claims"], near["wrong"]) == (2, 1)
     assert summary["range_covers"] == pytest.approx(3 / 5)
+
+
+def test_both_engines_answer_the_same_questions(monkeypatch):
+    world = World(seed=5)
+    codes = ["CT001", *(f"XX{number:03d}" for number in range(1, 10))]
+    sites = [replace(site, site_id=code) for site, code in zip(world.bank.sites, codes, strict=True)]
+    bank = ReferenceBank(sites, world.bank.index, world.bank.depth, world.bank.coherence)
+    site = study.Site("HF409", "Plot", "TSCA", *PLACE, {"NRP1001e": (1853, world.tree(2013, 161))})
+    monkeypatch.setattr(study, "external_sites", lambda: [site])
+    used = []
+
+    def run(sites, cases, references, jobs):
+        used.append([item.site_id for item in references.sites])
+        study._start(references, sites)
+        return study.framed(study.score((site, cases, 0.0)))
+
+    monkeypatch.setattr(study, "run", run)
+    rows, summary = study.study_classic(SimpleNamespace(every=1, jobs=1), bank)
+    assert used == [["CT001"], codes]
+    old, few, all_sites = summary
+    assert (old, few, all_sites) == (
+        "classic engine, 151 sites",
+        "network engine, 1 sites",
+        "network engine, 10 sites",
+    )
+    pair = rows[rows.series == "NRP1001e"].set_index("kind")
+    assert set(pair.true_year) == {2013} and set(pair.index) == set(summary)
+    assert (pair.year[old], pair.status[old]) == (1970, "candidate")
+    assert summary[old]["recommended"]["expected_wrong"] is None
 
 
 def test_the_bound_is_the_exact_binomial_one():

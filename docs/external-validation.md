@@ -49,7 +49,7 @@ uv sync --locked --extra dev
 source .venv/bin/activate
 python scripts/validate_external.py --fetch --workers 5 --export-samples
 out=data/local_validation/external-v1
-dendro date "$out/samples/sample-8edee61721a5b504.csv" \
+dendro date-classic "$out/samples/sample-8edee61721a5b504.csv" \
   --species QUSP --era-start 1500 --era-end 2050 --json
 ```
 

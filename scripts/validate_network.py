@@ -7,6 +7,7 @@
   stress     external measurements with a wrong or incomplete description
   distance   New England pieces without references nearby
   elsewhere  wood from other parts of the world
+  classic    the external measurements with the sites of the classic engine, next to its results
 
 Every sample is dated without the references of its own site, of sites with the
 same name, of sites within 15 km and of sites that hold some of the same trees.
@@ -577,7 +578,9 @@ def summarize(rows: pd.DataFrame, unit: str = "site") -> dict:
             "claims": len(made),
             "share": round(len(made) / len(rows), 4) if len(rows) else 0.0,
             "wrong": int(wrong.sum()),
-            "expected_wrong": round(float((1 - made[column].astype(float)).sum()), 2),
+            "expected_wrong": None  # the classic engine states no probability
+            if made[column].isna().any()
+            else round(float((1 - made[column].astype(float)).sum()), 2),
             "right_at_least": lower_bound(len(made) - int(wrong.sum()), len(made)),
             f"by_{unit}": {
                 "claims": int(units),
@@ -621,7 +624,8 @@ def table(kinds: dict) -> str:
     ]
     for kind, row in kinds.items():
         claims = "".join(
-            f"{part['claims']:8d} {part['share']:6.1%} {part['wrong']:3d} ({part['expected_wrong']:.1f})   "
+            f"{part['claims']:8d} {part['share']:6.1%} {part['wrong']:3d} "
+            f"({'–' if part['expected_wrong'] is None else format(part['expected_wrong'], '.1f')})   "
             for part in (row["recommended"], row["placed"])
         )
         broken = (
@@ -729,6 +733,27 @@ def study_external(args, bank) -> tuple[pd.DataFrame, dict]:
 def study_stress(args, bank) -> tuple[pd.DataFrame, dict]:
     sites = [replace(s, series=dict(list(s.series.items())[:: args.every])) for s in external_sites()]
     rows = run(sites, stress_cases, bank, args.jobs)
+    return rows, grouped(rows)
+
+
+def study_classic(args, bank) -> tuple[pd.DataFrame, dict]:
+    """Both engines on the same samples, with references from the same sites."""
+    masters = json.loads((STUDY / "reference-v2.json").read_bytes())["entries"]
+    codes = {entry["site_id"] for entry in masters}
+    same = bank.subset(np.array([site.site_id in codes for site in bank.sites]))
+    sites = external_sites()[:: args.every]
+    parts = {f"network engine, {len(same)} sites": same, f"network engine, {len(bank)} sites": bank}
+    rows = []
+    for kind, references in parts.items():
+        found = run(sites, whole_cases, references, args.jobs)
+        rows.append(found[found.kind == "whole, archive"].assign(kind=kind))
+    frame = pd.read_csv(ROOT / "docs/validation/external-v2/predictions.csv")
+    names = {"study": "site", "length": "rings", "expected": "true_year", "known_year": "year"}
+    old = frame.rename(columns=names)[["site", "series", "species", "rings", "true_year", "year"]]
+    old["status"] = frame.known_status.where(frame.known_status == "recommended", "candidate")
+    old = old[old.site.isin([site.id for site in sites])].to_dict("records")
+    rows.insert(0, framed(old).assign(kind=f"classic engine, {len(codes)} sites"))
+    rows = pd.concat(rows, ignore_index=True)
     return rows, grouped(rows)
 
 
