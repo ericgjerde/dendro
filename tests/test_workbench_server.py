@@ -875,7 +875,8 @@ def test_references_are_described(house, engine):
     assert (described["count"], described["version"], described["problem"]) == (len(bank.sites), bank.version, "")
     assert described["first_year"] == min(site.first_year for site in bank.sites)
     assert described["file"] == str(engine.bank_file)
-    assert {"value": "TSCA", "name": "Eastern hemlock", "count": 6} in described["wood"][0]["choices"]
+    hemlocks = sum(site.species == "TSCA" for site in bank.sites)
+    assert {"value": "TSCA", "name": "Eastern hemlock", "count": hemlocks} in described["wood"][0]["choices"]
 
 
 def test_charts_are_drawn_for_a_dated_sample(house, blank_scan):

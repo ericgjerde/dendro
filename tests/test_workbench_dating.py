@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 
 import numpy as np
 import pytest
@@ -304,8 +305,10 @@ def test_wood_choices_follow_the_references(engine):
     groups = {group["title"]: group["choices"] for group in engine.describe()["wood"]}
     known = {item["value"]: item["count"] for item in groups["The species is known"]}
     types = {item["value"]: item["count"] for item in groups["Only the type of wood is known"]}
-    assert known == {"TSCA": 6, "PIST": 2, "QUAL": 2}
-    assert types == {"conifer": 8, "ring-porous": 2}  # No reference is maple, birch or beech.
+    sites = Counter(site.species for site in engine.model.bank.sites)
+    assert known == sites
+    # No reference is maple, birch or beech.
+    assert types == {"conifer": sites["TSCA"] + sites["PIST"], "ring-porous": sites["QUAL"]}
     assert engine.check_wood("conifer") == "conifer" and engine.check_wood("") is None
     with pytest.raises(WorkbenchError, match="no references for this kind of wood"):
         engine.check_wood("diffuse-porous")
