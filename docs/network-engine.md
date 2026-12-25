@@ -1,0 +1,66 @@
+# How the network engine dates a sample
+
+`dendro date` and `dendro date-building` compare a sample with several hundred dated sites at once. The result is a probability for every possible year. A date is reported only if its probability is at least 99 %.
+
+The [validation results](validation/network-1/README.md) show how often that claim holds. The [reference network](../data/network/README.md) page lists the sources of the references.
+
+## What a result means
+
+| Status | Claim | What to do |
+| --- | --- | --- |
+| ● `recommended` | The outermost measured ring grew in this exact year, with a probability of at least 99 %. | Count the last ten rings once more on the wood, unless two radii already agree. |
+| ◐ `placed` | The year is right within two years, with a probability of at least 99 %. A ring may be missing or counted twice. | Check the listed rings or measure a second radius. |
+| ○ `candidate` | One position is more likely than all others together. That is not a date. | Add a second radius, more timbers or a longer sample. |
+| – `undated` | The rings do not match the references well enough. | The same, or accept that this timber cannot be dated. |
+
+The year is always that of the **outermost measured ring**. It is the cutting year only if the bark edge is present. A building can be younger than its timber, and timber can be reused.
+
+## How it works
+
+**1. Signal.** Ring widths become a year-to-year signal in five steps: logarithm, removal of the growth trend with a 32-year spline, removal of persistence with an AR(1) model, equal variance along the series, and compression of extreme values. References and samples pass through the same code ([`series.py`](../src/dendro/dating/series.py)).
+
+**2. Expected signal.** Sites share more of their signal when they are close to each other and have related species. The covariance between two sites is `B[species, species] × exp(−(distance / 700 km)^0.8)`. `B` comes from the references themselves. Kriging then predicts, for each year, the signal at the place and species of the sample. It also gives the share of the variance that it can explain. Years with many close references count more than years with few distant ones ([`model.py`](../src/dendro/dating/model.py)).
+
+**3. Alignment.** A person or a detector can miss a ring or count one twice. Each ring before that error then has the wrong year. A hidden Markov model sums over all such errors, for each possible year of the last ring. Missing rings are more likely in years with poor growth, and they come in runs. Both rates come from 2.3 million archive rings ([`alignment.py`](../src/dendro/dating/alignment.py)).
+
+**4. Probability.** Before the comparison, the chance that the sample cannot be dated at all is set to 50 %. The other half is spread evenly over the searched years, and 2 % of it covers years outside the search. Bayes' rule combines this with the evidence. If the rings fit a year outside your search much better, the result says so ([`single.py`](../src/dendro/dating/single.py)).
+
+**5. Several timbers.** Timbers of one building usually grew near each other. A dated timber therefore sharpens the expected signal for the next one. The engine tries many combinations and keeps the best ones. Each timber can stay undated, so a board from another region does not disturb the rest ([`building.py`](../src/dendro/dating/building.py)).
+
+## The ring count decides the exact year
+
+The engine can place a sample and still not know whether you counted each ring once. `--ring-count` states how far the count can be trusted.
+
+| Value | Use it when | Chance of an error in the count that the engine assumes |
+| --- | --- | --- |
+| `verified` | two radii give the same count, or an expert has crossdated them | 3 % |
+| `reviewed` | one person counted one radius carefully (default) | 30 % |
+| `automatic` | nobody checked the detector's boundaries | 70 % |
+
+A wrong count in the inner rings leaves a trace, because the rings before the error no longer fit. A wrong count in the last ten rings or so leaves almost none. The date then moves by a year without a warning. Only a second look at the wood or a second radius can find it. `dendro compare-radii` compares two radii and shows where they differ.
+
+## Limits
+
+- **Region.** The references cover the northeastern US and eastern Canada, 1300 to 2025. Wood from elsewhere stays undated or, rarely, gets a weak candidate.
+- **Species.** Hemlock, white, bur and black oak and tulip poplar work best: about 4 of 10 test samples get a date alone. Red spruce, red oak and chestnut oak reach 2 to 3 of 10. White pine, red pine, white cedar and sugar maple reach about 1 of 10. White and black spruce, balsam fir, beech, black ash, hickory and bald cypress almost never get a date alone.
+- **Length.** Alone, about 1 of 16 samples with 50 to 64 rings gets a date, 1 of 4 with 80 to 99 rings, 4 of 10 with 100 to 129 rings and 7 of 10 with 170 rings or more. More timbers from the same building help more than anything else.
+- **Description.** A wrong place or a wrong species of the same kind of wood costs evidence but seldom gives a wrong date. If you do not know them, leave them out.
+- **The archive.** A date can only be as good as the dates of the references. Every site was compared with the others, and [the errors found](archive-errors.md) were corrected or left out.
+
+## Settings
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Spline | 32 years, 50 % variance | the usual choice for crossdating |
+| Distance function | 700 km, power 0.8 | fitted to the references; 400 or 900 km change the share of right years by less than one percentage point |
+| References per year | the 60 most informative | 40 or 120 give the same results |
+| How closely a tree follows its site | average over correlations from 0.30 to 0.84 | the spread among the archive trees |
+| Rings that follow a local disturbance | 10 % | gives the most honest probabilities among 2, 5 and 10 % |
+| Years between the fellings of one building | 45 % within 25 years, 35 % within 75 years, 20 % any time | assumption |
+| Chance that a sample cannot be dated | 50 % | assumption |
+
+These values were chosen with open sites. The blind test used other sites and a frozen engine.
+
+## The classic engine
+
+`dendro date-classic` keeps the earlier method: it compares the sample with one site chronology at a time and reports the best correlation. The earlier documents in this directory describe it. Use it to repeat those results or to compare two independent methods.
