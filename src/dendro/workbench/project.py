@@ -84,8 +84,29 @@ class Project:
             raise WorkbenchError(
                 f"This project uses format version {version}. Use a newer version of Dendro to open it."
             )
-        data["scans"] = [entry for entry in data["scans"] if _valid_scan_entry(entry)]
+        self._repair(data)
         return data
+
+    def _repair(self, data: dict[str, Any]) -> None:
+        """Replace settings and scans that the pages cannot use, and say so. A person can edit this file."""
+        for key, title, check, usual in (
+            ("name", "project name", _project_name, self._usual_name()),
+            ("place", "place", _project_place, DEFAULT_PLACE),
+            ("years", "possible years", _project_years, DEFAULT_YEARS),
+        ):
+            try:
+                data[key] = check(data.get(key))
+            except WorkbenchError:
+                data[key] = check(usual)
+                self.notices.append(
+                    f"The {title} in project.json could not be used. The usual value is in its place. "
+                    "Check the project settings."
+                )
+        scans = [entry for entry in data["scans"] if _valid_scan_entry(entry)]
+        if lost := len(data["scans"]) - len(scans):
+            entries = "One scan" if lost == 1 else f"{lost} scans"
+            self.notices.append(f"{entries} in project.json could not be read. Add the same files again.")
+        data["scans"] = scans
 
     def _start_list(self) -> dict[str, Any]:
         """Write a new project.json. It lists the scans that existing samples need."""
@@ -93,7 +114,7 @@ class Project:
             "format": PROJECT_FORMAT,
             "schema_version": PROJECT_SCHEMA_VERSION,
             "software": sessions.SOFTWARE,
-            "name": self.folder.name,
+            "name": self._usual_name(),
             "created_at": utc_now(),
             "place": dict(DEFAULT_PLACE),
             "years": dict(DEFAULT_YEARS),
@@ -108,6 +129,9 @@ class Project:
                     continue
         return self._data
 
+    def _usual_name(self) -> str:
+        return self.folder.name.strip()[:120].strip() or "Project"
+
     def _write(self, data: Mapping[str, Any]) -> None:
         sessions.atomic_write_json(self._file, data)
 
@@ -117,20 +141,10 @@ class Project:
             return {key: self._data.get(key) for key in ("name", "place", "years")}
 
     def update_settings(self, values: Mapping[str, Any]) -> dict[str, Any]:
-        place, years = values.get("place"), values.get("years")
-        if not isinstance(place, Mapping) or not isinstance(years, Mapping):
-            raise WorkbenchError("The project settings are incomplete.")
-        latitude, longitude = place.get("latitude"), place.get("longitude")
-        if (latitude is None) != (longitude is None):
-            raise WorkbenchError("Enter both latitude and longitude, or leave both empty.")
         clean = {
-            "name": _text(values.get("name"), "The project name", 120, required=True),
-            "place": {
-                "name": _text(place.get("name"), "The place name", 120),
-                "latitude": check_number(latitude, "The latitude", -90, 90, optional=True),
-                "longitude": check_number(longitude, "The longitude", -180, 180, optional=True),
-            },
-            "years": check_years(years.get("from"), years.get("to")),
+            "name": _project_name(values.get("name")),
+            "place": _project_place(values.get("place")),
+            "years": _project_years(values.get("years")),
         }
         with self._lock:
             self._data = {**self._data, **clean}
@@ -598,6 +612,29 @@ def check_years(earliest: Any, latest: Any) -> dict[str, int]:
     return {"from": int(first), "to": int(last)}
 
 
+def _project_name(value: Any) -> str:
+    return _text(value, "The project name", 120, required=True)
+
+
+def _project_place(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise WorkbenchError("The project settings are incomplete.")
+    latitude, longitude = value.get("latitude"), value.get("longitude")
+    if (latitude is None) != (longitude is None):
+        raise WorkbenchError("Enter both latitude and longitude, or leave both empty.")
+    return {
+        "name": _text(value.get("name"), "The place name", 120),
+        "latitude": check_number(latitude, "The latitude", -90, 90, optional=True),
+        "longitude": check_number(longitude, "The longitude", -180, 180, optional=True),
+    }
+
+
+def _project_years(value: Any) -> dict[str, int]:
+    if not isinstance(value, Mapping):
+        raise WorkbenchError("The project settings are incomplete.")
+    return check_years(value.get("from"), value.get("to"))
+
+
 def safe_file_name(name: str) -> str:
     """Turn an uploaded name into one plain file name."""
     name = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name))[-1])
@@ -673,6 +710,8 @@ def _valid_scan_entry(entry: Any) -> bool:
         and isinstance(entry.get("sha256"), str)
         and entry["sha256"].startswith(entry["id"])
         and isinstance(entry.get("path"), str)
+        and isinstance(entry.get("file_name"), str)
         and isinstance(entry.get("linked"), bool)
         and all(isinstance(entry.get(key), int) for key in ("width", "height", "bits", "channels"))
+        and all(entry.get(key, "") is None or isinstance(entry.get(key), (int, float)) for key in ("dpi_x", "dpi_y"))
     )

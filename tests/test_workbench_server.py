@@ -24,7 +24,7 @@ from dendro.reference.measurements import load_measurement_values
 from dendro.workbench import dating
 from dendro.workbench.cli import RUN_FILE, _running_address
 from dendro.workbench.dating import DatingEngine
-from dendro.workbench.project import Project, safe_file_name
+from dendro.workbench.project import DEFAULT_PLACE, DEFAULT_YEARS, Project, safe_file_name
 from dendro.workbench.server import Workbench, WorkbenchServer
 
 from .dating_world import PLACE, World
@@ -638,6 +638,47 @@ def test_a_damaged_project_file_does_not_lose_samples(client, sample, tmp_path):
     assert project["samples"][0]["scan_available"]
     assert "could not be read" in project["notices"][0]
     assert len(list(client.folder.glob("project.damaged-*.json"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"years": None}, "The possible years in project.json could not be used."),
+        ({"years": {"from": "1600", "to": 1900}}, "The possible years in project.json could not be used."),
+        ({"place": {"name": "Barn", "latitude": 43.1}}, "The place in project.json could not be used."),
+        ({"place": None}, "The place in project.json could not be used."),
+        ({"name": 5}, "The project name in project.json could not be used."),
+    ],
+)
+def test_settings_that_were_changed_by_hand_are_checked(client, sample, change, message):
+    file = client.folder / "project.json"
+    settings = {"name": "Barn", "place": {"name": "Keene", "latitude": 42.9, "longitude": -72.3}, "years": {"from": 1700, "to": 1800}}
+    file.write_text(json.dumps({**json.loads(file.read_bytes()), **settings, **change}))
+    project = Project(client.folder)
+    usual = {"name": "house", "place": DEFAULT_PLACE, "years": DEFAULT_YEARS}
+    assert project.settings == {key: usual[key] if key in change else value for key, value in settings.items()}
+    (notice,) = project.notices
+    assert notice.startswith(message)
+    assert len(project.scans()) == 1
+
+
+def test_a_folder_with_a_very_long_name_can_be_a_project(tmp_path):
+    folder = tmp_path / ("Old house " * 20)
+    for _ in range(2):
+        project = Project(folder)
+        assert project.notices == [] and project.settings["name"] == ("Old house " * 12).strip()
+
+
+@pytest.mark.parametrize("key", ["file_name", "path", "sha256", "dpi_x"])
+def test_a_scan_that_cannot_be_read_from_the_project_file_is_named(client, sample, key):
+    file = client.folder / "project.json"
+    data = json.loads(file.read_bytes())
+    del data["scans"][0][key]
+    file.write_text(json.dumps(data))
+    project = Project(client.folder)
+    assert project.notices == ["One scan in project.json could not be read. Add the same files again."]
+    assert [item["path"] for item in project.unlisted_images()] == ["scans/beam.tif"]
+    assert project.add_unlisted("scans/beam.tif")["id"] == sample["scan"]["id"]
 
 
 def test_one_damaged_sample_does_not_hide_the_others(client, sample):
