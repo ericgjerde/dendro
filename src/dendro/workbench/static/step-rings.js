@@ -266,8 +266,8 @@ function checking({ bench }) {
       "div",
       { class: "row" },
       at >= 0 && button("Looks right", go(() => bench.accept()), { kind: "primary", symbol: "check", key: "Enter" }),
-      button(at < 0 ? onward : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N" }),
-      at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N" }),
+      button(at < 0 ? onward : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N", repeat: true }),
+      at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N", repeat: true }),
     ),
     whereRingsEnd(),
   );
@@ -368,7 +368,7 @@ function review({ bench, store }) {
         kind: places.length || path.reviewed || part?.last ? "" : "primary",
         key: "P",
       }),
-      part && !part.first && button("Back", () => bench.walkOn(-1), { key: "Shift+P" }),
+      part && !part.first && button("Back", () => bench.walkOn(-1), { key: "Shift+P", repeat: true }),
     ),
     part && h("p", { class: "note", role: "status" }, bench.stripView.rangeText(part.start, part.end)),
     check(

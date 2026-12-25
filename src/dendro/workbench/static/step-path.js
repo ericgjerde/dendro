@@ -84,7 +84,7 @@ function drawing({ bench }) {
       "div",
       { class: "row" },
       button("Finish the path", () => bench.finishPath(), { kind: "primary", disabled: count < 2, key: "Enter" }),
-      count > 0 && button("Remove the last point", drop),
+      count > 0 && button("Remove the last point", drop, { repeat: true }),
       button("Cancel", () => bench.setScanTool(null), { key: "Escape" }),
     ),
   ];

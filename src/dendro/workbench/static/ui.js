@@ -62,10 +62,25 @@ export function replace(node, ...children) {
 let count = 0;
 export const newId = (name) => `${name}-${++count}`;
 
-export function button(text, onclick, { kind = "", symbol = "", title, key, ...options } = {}) {
+const DOUBLE_CLICK = 400; // Milliseconds. A slower second click counts, whatever this computer calls a double click.
+let lastClick = 0;
+
+/**
+ * Leave out the second click of a double click. After the first one, the next thing often takes the same
+ * place: the second click would delete one more mark, pass over a part of the strip or skip a step.
+ * `repeat` lets it through, for a button that people click several times in a row.
+ */
+export const clickOnce = (act, repeat = false) => (event) => {
+  const second = event.detail > 1 && event.timeStamp - lastClick < DOUBLE_CLICK;
+  lastClick = event.timeStamp;
+  if (second && !repeat) event.preventDefault();
+  else act?.(event);
+};
+
+export function button(text, onclick, { kind = "", symbol = "", title, key, repeat = false, ...options } = {}) {
   return h(
     "button",
-    { type: "button", class: `button ${kind}`.trim(), onclick, title: key ? `${title ?? text} (${key})` : title, "aria-keyshortcuts": key, ...options },
+    { type: "button", class: `button ${kind}`.trim(), onclick: clickOnce(onclick, repeat), title: key ? `${title ?? text} (${key})` : title, "aria-keyshortcuts": key, ...options },
     symbol && icon(symbol),
     text && h("span", {}, text),
   );

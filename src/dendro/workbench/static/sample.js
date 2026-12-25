@@ -11,7 +11,7 @@ import { reportStep } from "./step-report.js";
 import { ringsStep } from "./step-rings.js";
 import { scaleStep } from "./step-scale.js";
 import { SampleStore } from "./store.js";
-import { badge, button, clearToast, complain, dialog, field, h, icon, iconButton, live, nameIn, notice, plural, replace, toast, when } from "./ui.js";
+import { badge, button, clearToast, clickOnce, complain, dialog, field, h, icon, iconButton, live, nameIn, notice, plural, replace, toast, when } from "./ui.js";
 
 const STEPS = [scaleStep, pathStep, ringsStep, edgeStep, compareStep, dateStep, reportStep];
 
@@ -160,7 +160,7 @@ export class SamplePage {
   nextButton() {
     const next = STEPS[STEPS.indexOf(this.step) + 1];
     const [href, text] = next ? [this.context.link(next.key), `Next: ${next.title}`] : ["#/", "All samples"];
-    return h("div", { class: "next" }, this.step.action?.(this.context), h("a", { class: "button", href }, text));
+    return h("div", { class: "next" }, this.step.action?.(this.context), h("a", { class: "button", href, onclick: clickOnce() }, text));
   }
 
   /** Build every changed part again, once for each picture on the screen. */
