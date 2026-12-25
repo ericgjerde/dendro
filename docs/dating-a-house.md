@@ -11,7 +11,7 @@ Which timbers you choose decides the result more than anything that comes later.
 - **Take 10 to 20 timbers.** That is the usual number for one building, and some of them will not date [1]. If the house has an addition or a later roof, treat it as a second building.
 - **Look for the bark edge.** Only the last ring under the bark gives the cutting year. The outer surface is then smooth and round and shows no tool marks. It often has its own color, and sometimes the tunnels of bark beetles or bits of bark [2, 3]. Look at rafters, at joists and along the corners of hewn beams.
 - **Look for many rings.** Fewer than 50 rings are not enough, 80 to 100 are a fair minimum, and more are better [1, 2]. The size of a timber says little: a four-inch board can have more than 100 rings, and a 12-inch beam only 40 [2]. Count the rings at a cut end before you take a sample.
-- **Prefer hemlock, oak and pitch pine.** They date best. White pine, spruce and chestnut are harder [1].
+- **Prefer hemlock, oak and pitch pine.** They date best. White pine, spruce and chestnut are harder [1]. `dendro bank info --location 43.08,-72.43` shows how well the references fit each kind of wood at your place.
 - **Spread the samples over many trees.** Two boards of one log prove no more than one. The program names timbers that probably come from one tree, and it counts them once.
 - **Check that the timber is original.** Empty mortises, old nail holes without a purpose, or a joint that differs from its neighbors point to reuse [3]. Such a timber can still date well, but its year belongs to an older building.
 

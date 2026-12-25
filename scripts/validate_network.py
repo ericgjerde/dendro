@@ -766,7 +766,7 @@ def study_distance(args, bank) -> tuple[pd.DataFrame, dict]:
         for beyond in (15, 50, 100, 200, 400)
     ]
     rows = pd.concat(parts, ignore_index=True)
-    return rows, grouped(rows)
+    return rows, {**grouped(rows), "subgroups": subgroups(parts[0])}
 
 
 def study_elsewhere(args, bank) -> tuple[pd.DataFrame, dict]:

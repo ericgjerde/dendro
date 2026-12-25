@@ -152,6 +152,13 @@ def test_bank_commands(world, tmp_path):
     near = json.loads(run("bank", "info", "--bank", tmp_path / "bank.npz", "-l", PLACE, "--json").output)
     distances = [site["distance_km"] for site in near["sites"]]
     assert distances == sorted(distances)
+    shares = {kind["name"]: kind["predicted"]["1700"] for kind in near["kinds"]}
+    assert shares.keys() == {"eastern hemlock", "eastern white pine", "white oak"}
+    assert min(shares.values()) > 0.5
+    far = json.loads(run("bank", "info", "--bank", tmp_path / "bank.npz", "-l", "20,-100", "--json").output)
+    assert max(kind["predicted"]["1700"] for kind in far["kinds"]) < 0.2
+    text = run("bank", "info", "--bank", tmp_path / "bank.npz", "-l", PLACE).output
+    assert "eastern hemlock" in text and "1700s" in text and "Nearest sites" in text
 
     site = {f"W{number:02d}": (1701, world.tree(1880, 180)) for number in range(6)}
     write_rwl(tmp_path / "own.rwl", site)

@@ -21,7 +21,7 @@ from ..dating import (
     default_bank,
 )
 from ..dating.alignment import RING_COUNT
-from ..dating.bank import distance_km
+from ..dating.bank import FIRST_YEAR, distance_km
 from ..dating.report import building_to_dict, describe_radii, percent, radii_to_dict, to_dict
 from ..dating.single import resolve_species
 from ..dating.species import species_codes, species_name
@@ -424,13 +424,31 @@ BANK_OPTION = click.option(
 )
 
 
+def _predicted(bank: ReferenceBank, location: tuple[float, float], codes: set[str]) -> list[dict]:
+    """The share of the common signal that the references predict for each kind of wood at a place."""
+    kinds = sorted(codes)
+    explained = NetworkModel(bank).predict([(code, *location) for code in kinds]).explained
+    rows = []
+    for code, share in zip(kinds, explained, strict=True):
+        centuries = {
+            str(year): round(float(share[year - FIRST_YEAR :][:100].mean()), 2)
+            for year in (1600, 1700, 1800, 1900)
+        }
+        rows.append({"species": code, "name": species_name(code), "predicted": centuries})
+    return sorted(rows, key=lambda row: -sum(row["predicted"].values()))
+
+
 @bank_group.command("info")
 @BANK_OPTION
 @SPECIES
 @LOCATION
 @click.option("--json", "json_output", is_flag=True, help="Print the list as JSON.")
 def bank_info(bank_path, species, location, json_output):
-    """List species and sites. With --location, show the nearest sites first."""
+    """List species and sites.
+
+    With --location, show how well the references fit each kind of wood from
+    there, and the nearest sites. Use it to choose which timbers to sample.
+    """
     try:
         bank = _bank(bank_path)
         wanted = set(resolve_species(_codes(species), bank)[0]) if species else set()
@@ -441,6 +459,7 @@ def bank_info(bank_path, species, location, json_output):
     if location:
         away = {site.site_id: float(distance_km(site.latitude, site.longitude, *location)) for site in sites}
         sites.sort(key=lambda site: away[site.site_id])
+    kinds = _predicted(bank, location, wanted or set(bank.species)) if location else []
     if json_output:
         fields = (
             "site_id",
@@ -460,7 +479,7 @@ def bank_info(bank_path, species, location, json_output):
         ]
         click.echo(
             json.dumps(
-                {"version": bank.version, "fingerprint": bank.fingerprint, "sites": rows},
+                {"version": bank.version, "fingerprint": bank.fingerprint, "kinds": kinds, "sites": rows},
                 indent=2,
                 ensure_ascii=False,
             )
@@ -478,6 +497,18 @@ def bank_info(bank_path, species, location, json_output):
             name = species_name(codes[index])
             click.echo(f"  {codes[index]}  {counts[index]:3d} sites, {first}–{last}  {name}")
         return
+    if kinds:
+        click.echo("\nHow much of the common growth signal the references predict at this place:\n")
+        click.echo(f"  {'':34}" + "".join(f"{year}s".rjust(8) for year in kinds[0]["predicted"]))
+        for kind in kinds:
+            shares = "".join(
+                f"{share:.0%}".replace("%", " %").rjust(8) for share in kind["predicted"].values()
+            )
+            click.echo(f"  {kind['species']}  {kind['name']:28}{shares}")
+        click.echo(
+            "\nWith 60 % or more, over half of the timbers with 100 rings get a date alone."
+            "\nWith less than 30 %, almost none does.\n\nNearest sites:\n"
+        )
     for site in sites[:25]:
         distance = f"{away[site.site_id]:5.0f} km  " if location else ""
         mark = "" if site.confirmed else "  (dates not confirmed by other sites)"
