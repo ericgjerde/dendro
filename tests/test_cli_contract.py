@@ -30,7 +30,7 @@ def test_date_json_contract(runner: CliRunner, known_sample_csv: Path, known_sam
     result = runner.invoke(
         cli,
         [
-            "date",
+            "date-classic",
             str(known_sample_csv),
             "--reference",
             str(REF_DIR),
@@ -65,7 +65,7 @@ def test_date_normalizes_state_filters(runner: CliRunner, known_sample_csv: Path
     result = runner.invoke(
         cli,
         [
-            "date",
+            "date-classic",
             str(known_sample_csv),
             "--reference",
             str(REF_DIR),
@@ -90,7 +90,7 @@ def test_cross_verify_requires_all_samples_to_be_comparable(runner: CliRunner, t
     result = runner.invoke(
         cli,
         [
-            "date",
+            "date-classic",
             str(FIXTURE_DIR / "known_samples" / "nh001_297031.csv"),
             str(short_sample),
             "--reference",
@@ -118,7 +118,7 @@ def test_multiple_inputs_are_all_reported_without_cross_verify(runner: CliRunner
     result = runner.invoke(
         cli,
         [
-            "date",
+            "date-classic",
             str(FIXTURE_DIR / "known_samples" / "nh001_297031.csv"),
             str(short_sample),
             "--reference",
@@ -140,19 +140,19 @@ def test_multiple_inputs_are_all_reported_without_cross_verify(runner: CliRunner
 
 
 def test_cross_verify_rejects_a_single_measurement(runner: CliRunner, known_sample_csv: Path):
-    result = runner.invoke(cli, ["date", str(known_sample_csv), "--cross-verify"])
+    result = runner.invoke(cli, ["date-classic", str(known_sample_csv), "--cross-verify"])
     assert result.exit_code != 0
     assert "requires at least two" in result.output
 
 
 def test_date_rejects_unknown_material_and_conflicting_filters(runner: CliRunner, known_sample_csv: Path):
-    unknown = runner.invoke(cli, ["date", str(known_sample_csv), "--material-group", "hemlook"])
+    unknown = runner.invoke(cli, ["date-classic", str(known_sample_csv), "--material-group", "hemlook"])
     assert unknown.exit_code != 0
     assert "Unknown material group" in unknown.output
 
     conflict = runner.invoke(
         cli,
-        ["date", str(known_sample_csv), "--material-group", "hemlock", "--species", "TSCA"],
+        ["date-classic", str(known_sample_csv), "--material-group", "hemlock", "--species", "TSCA"],
     )
     assert conflict.exit_code != 0
     assert "cannot be combined" in conflict.output

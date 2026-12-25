@@ -46,6 +46,7 @@ from ..validation.intake import (
 )
 from .audit import audit_date
 from .coeval import date_coeval
+from .dating import bank_group, compare_radii_command, date, date_building_command
 from .validation import validate_suite
 
 DEFAULT_DATA_DIR = Path.cwd() / "data"
@@ -59,11 +60,11 @@ SAMPLE_ORIGIN_CHOICES = click.Choice(list(SAMPLE_ORIGINS), case_sensitive=False)
 @click.version_option(version=__version__)
 def cli():
     """
-    Assisted Northeast dendrochronology CLI.
+    Date timbers from northeastern North America by their tree rings.
 
-    This tool ranks plausible outer-ring calendar-year alignments against ITRDB
-    references. It recommends a candidate only when the current policy gates are
-    cleared; otherwise results remain ranked or inconclusive.
+    Measure a scan with measure, date single samples with date, and all timbers
+    of one building with date-building. A year is reported as a date only if its
+    probability is at least 99 %.
     """
 
 
@@ -179,7 +180,7 @@ def measure(image: str, dpi: int, output: str | None, session_output: str | None
             click.echo(f"  - {warning}")
 
 
-@cli.command()
+@cli.command("date-classic")
 @click.argument("measurements", type=click.Path(exists=True), nargs=-1, required=True)
 @click.option("--reference", "-r", type=click.Path(exists=True), default=None, help="Reference directory.")
 @click.option("--era-start", type=int, default=None, help="Earliest plausible outer-ring year.")
@@ -204,7 +205,7 @@ def measure(image: str, dpi: int, output: str | None, session_output: str | None
 @click.option("--top", "-n", type=int, default=10, help="Maximum ranked candidates to return.")
 @click.option("--plot", is_flag=True, default=False, help="Save diagnostic plots alongside the JSON report.")
 @click.option("--cross-verify", is_flag=True, default=False, help="Aggregate multiple sample reports.")
-def date(
+def date_classic(
     measurements: tuple[str, ...],
     reference: str | None,
     era_start: int | None,
@@ -226,7 +227,7 @@ def date(
     plot: bool,
     cross_verify: bool,
 ):
-    """Rank candidate outer-ring calendar years against Northeast references."""
+    """Rank years with the earlier method, against downloaded reference files."""
     if cross_verify and len(measurements) < 2:
         raise click.UsageError("--cross-verify requires at least two measurement inputs.")
     if (era_start is None) != (era_end is None):
@@ -973,6 +974,10 @@ def _json_dumps(payload: object) -> str:
     return json.dumps(_json_safe(payload), indent=2, allow_nan=False)
 
 
+cli.add_command(date)
+cli.add_command(date_building_command)
+cli.add_command(compare_radii_command)
+cli.add_command(bank_group)
 cli.add_command(audit_date)
 cli.add_command(date_coeval)
 cli.add_command(validate_suite)

@@ -1,0 +1,194 @@
+"""Dating one series: right dates, honest doubts and clear errors."""
+
+import json
+
+import numpy as np
+import pytest
+
+from dendro.dating import NetworkModel, ReferenceBank, date_series
+from dendro.dating.report import to_dict
+from dendro.dating.series import standardize_widths
+from dendro.dating.single import classify
+from tests.dating_world import PLACE, World
+
+
+@pytest.fixture(scope="module")
+def world():
+    return World()
+
+
+@pytest.fixture(scope="module")
+def model(world):
+    return NetworkModel(world.bank)
+
+
+def test_dates_a_clear_sample(world, model):
+    result = date_series(
+        world.tree(1789, 140),
+        model=model,
+        species="TSCA",
+        location=PLACE,
+        ring_count="verified",
+        bark_edge=True,
+    )
+    assert (result.status, result.outer_ring_year) == ("recommended", 1789)
+    assert result.year_range == (1789, 1789)
+    assert result.ring_years[0] == 1789 - 139
+    assert result.evidence and result.evidence[0].t > 3
+    assert sum(item.weight for item in result.evidence) <= 1.0 + 1e-9
+
+
+def test_probabilities_are_complete(world, model):
+    result = date_series(world.tree(1700, 60, response=0.4), model=model, species="TSCA", location=PLACE)
+    total = result.posterior.sum() + result.undatable_probability + result.outside[1]
+    assert total == pytest.approx(1.0, abs=1e-9)
+    assert (result.posterior >= 0).all()
+    assert result.placement_probability >= result.probability
+
+
+def test_noise_is_not_dated(world, model):
+    rng = np.random.default_rng(5)
+    for _ in range(20):
+        noise = np.exp(0.3 * rng.normal(size=100))
+        assert date_series(noise, model=model, species="TSCA", location=PLACE).status in (
+            "undated",
+            "candidate",
+        )
+
+
+def test_a_lost_ring_is_located_and_lowers_the_claim(world, model):
+    widths = np.delete(world.tree(1850, 160), 100)
+    result = date_series(widths, model=model, species="TSCA", location=PLACE)
+    assert result.outer_ring_year == 1850
+    zones = [check for check in result.rings_to_check if check.kind == "missing"]
+    assert any(zone.from_ring - 3 <= 101 <= zone.to_ring + 3 for zone in zones)
+    assert result.ring_years[0] == 1850 - 159
+
+
+def test_an_unverified_count_blocks_the_exact_year(world, model):
+    widths = world.tree(1850, 160)
+    strict = date_series(widths, model=model, species="TSCA", location=PLACE, ring_count="verified")
+    loose = date_series(widths, model=model, species="TSCA", location=PLACE, ring_count="automatic")
+    assert loose.probability < strict.probability
+    assert loose.placement_probability > 0.99
+
+
+def test_reads_a_reversed_series(world, model):
+    widths = world.tree(1820, 150)[::-1]
+    result = date_series(widths, model=model, species="TSCA", location=PLACE, orientation="auto")
+    assert (result.orientation, result.outer_ring_year) == ("bark_to_pith", 1820)
+
+
+def test_a_year_outside_the_search_is_named_and_not_forced_inside(world, model):
+    widths = world.tree(1789, 140)
+    result = date_series(widths, model=model, species="TSCA", location=PLACE, year_range=(1800, 1900))
+    assert result.posterior[: 1800 - 1300].sum() == 0
+    assert result.status == "undated"
+    assert result.outside[0] == 1789 and result.outside[1] > 0.99
+    assert any("1789" in warning for warning in result.warnings)
+    assert "1789" in to_dict(result)["next_step"]
+
+
+def test_a_correct_range_changes_little(world, model):
+    widths = world.tree(1789, 90)
+    wide = date_series(widths, model=model, species="TSCA", location=PLACE)
+    narrow = date_series(widths, model=model, species="TSCA", location=PLACE, year_range=(1700, 1800))
+    assert narrow.outer_ring_year == wide.outer_ring_year == 1789
+    assert narrow.probability >= wide.probability - 0.01
+
+
+def test_unknown_species_and_place(world, model):
+    result = date_series(world.tree(1789, 150), model=model, ring_count="verified")
+    assert result.outer_ring_year == 1789
+    assert result.likely_species
+
+
+def test_species_without_references_uses_relatives(world, model):
+    result = date_series(world.tree(1789, 150), model=model, species="CADE", location=PLACE)
+    assert any("no CADE reference" in warning for warning in result.warnings)
+
+
+def test_a_known_gap_is_bridged(world, model):
+    widths = np.delete(world.tree(1840, 180), slice(80, 92))
+    result = date_series(widths, model=model, species="TSCA", location=PLACE, gaps={80: (5, 20)})
+    assert result.outer_ring_year == 1840
+    assert result.ring_years[0] == 1840 - 179
+
+
+def test_is_repeatable(world, model):
+    widths = world.tree(1789, 90)
+    first, second = (date_series(widths, model=model, species="TSCA", location=PLACE) for _ in range(2))
+    np.testing.assert_array_equal(first.posterior, second.posterior)
+
+
+@pytest.mark.parametrize(
+    ("widths", "message"),
+    [
+        (np.ones(100), "do not vary"),
+        (np.ones(10), "At least 20"),
+        (np.full(50, np.nan), "At least 20"),
+        (np.r_[np.ones(50), -1.0], "negative"),
+        (np.r_[np.ones(50), np.inf], "infinite"),
+        (np.ones((5, 20)), "one-dimensional"),
+    ],
+)
+def test_rejects_unusable_widths(model, widths, message):
+    with pytest.raises(ValueError, match=message):
+        date_series(widths, model=model, species="TSCA", location=PLACE)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"species": "hemlock?"},
+        {"location": (143.0, -72.0)},
+        {"ring_count": "perfect"},
+        {"orientation": "sideways"},
+        {"year_range": (1900, 1800)},
+        {"year_range": (2100, 2200)},
+    ],
+)
+def test_rejects_unusable_options(world, model, options):
+    with pytest.raises(ValueError):
+        date_series(world.tree(1789, 80), model=model, **{"species": "TSCA", "location": PLACE, **options})
+
+
+def test_statuses_follow_the_probabilities():
+    assert classify(0.99, 1.0) == "recommended"
+    assert classify(0.98, 0.99) == "placed"
+    assert classify(0.5, 0.6) == "candidate"
+    assert classify(0.2, 0.3) == "undated"
+
+
+@pytest.mark.parametrize("rings", [30, 80, 150])
+def test_report_is_valid_json(world, model, rings):
+    result = date_series(world.tree(1789, rings), model=model, species="TSCA", location=PLACE)
+    record = json.loads(json.dumps(to_dict(result), allow_nan=False))
+    assert record["status"] == result.status
+    assert record["summary"].endswith(".") or record["summary"].endswith(").")
+    assert record["best_candidate"]["outer_ring_year"] == record["outer_ring_year"]
+
+
+def test_zero_width_is_evidence_and_nan_is_not():
+    rng = np.random.default_rng(2)
+    widths = np.exp(0.3 * rng.normal(size=80))
+    absent, unknown = widths.copy(), widths.copy()
+    absent[40], unknown[40] = 0.0, np.nan
+    assert standardize_widths(absent)[40] < -1.5
+    assert np.isnan(standardize_widths(unknown)[40])
+
+
+def test_scale_does_not_matter():
+    widths = np.exp(0.3 * np.random.default_rng(3).normal(size=80))
+    np.testing.assert_allclose(standardize_widths(widths), standardize_widths(widths * 1000), atol=1e-9)
+
+
+def test_bank_survives_saving(world, tmp_path):
+    path = tmp_path / "bank.npz"
+    world.bank.save(path)
+    loaded = ReferenceBank.load(path)
+    assert loaded.fingerprint == world.bank.fingerprint
+    assert loaded.sites == world.bank.sites
+    (tmp_path / "broken.npz").write_bytes(b"not a bank")
+    with pytest.raises(ValueError, match="not a readable reference bank"):
+        ReferenceBank.load(tmp_path / "broken.npz")

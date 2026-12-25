@@ -57,7 +57,7 @@ def test_date_auto_material_embeds_material_inference(runner: CliRunner):
     result = runner.invoke(
         cli,
         [
-            "date",
+            "date-classic",
             str(FIXTURE_DIR / "bp7s_measurements.csv"),
             "--reference",
             str(REF_DIR),
@@ -89,7 +89,7 @@ def test_manual_chestnut_constraint_does_not_fall_back_to_another_species(runner
     result = runner.invoke(
         cli,
         [
-            "date",
+            "date-classic",
             str(FIXTURE_DIR / "bp7s_measurements.csv"),
             "--reference",
             str(REF_DIR),
