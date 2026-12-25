@@ -235,11 +235,15 @@ def test_expected_errors_are_compared_with_the_errors_that_were_made():
     assert V.expected_errors(rows) == {"stated_per_100": 9.0, "found_per_100": 12.0, "rank_correlation": 1.0}
     for row, detected in zip(rows, (20, 20, 6), strict=True):
         row["detected"] = detected
-    table = V.radii_by_stated_errors(rows)
+    table = V.radii_by_stated_errors(rows, V.STATED_SHARES, per_boundary=True)
     assert [(t["from"], t["to"], t["radii"]) for t in table] == [(0.0, 0.05, 1), (0.05, 0.1, 1), (0.4, 0.7, 1)]
     assert [t["found_per_100"] for t in table] == [0.0, 10.0, 40.0]
     assert [t["stated_per_100"] for t in table] == [0.0, 5.0, 35.0]
     assert [t["zero_errors"] for t in table] == [1.0, 0.0, 0.0]
+    table = V.radii_by_stated_errors(rows, V.STATED_COUNTS, per_boundary=False)
+    assert [(t["from"], t["to"], t["radii"], t["zero_errors"]) for t in table] == [
+        (0.0, 1.0, 1, 1.0), (1.0, 2.0, 1, 0.0), (2.0, 4.0, 1, 0.0),
+    ]
 
 
 def test_report_writes_tables(tmp_path, monkeypatch, capsys):

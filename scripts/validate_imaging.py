@@ -1326,7 +1326,8 @@ def _counts_part(job: tuple) -> dict:
 CONFIDENCE_BINS = (0.0, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98, 1.0)
 MISSED_BINS = (0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0)
 REVIEW_RISKS = (0.5, 0.3, 0.2, 0.1, 0.05, 0.02)
-STATED_SHARES = (0.0, 0.05, 0.1, 0.2, 0.4, 0.7)
+STATED_SHARES = (0.0, 0.05, 0.1, 0.2, 0.4, 0.7)  # expected errors per detected boundary
+STATED_COUNTS = (0.0, 1.0, 2.0, 4.0, 8.0, 16.0)  # expected errors on the whole path
 RATES = ("recall", "precision", "errors_per_100", "wide_errors_per_100", "zero_errors", "at_most_one")
 
 
@@ -1421,12 +1422,12 @@ def expected_errors(rows: list[dict]) -> dict:
     }
 
 
-def radii_by_stated_errors(rows: list[dict]) -> list[dict]:
-    """Group radii by the expected number of errors per detected boundary, and count the real errors."""
-    share = [r["stated_errors"] / max(1, r["detected"]) for r in rows]
+def radii_by_stated_errors(rows: list[dict], limits: tuple[float, ...], per_boundary: bool) -> list[dict]:
+    """Group radii by the number of errors that the detector expects, and count the real errors."""
+    stated = [r["stated_errors"] / (max(1, r["detected"]) if per_boundary else 1) for r in rows]
     table = []
-    for low, high in zip(STATED_SHARES, (*STATED_SHARES[1:], math.inf), strict=True):
-        part = [r for r, s in zip(rows, share, strict=True) if low <= s < high]
+    for low, high in zip(limits, (*limits[1:], math.inf), strict=True):
+        part = [r for r, s in zip(rows, stated, strict=True) if low <= s < high]
         if part:
             errors = np.array([r["missed"] + r["false"] for r in part])
             annotated = max(1, sum(r["annotated"] for r in part))
@@ -1476,7 +1477,8 @@ def report(rows: list[dict], name: str) -> dict:
                 entry["missed_probability"] = reliability([p for r in part for p in r["interval_scores"]], MISSED_BINS)
                 entry["expected_errors"] = expected_errors(part)
                 entry["review"] = review_effect(part)
-                entry["by_stated_errors"] = radii_by_stated_errors(part)
+                entry["by_stated_errors"] = radii_by_stated_errors(part, STATED_SHARES, per_boundary=True)
+                entry["by_expected_count"] = radii_by_stated_errors(part, STATED_COUNTS, per_boundary=False)
             summary[label][group] = entry
     images = defaultdict(list)
     for row in rows:
