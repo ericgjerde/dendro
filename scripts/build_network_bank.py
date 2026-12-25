@@ -22,7 +22,12 @@ from validate_external import harmonize_species, living_samples, signatures
 
 from dendro.dating import NetworkModel, ReferenceBank, ReferenceSite, check_site
 from dendro.dating.bank import FIRST_YEAR, reduce_series
-from dendro.reference.metadata import excluded_rwl_channel, parse_noaa_template
+from dendro.reference.metadata import (
+    decode_text,
+    excluded_rwl_channel,
+    parse_embedded_metadata,
+    parse_noaa_template,
+)
 from dendro.reference.tucson_parser import parse_rwl_file
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,30 +98,21 @@ def checked(url: str, expected: str) -> Path:
 
 def load_noaa(entry: dict) -> tuple[dict, dict, str]:
     """Read one archive file. Returns the site, its series and the reason if it cannot be used."""
-    table = checked(table_url(entry["url"]), entry["table_sha256"]).read_text(encoding="latin1")
-    measured = {
-        parts[1].split(",")[0].strip()
-        for parts in (
-            re.split(r"\t", line[2:].strip(), maxsplit=1)
-            for line in table.splitlines()
-            if line.startswith("##")
-        )
-        if len(parts) == 2
-    }
-    measured = {name for name in measured if not name.startswith("age")}
+    template = decode_text(checked(table_url(entry["url"]), entry["table_sha256"]).read_bytes())
+    path = checked(entry["url"], entry["sha256"])
+    # The template and the file header together show wrong species codes and hidden channels.
+    metadata = parse_noaa_template(template, site_id=entry["id"], source="sidecar")
+    metadata = metadata.merge(parse_embedded_metadata(path))
+    variables = re.findall(r"^##[^\t\n]*\t([^,\n]*)", template, re.MULTILINE)
+    measured = {name.strip() for name in variables if not name.startswith("age")}
     if measured != {"total ring width"}:
         return entry, {}, f"measures {', '.join(sorted(measured)) or 'nothing known'}"
-    # Many templates call every channel "total ring width". Their keywords tell the truth.
-    keywords = parse_noaa_template(table, site_id=entry["id"], source="sidecar").parameter_keywords
-    if channel := excluded_rwl_channel(entry["sha256"], keywords):
+    if channel := excluded_rwl_channel(entry["sha256"], metadata.parameter_keywords):
         return entry, {}, f"measures {channel}"
-    path = checked(entry["url"], entry["sha256"])
-    try:
-        measurements = parse_rwl_file(path).series
-    except ValueError as error:
-        return entry, {}, f"damaged file: {error}"
+    if not metadata.has_calendar_years:
+        return entry, {}, f"its years are {metadata.time_unit}"
     series = {}
-    for name, item in measurements.items():
+    for name, item in parse_rwl_file(path, strict=False).series.items():
         widths = np.asarray(item.values, dtype=float)
         last = item.start_year + len(widths) - 1
         if (
@@ -126,7 +122,7 @@ def load_noaa(entry: dict) -> tuple[dict, dict, str]:
             and not (widths < 0).any()
         ):
             series[name] = (item.start_year, widths)
-    return entry, series, ""
+    return {**entry, "species": metadata.species or entry["species"]}, series, ""
 
 
 def load_forest(study: dict) -> list[tuple[dict, dict, str]]:

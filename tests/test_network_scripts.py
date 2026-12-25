@@ -30,10 +30,11 @@ def archive(tmp_path, monkeypatch):
     """Write archive files with their templates and return their catalog entries."""
     monkeypatch.setattr(build, "FILES", tmp_path)
 
-    def add(site, series, *, variable="total ring width", keywords="ring width"):
+    def add(site, series, *, variable="total ring width", keywords="ring width", header="", unit="CE"):
         content = {
-            f"{site.lower()}.rwl": tucson(series),
-            f"{site.lower()}-rwl-noaa.txt": f"#   Parameter_Keywords: {keywords}\n"
+            f"{site.lower()}.rwl": header + tucson(series),
+            f"{site.lower()}-rwl-noaa.txt": f"# Smith - Old Hill - PIST - ITRDB {site}\n"
+            f"#   Parameter_Keywords: {keywords}\n#   Tree_Species_Code: TSCA\n#   Time_Unit: {unit}\n"
             "## age_CE\tage,,,year Common Era\n"
             + "".join(f"## {name}_raw\t{variable},,,millimeter\n" for name in series),
         }
@@ -41,7 +42,7 @@ def archive(tmp_path, monkeypatch):
         for name, text in content.items():
             (tmp_path / name).write_text(text, encoding="latin1")
             hashes.append(hashlib.sha256(text.encode("latin1")).hexdigest())
-        return {"id": site, "url": f"https://example.org/{site.lower()}.rwl"} | dict(
+        return {"id": site, "species": "TSCA", "url": f"https://example.org/{site.lower()}.rwl"} | dict(
             zip(("sha256", "table_sha256"), hashes, strict=True)
         )
 
@@ -58,13 +59,26 @@ def test_only_ring_widths_enter_the_bank(archive):
         archive("AA001", trees(1)),
         archive("AA001N", trees(2), keywords="minimum density"),
         archive("AA001E", trees(3), variable="earlywood width"),
+        archive("AA002", trees(4), unit="cal yr BP"),
     ]
     sites, notes = build.load_sites(entries, [], NO_CORRECTIONS, jobs=1)
     assert [entry["id"] for entry, _ in sites] == ["AA001"]
     assert notes == [
         "AA001N is left out: measures minimum density",
         "AA001E is left out: measures earlywood width",
+        "AA002 is left out: its years are cal yr BP",
     ]
+
+
+def test_two_sources_overrule_a_wrong_species_code(archive):
+    header = "AA001 1 Old Hill                                            PIST\n"
+    entries = [
+        archive("AA001", trees(1), header=header),
+        archive("AA002", {" 1  2A": (1801, np.arange(1, 61))} | trees(2)),
+    ]
+    sites, _ = build.load_sites(entries, [], NO_CORRECTIONS, jobs=1)
+    assert [entry["species"] for entry, _ in sites] == ["PIST", "TSCA"]
+    assert len(sites[1][1]) == 5
 
 
 def test_corrections_move_cut_and_exclude(archive):

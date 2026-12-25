@@ -91,6 +91,9 @@ class SeriesDating:
     log_evidence: float
     likely_species: list[tuple[str, float]] = field(default_factory=list)
     ring_years: np.ndarray | None = None
+    # The sample's year-to-year signal and the one the references predict, per ring.
+    signal: np.ndarray | None = None
+    expected: np.ndarray | None = None
     rings_to_check: list[RingCheck] = field(default_factory=list)
     local_support: list[dict] = field(default_factory=list)
     evidence: list[ReferenceEvidence] = field(default_factory=list)
@@ -423,6 +426,9 @@ def explain_alignment(result, signal, mean, explained, class_evidence, classes, 
         extra += weight * trace.extra
     best = traces[int(share.argmax())]
     result.ring_years = best.years + FIRST_YEAR
+    result.signal = signal
+    known = (best.years >= 0) & (best.years < len(mean))
+    result.expected = np.where(known, mean[np.where(known, best.years, 0)], np.nan)
     result.rings_to_check = _ring_checks(missed, lost, extra, result)
     for start in range(0, len(signal), 20):
         stop = min(start + 20, len(signal))

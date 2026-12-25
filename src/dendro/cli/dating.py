@@ -98,6 +98,11 @@ OUTPUT = _options(
         help="Write the full result to this JSON file.",
     ),
 )
+PLOT = click.option(
+    "--plot",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Draw the result to this PNG, SVG or PDF file.",
+)
 RING_COUNT_OPTION = click.option(
     "--ring-count", type=click.Choice(list(RING_COUNT)), default="reviewed", show_default=True,
     help="verified: two radii agree or an expert crossdated them. reviewed: one careful count. "
@@ -135,6 +140,13 @@ def _emit(record: dict, output: Path | None, json_output: bool) -> bool:
     if json_output:
         click.echo(text)
     return json_output
+
+
+def _draw(kind: str, result, path: Path) -> None:
+    from ..dating import plot  # Matplotlib is slow to load
+
+    plot.save(getattr(plot, kind)(result), path)
+    click.echo(f"Saved {path}", err=True)
 
 
 def _show(record: dict) -> None:
@@ -183,6 +195,7 @@ def _show(record: dict) -> None:
     default=None,
     help="Whether the outermost ring is the last one under the bark.",
 )
+@PLOT
 @OUTPUT
 def date(
     measurements,
@@ -194,6 +207,7 @@ def date(
     ring_count,
     orientation,
     bark_edge,
+    plot,
     json_output,
     output,
 ):
@@ -205,25 +219,27 @@ def date(
     """
     try:
         model = NetworkModel(_bank(bank_path))
-        records = [
-            to_dict(
-                date_series(
-                    widths,
-                    model=model,
-                    species=_codes(species),
-                    location=location,
-                    year_range=(era_start, era_end),
-                    ring_count=ring_count,
-                    orientation=ORIENTATIONS[orientation],
-                    bark_edge=bark_edge,
-                    name=name,
-                )
+        results = [
+            date_series(
+                widths,
+                model=model,
+                species=_codes(species),
+                location=location,
+                year_range=(era_start, era_end),
+                ring_count=ring_count,
+                orientation=ORIENTATIONS[orientation],
+                bark_edge=bark_edge,
+                name=name,
             )
             for path in measurements
             for name, widths in _read(path)
         ]
+        for number, result in enumerate(results if plot else (), start=1):
+            path = plot if len(results) == 1 else plot.with_stem(f"{plot.stem}-{number}")
+            _draw("plot_series", result, path)
     except (ValueError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
+    records = [to_dict(result) for result in results]
     if _emit(records[0] if len(records) == 1 else {"reports": records}, output, json_output):
         return
     for record in records:
@@ -280,9 +296,20 @@ def _timbers(measurements, table, species, ring_count) -> list[Timber]:
 @SPECIES
 @SEARCH
 @RING_COUNT_OPTION
+@PLOT
 @OUTPUT
 def date_building_command(
-    measurements, location, table, species, era_start, era_end, bank_path, ring_count, json_output, output
+    measurements,
+    location,
+    table,
+    species,
+    era_start,
+    era_end,
+    bank_path,
+    ring_count,
+    plot,
+    json_output,
+    output,
 ):
     """Date all timbers of one building together.
 
@@ -297,6 +324,8 @@ def date_building_command(
         result = date_building(
             timbers, location=location, bank=_bank(bank_path), year_range=(era_start, era_end)
         )
+        if plot:
+            _draw("plot_building", result, plot)
     except (ValueError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
     record = building_to_dict(result)

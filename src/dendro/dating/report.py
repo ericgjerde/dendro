@@ -46,7 +46,12 @@ def summary(result: SeriesDating) -> str:
 def next_step(result: SeriesDating) -> str | None:
     """The most useful thing to do now."""
     if result.status == "recommended":
-        return None
+        # The match cannot show an error in the last few rings, but it would move the date.
+        return (
+            None
+            if result.ring_count == "verified"
+            else "Count the last ten rings once more on the wood. A miscounted ring there moves the date by a year."
+        )
     if result.outside is not None and result.outside[1] >= LIKELY:
         return f"Search again with years that include {result.outside[0]}."
     zones = [check for check in result.rings_to_check if check.kind in ("missing", "extra")]
@@ -68,6 +73,10 @@ def _zone_list(zones) -> str:
         amount = "a ring" if zone.count == 1 else f"about {zone.count} rings"
         parts.append(f"{zone.from_ring}–{zone.to_ring} ({amount} may be {problem})")
     return " and ".join(parts)
+
+
+def _numbers(values: np.ndarray) -> list[float | None]:
+    return [round(float(value), 2) if np.isfinite(value) else None for value in values]
 
 
 def to_dict(result: SeriesDating) -> dict:
@@ -102,6 +111,13 @@ def to_dict(result: SeriesDating) -> dict:
             for check in result.rings_to_check
         ],
         "local_support": result.local_support,
+        "curve": None
+        if result.signal is None
+        else {
+            "years": result.ring_years.tolist(),
+            "sample": _numbers(result.signal),
+            "expected": _numbers(result.expected),
+        },
         "evidence": [
             {
                 "reference": item.reference,

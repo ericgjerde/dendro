@@ -33,7 +33,7 @@ Many templates label every channel "total ring width". The file keywords show wh
 
 ## Blind test
 
-The development of the engine used the 410 open sites and the 1,634 measurements of [the external study](../external_validation/README.md). Those results can therefore be too good. The blind test uses sites that nobody had looked at.
+The development of the engine used the 411 open sites and the 1,634 measurements of [the external study](../external_validation/README.md). Those results can therefore be too good. The blind test uses sites that nobody had looked at.
 
 **Sealed sites.** On 24 December 2026 a search of the NOAA archive found sites that this project did not hold yet. They were grouped into families: sites closer than 15 km, or with the same name within 100 km. A family was sealed if the SHA-256 of `dendro-blind-2026-12:` plus its site codes was divisible by 4. The choice used names and coordinates only, before any file was downloaded. It gave 36 families with 115 files. The files were stored and hashed, but not opened.
 
