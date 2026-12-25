@@ -49,7 +49,7 @@ export const edgeStep = {
   // What the answers mean for a date stays in view while the answers change.
   action: (context) =>
     live(
-      () => [context.bench.pathId, context.store.description.paths[context.bench.pathId]?.series.at(-1)?.meaning],
+      () => [oneOfSeveral(context), context.store.description.paths[context.bench.pathId]?.series.at(-1)?.meaning],
       () => meaning(context),
       "live statement",
     ),
@@ -160,13 +160,19 @@ function sapwood({ bench }) {
   );
 }
 
-function meaning({ store, bench }) {
+/** The name of the path when the sample has others with rings. Another path can still give a cutting date. */
+const oneOfSeveral = ({ store, bench }) => store.session.paths.filter((path) => path.boundaries.length > 1).length > 1 && bench.path?.name;
+
+function meaning(context) {
+  const { store, bench } = context;
   const series = store.description.paths[bench.pathId]?.series ?? [];
   const found = series.at(-1)?.meaning;
   if (!found) return [];
+  const name = oneOfSeveral(context);
   return h(
     "section",
     { class: "meaning", "aria-live": "polite" },
+    name && h("p", { class: "note" }, `Path ${name} alone:`),
     h("h3", {}, found.headline),
     h("p", {}, found.text),
     found.reasons.map((reason) => h("p", {}, reason)),
