@@ -1,6 +1,6 @@
 # Dendro 0.3 validation results
 
-**Historical results.** The [21 December rerun](validation/external-v2/README.md) compares these original data with the corrected 151-master bank on the same eligible inputs.
+**Historical results.** The [21 December rerun](validation/external-v2/README.md) compares these original data with the corrected 151-master bank on the same eligible inputs. The site names of 25 December [change some internal figures](reference-layer.md#effect-on-the-internal-benchmarks) again.
 
 The [follow-up external study](external-validation.md) tests these conclusions on previously unused measurements. Its results show substantially lower recovery on the new sample mix.
 

@@ -11116,7 +11116,7 @@
     {
       "filepath": "ma/ma020.rwl",
       "site_id": "MA020",
-      "site_name": "Tekoa Mountain Wildlife Management Area",
+      "site_name": "Tekoa Mountain",
       "species": "QURU",
       "state": "MA",
       "start_year": 1876,
@@ -11131,7 +11131,9 @@
       "provenance_url": "https://www.ncei.noaa.gov/access/paleo-search/study/27500",
       "study_metadata_url": "https://www.ncei.noaa.gov/pub/data/metadata/published/paleo/json/noaa-tree-27500.json",
       "metadata_source": "embedded,remote",
-      "parser_warnings": [],
+      "parser_warnings": [
+        "The site name was 'Tekoa Mountain Wildlife Management Area'. It is 'Tekoa Mountain' now, because files with these names have the same rings."
+      ],
       "master": {
         "start_year": 1876,
         "end_year": 2008,
@@ -20887,7 +20889,7 @@
     {
       "filepath": "me/me018.rwl",
       "site_id": "ME018",
-      "site_name": "Ironbound Island Long Cores",
+      "site_name": "Ironbound Island",
       "species": "PCRU",
       "state": "ME",
       "start_year": 1665,
@@ -20902,7 +20904,9 @@
       "provenance_url": "https://www.ncei.noaa.gov/access/paleo-search/study/2985",
       "study_metadata_url": "https://www.ncei.noaa.gov/pub/data/metadata/published/paleo/json/noaa-tree-2985.json",
       "metadata_source": "remote",
-      "parser_warnings": [],
+      "parser_warnings": [
+        "The site name was 'Ironbound Island Long Cores'. It is 'Ironbound Island' now, because files with these names have the same rings."
+      ],
       "master": {
         "start_year": 1665,
         "end_year": 1982,
@@ -27357,7 +27361,7 @@
     {
       "filepath": "me/me034.rwl",
       "site_id": "ME034",
-      "site_name": "Acadia National Park Stand 6",
+      "site_name": "Acadia National Park Regional",
       "species": "PIST",
       "state": "ME",
       "start_year": 1840,
@@ -27373,7 +27377,8 @@
       "study_metadata_url": "https://www.ncei.noaa.gov/pub/data/metadata/published/paleo/json/noaa-tree-2689.json",
       "metadata_source": "embedded,remote",
       "parser_warnings": [
-        "18 of 20 series have a median width above 10 mm in the unit of their stop marker; the file may use another unit"
+        "18 of 20 series have a median width above 10 mm in the unit of their stop marker; the file may use another unit",
+        "The site name was 'Acadia National Park Stand 6'. It is 'Acadia National Park Regional' now, because files with these names have the same rings."
       ],
       "master": {
         "start_year": 1840,
@@ -27696,7 +27701,7 @@
     {
       "filepath": "me/me035.rwl",
       "site_id": "ME035",
-      "site_name": "Acadia National Park Stand 8",
+      "site_name": "Acadia National Park Regional",
       "species": "PIST",
       "state": "ME",
       "start_year": 1886,
@@ -27712,7 +27717,8 @@
       "study_metadata_url": "https://www.ncei.noaa.gov/pub/data/metadata/published/paleo/json/noaa-tree-2690.json",
       "metadata_source": "embedded,remote",
       "parser_warnings": [
-        "19 of 20 series have a median width above 10 mm in the unit of their stop marker; the file may use another unit"
+        "19 of 20 series have a median width above 10 mm in the unit of their stop marker; the file may use another unit",
+        "The site name was 'Acadia National Park Stand 8'. It is 'Acadia National Park Regional' now, because files with these names have the same rings."
       ],
       "master": {
         "start_year": 1886,
@@ -80616,7 +80622,7 @@
     "vt/vt013.rwl": "820b620a8a239e75f91854781c3cbdfab565549172c601dbeb4a8968ecbd5ae2",
     "vt/vt014.rwl": "ffab3f20ec9f3a677a21cb8c195d443338ba8477a9ed1f8e6940136bbc1881ec"
   },
-  "fingerprint": "e6936d986849b3b90c27a233d91907ff9d1127abb954e33b106be201df463469",
+  "fingerprint": "9ec6b75efcf729c014215bd37e30b6a6eb0d011ce6c7fc2ac28d3604494d9480",
   "excluded_channels": {
     "me/me005e.rwl": "earlywood density",
     "me/me005l.rwl": "latewood width",

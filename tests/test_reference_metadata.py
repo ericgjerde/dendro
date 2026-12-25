@@ -388,3 +388,6 @@ def test_tracked_manifest_has_positions_and_one_family_for_each_place():
     family = {e.site_id: CrossdateMatcher._normalize_reference_family(e.site_name) for e in index.entries}
     assert family["ME017"] == family["ME018"] == family["ME050"]  # Ironbound Island
     assert family["NY003"] == family["NY005"] == family["NY025"]  # Mohonk Lake
+    # These have the same trees under different names at NOAA.
+    assert family["MA016"] == family["MA020"]
+    assert family["ME033"] == family["ME034"] == family["ME035"]

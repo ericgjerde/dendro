@@ -7,7 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -168,6 +168,20 @@ _CARRIED_METADATA_FIELDS = (
 )
 
 
+def _measured_runs(rwl: RWLFile) -> Iterator[int]:
+    """
+    Yield a number for each measured run of 30 years that starts a decade.
+
+    Copies of a series have equal numbers, also if a copy is longer or has another unit.
+    """
+    for series in rwl.series.values():
+        widths = np.nan_to_num(series.values).astype(np.int64)
+        for first in range(-series.start_year % 10, len(widths) - 29, 10):
+            run = widths[first:first + 30]
+            if np.count_nonzero(run) >= 25 and np.ptp(run):
+                yield hash((series.start_year + first, (run // np.gcd.reduce(run)).tobytes()))
+
+
 class ChronologyIndex:
     """
     Reference chronology index backed by a persisted manifest.
@@ -256,7 +270,9 @@ class ChronologyIndex:
                     path = path.relative_to(data_dir)
                 except ValueError:
                     continue
-            prior[str(path)] = raw_entry | {"sha256": digests.get(str(path))}
+            digest = digests.get(str(path))
+            site_name = AUDITED_SITE_NAMES.get(digest, raw_entry.get("site_name"))
+            prior[str(path)] = raw_entry | {"sha256": digest, "site_name": site_name}
         return prior
 
     def _carry_forward_metadata(self, entry: ReferenceManifestEntry, prior: dict, *, unchanged: bool) -> None:
@@ -454,8 +470,40 @@ class ChronologyIndex:
             self._add_entry(entry)
             count += 1
 
+        self._unite_copied_sites()
         self.fingerprint = self._compute_fingerprint()
         return count
+
+    def _unite_copied_sites(self) -> None:
+        """
+        Give one site name to files that have the same rings.
+
+        The matcher takes each site name as an independent witness of a year. But NOAA has
+        the same 31 oaks as "Tekoa Mountain" (MA016) and as "Tekoa Mountain Wildlife
+        Management Area" (MA020), and regional files repeat the series of single sites.
+        """
+        names: dict[str | int, str] = {}  # The site name of the first file with these rings
+        united: dict[str, frozenset[str]] = {}
+        for entry in self.entries:
+            path = Path(entry.filepath)
+            rings: set[str | int] = {str(path.with_suffix(""))}  # A chronology has the rings of its measurements.
+            if entry.file_type == "rwl" and path.is_file():
+                rings.update(_measured_runs(parse_rwl_file(path, strict=False)))
+            for name in {names.setdefault(run, entry.site_name) for run in rings} - {entry.site_name}:
+                group = united.get(name, frozenset([name])) | united.get(entry.site_name, frozenset([entry.site_name]))
+                united.update(dict.fromkeys(group, group))
+
+        for group in set(united.values()):
+            members = [entry for entry in self.entries if entry.site_name in group]
+            # A file without a site name has its own code as the name, which says less.
+            name = max(members, key=lambda entry: (entry.site_name != Path(entry.filepath).stem, entry.num_series)).site_name
+            for entry in members:
+                if entry.site_name != name:
+                    entry.parser_warnings.append(
+                        f"The site name was {entry.site_name!r}. It is {name!r} now, "
+                        "because files with these names have the same rings."
+                    )
+                    entry.site_name = name
 
     @staticmethod
     def _floating_years(entry: ReferenceManifestEntry, resolved: ReferenceMetadata) -> str:
@@ -951,6 +999,7 @@ class ChronologyIndex:
             self._by_material_group = {}
             for entry in refreshed_entries:
                 self._add_entry(entry)
+            self._unite_copied_sites()
         return enriched
 
     def _entry_to_dict(self, entry: ReferenceManifestEntry) -> dict:

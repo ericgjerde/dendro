@@ -132,6 +132,8 @@ _RWL_INTEGER = re.compile(r"-?[0-9]+")
 _TUCSON_HEADER_NUMBERS = {" 1 ", " 2 ", " 3 "}
 # Header text has words. A damaged measurement line has single wrong characters.
 _WORD = re.compile(r"[^\W\d_]{2}")
+# Four numbers in columns of 6 characters are widths. Header lines of the ITRDB have two at most.
+_ROW_OF_WIDTHS = re.compile(r"(?: {5}[0-9]| {4}[-0-9][0-9]| {3}[-0-9][0-9]{2}| {2}[-0-9][0-9]{3}| [-0-9][0-9]{4}){4}")
 
 # Limits from 17,324 ITRDB series. The longest real run of absent rings is 19.
 # Widths in the declared unit have medians below 10 mm. The parts of a broken
@@ -183,7 +185,7 @@ def parse_rwl_text(text: str, *, path: Path | None = None, strict: bool = True) 
         if not line.strip() or line.startswith("#"):
             continue
         line_id = line[:8].strip()
-        is_header = line[6:9] in _TUCSON_HEADER_NUMBERS
+        is_header = line[6:9] in _TUCSON_HEADER_NUMBERS and not _ROW_OF_WIDTHS.search(line)
         notes: list[str] = []
         try:
             parsed = _parse_rwl_line(line, notes)
@@ -198,7 +200,7 @@ def parse_rwl_text(text: str, *, path: Path | None = None, strict: bool = True) 
             series_id, year, values, _ = parsed
             records.setdefault(series_id, []).append((number, year, values))
             rwl.warnings.extend(f"line {number}: {note}" for note in notes)
-        elif is_header or not records and _WORD.search(line, 8):
+        elif is_header or not records and _WORD.search(line, 8) and not _ROW_OF_WIDTHS.search(line):
             continue
         elif any(char.isdigit() for char in (line if records else line[8:])):
             problems.append((number, line_id, _unreadable_line_reason(line)))
