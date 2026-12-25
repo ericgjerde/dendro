@@ -290,7 +290,7 @@ tbody th { font-weight: 550; }
 .foot { display: grid; gap: 0.25rem; margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 0.92rem; }
 
 /* All timbers on one time axis */
-.building { flex: 1; max-width: none; overflow: auto; padding: 1.7rem clamp(1.2rem, 4vw, 4rem) 3rem; grid-template-columns: minmax(0, 100rem); justify-content: center; }
+.building { flex: 1; max-width: none; overflow: auto; padding: 1.7rem clamp(1.2rem, 4vw, 4rem) 3rem; grid-template-columns: minmax(0, 100rem); grid-auto-rows: max-content; justify-content: center; }
 .timbers + .note { margin-top: 0.8rem; }
 .timbers th[scope="row"] { width: 11rem; }
 .timbers th[scope="row"] a { display: block; font-weight: 650; }
@@ -302,6 +302,7 @@ tbody th { font-weight: 550; }
 .bars { position: absolute; inset: 0 3rem 0 0; }
 .bars .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .bars .bar { position: absolute; top: 0.6rem; height: 1.8rem; display: flex; align-items: center; overflow: hidden; padding-inline: 0.6rem; background: var(--button); color: #ffffff; font-size: 0.9rem; white-space: nowrap; }
+.bars .beside { position: absolute; top: 0.6rem; margin-inline: 0.5rem; padding-inline: 0.2rem; background: var(--paper); font-size: 0.9rem; line-height: 1.8rem; white-space: nowrap; }
 .bars .bar.placed, .bars .bar.candidate { border: 1px solid var(--button); color: var(--ink); background: repeating-linear-gradient(135deg, var(--accent-wash) 0 6px, var(--surface) 6px 12px); }
 .bars .bar.cutting { border-right: 6px solid var(--ink); }
 .bars .bar.open-end { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 25%, calc(100% - 9px) 50%, 100% 75%, calc(100% - 9px) 100%, 0 100%); }

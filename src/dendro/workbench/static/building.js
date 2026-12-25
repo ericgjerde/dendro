@@ -83,6 +83,20 @@ function timeline(rows) {
     return node;
   };
   const grid = () => ticks.map((year) => place(h("i", { class: "tick" }), share(year)));
+  /** The bar with its years. A short bar has no room for them, so they stand beside it. */
+  const bar = ([from, to], kind) => {
+    const years = h("span", {}, `${from} to ${to}`);
+    const size = (to + 1 - from) / (last - first);
+    const node = place(h("div", { class: `bar ${kind}`, title: `Rings from ${from} to ${to}` }), share(from), `${size * 100}%`);
+    if (size >= 0.3) {
+      node.append(years);
+      return node;
+    }
+    years.className = "beside";
+    if ((last - to - 1) / (last - first) >= 0.3) years.style.left = share(to + 1);
+    else years.style.right = `${((last - from) / (last - first)) * 100}%`;
+    return [node, years];
+  };
   return h(
     "div",
     { class: "table-place", tabIndex: 0, role: "region", "aria-label": "Timbers" },
@@ -119,12 +133,7 @@ function timeline(rows) {
                 "div",
                 { class: "bars" },
                 known.length > 0 && grid(),
-                span &&
-                  place(
-                    h("div", { class: `bar ${result.status} ${cutting ? "cutting" : "open-end"}`, title: `Rings from ${span[0]} to ${span[1]}` }, h("span", {}, `${span[0]} to ${span[1]}`)),
-                    share(span[0]),
-                    `${((span[1] + 1 - span[0]) / (last - first)) * 100}%`,
-                  ),
+                span && bar(span, `${result.status} ${cutting ? "cutting" : "open-end"}`),
               ),
             ),
             h(
