@@ -676,6 +676,30 @@ def test_a_removed_sample_is_kept_on_disk(client, sample):
     assert again["session"]["sample"]["id"] == "north-sill-2"
 
 
+def test_a_new_sample_gets_nothing_from_one_that_was_deleted_by_hand(client, sample):
+    save(client, with_marks(sample["session"], [10, 30]), 1)
+    folder = client.folder / "sessions"
+    (folder / "post.dating.json").write_text("{}")
+    (folder / "north-sill.session.json").unlink()
+    body = {"scan_id": sample["scan"]["id"], "name": "North sill"}
+    assert client.call("POST", "/api/samples", body)["session"]["sample"]["id"] == "north-sill-2"
+    assert len(client.call("GET", "/api/samples/north-sill-2/versions")["versions"]) == 1
+    assert client.call("POST", "/api/samples", {**body, "name": "Post"})["session"]["sample"]["id"] == "post-2"
+
+
+def test_a_version_of_another_scan_is_refused(client, sample):
+    """The user can copy a session file or a history folder from another project."""
+    save(client, with_marks(sample["session"], [10, 30]), 1)
+    path = client.folder / "sessions" / "north-sill.session.json"
+    other = json.loads(path.read_bytes())
+    other["scan"] |= {"sha256": "b" * 64, "file_name": "other.tif"}
+    path.write_text(json.dumps(other))
+    versions = client.call("GET", "/api/samples/north-sill/versions")["versions"]
+    address = "/api/samples/north-sill/restore"
+    assert "different scan" in client.call("POST", address, {"version": versions[1]["version"]}, status=409)["message"]
+    assert client.call("GET", "/api/samples/north-sill")["session"]["scan"]["file_name"] == "other.tif"
+
+
 def test_a_session_from_a_newer_program_is_left_alone(client, sample):
     path = client.folder / "sessions" / "north-sill.session.json"
     path.write_text(json.dumps({**json.loads(path.read_text()), "schema_version": 9}))

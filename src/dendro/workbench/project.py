@@ -310,7 +310,10 @@ class Project:
         scan = self.scan(scan_id)
         name = _text(name, "The sample name", 120, required=True)
         with self._lock:
-            taken = set(self.sample_ids()) | {path.name for path in self._removed().glob("*")}
+            # A name with leftovers is taken too: they hold the versions and the date of another sample.
+            folder = self.folder / "sessions"
+            taken = {path.name.split(".")[0] for path in folder.glob("*.json")}
+            taken |= {path.name for place in (folder / "history", self._removed()) for path in place.glob("*")}
             base = _identifier_from(name)
             sample_id = base
             number = 2
@@ -460,6 +463,8 @@ class Project:
                 payload = self._valid_session(path, sample_id)
             except SessionError as exc:
                 raise WorkbenchError(f"This version cannot be used. {exc}") from exc
+            if payload["scan"]["sha256"] != current["scan"]["sha256"]:
+                raise ScanUnavailable("This version belongs to a different scan.")
             if not self._present_is_kept(sample_id):
                 present = self._session_path(sample_id).read_bytes()
                 self._keep_version(sample_id, self._newest_revision(sample_id) + 1, present)
