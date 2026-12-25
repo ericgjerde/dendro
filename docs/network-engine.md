@@ -25,12 +25,14 @@ The year is always that of the **outermost measured ring**. It is the cutting ye
 
 **4. Probability.** Before the comparison, the chance that the sample cannot be dated at all is set to 50 %. The other half is spread evenly over the searched years, and 2 % of it covers years outside the search. Without limits from you, the search runs from 1400 to today. Bayes' rule combines this with the evidence. If the rings fit a year outside your search much better, the result says so ([`single.py`](../src/dendro/dating/single.py)).
 
-**5. Several timbers.** Timbers of one building usually grew near each other. A dated timber therefore sharpens the expected signal for the next one. The engine tries many combinations and keeps the best ones. Each timber can stay undated, so a board from another region does not disturb the rest ([`building.py`](../src/dendro/dating/building.py)).
+**5. Several timbers.** Timbers of one building usually grew near each other. A dated timber therefore sharpens the expected signal for the next one. The engine tries many placements of the whole building, and the probability of a year counts all the likely ones. Each timber can stay undated, so a board from another region does not disturb the rest ([`building.py`](../src/dendro/dating/building.py)).
 
 Timbers that match each other share their date, right or wrong. Two rules keep such a group from supporting itself:
 
-- **A group moves as a whole.** The engine first compares all timbers with each other, without references. It then moves every matching group through all years, and it weighs the best year against the chance that the group follows no reference at all. A group without a clear year gets relative dates only: the years between the last rings.
-- **One tree is one witness.** Two boards of one log agree better than two trees do, and that says nothing about their year. The engine averages timbers that clearly come from one tree. The result names them.
+- **A group moves as a whole.** The engine first compares all timbers with each other, without references. It then moves every matching group through all years, and it weighs the best year against the chance that the group follows no reference at all. A group without a clear year gets relative dates only.
+- **One tree is one witness.** Two boards of one log agree better than two trees do, and that says nothing about their year. For each tree, the engine uses only the timber that fits the references best, or its average with timbers that have the same ring count. The other timbers of the tree get their year from it. The result names them.
+
+**6. Relative dates.** The years between the last rings of two timbers come from the direct comparison of both, or from their calendar dates if these are more certain. The limits are the same: an exact relative date needs a probability of 99 %, and so does one within two years.
 
 ## The ring count decides the exact year
 
@@ -55,9 +57,9 @@ A wrong count in the inner rings leaves a trace, because the rings before the er
 
 ## Limits
 
-- **Region.** The references cover the northeastern US and eastern Canada from 1300 on. Wood from elsewhere should get no date. {{ELSEWHERE}}
-- **Species.** Hemlock, white, bur and black oak and tulip poplar work best: about 4 of 10 test samples get a date alone. Red spruce, red oak and chestnut oak reach 2 to 3 of 10. White pine, red pine, white cedar and sugar maple reach about 1 of 10. White and black spruce, balsam fir, beech, black ash, hickory and bald cypress almost never get a date alone.
-- **Length.** Alone, about 1 of 16 samples with 50 to 64 rings gets a date, 1 of 4 with 80 to 99 rings, 4 of 10 with 100 to 129 rings and 7 of 10 with 170 rings or more. More timbers from the same building help more than anything else.
+- **Region.** The references cover the northeastern US and eastern Canada from 1300 on. Wood from elsewhere should get no date. In a test, 1 of 1,616 samples from other parts of the world got a wrong date, although each was tried with 11 descriptions.
+- **Species.** Hemlock, white, bur and black oak and tulip poplar work best: about 4 of 10 test samples with 50 to 150 rings got a date alone. Chestnut oak, red oak and red cedar reached 2 of 10, and red spruce, white pine and pitch pine 1 of 10. Sugar maple, beech, red pine, white cedar, white and black spruce, balsam fir, black ash and hickory seldom or never got a date alone.
+- **Length.** Of 100 samples with 50 to 64 rings, about 6 got a date alone. With 80 to 99 rings it was 24, with 100 to 129 rings 35, and with 130 to 150 rings 44. More timbers from the same building help more than anything else.
 - **Description.** A wrong place or a wrong species of the same kind of wood costs evidence but seldom gives a wrong date. If you do not know them, leave them out.
 - **The archive.** A date can only be as good as the dates of the references. Every site was compared with the others, and [the errors found](archive-errors.md) were corrected or left out.
 

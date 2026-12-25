@@ -55,7 +55,7 @@ The program finds most rings, and it makes mistakes. On spruce cores it made 26 
 
 ## 6. Date all timbers together
 
-Timbers from one building support each other. The program was tested with 495 timbers from 34 old buildings in the archive. One by one, 48 % of the timbers got a date. Together, 76 % got one, and 30 of the 34 buildings got at least one exact year. No date was wrong ([results](validation/network-1/README.md)).
+Timbers from one building support each other. The program was tested with 495 timbers from 34 old buildings in the archive. One by one, 48 % of the timbers got a date. Together, 78 % got one, and 31 of the 34 buildings got at least one exact year. No date was wrong ([results](validation/network-1/README.md)).
 
 Give the place and the kind of wood. If you are not sure about the wood, choose the group (conifer, ring-porous, diffuse-porous) or leave it out. A wrong species costs evidence. Keep the range of possible years wide: the tradition about a house is what you want to test.
 
@@ -85,8 +85,8 @@ And the cutting date into a building date:
 These steps help, with the strongest one first:
 
 1. **Add timbers** from the same building phase and date them together.
-2. **Measure a second radius.** The share of samples with an exact year rises from {{ONE_CORE}} to {{TWO_CORES}} at 100 rings.
-3. **Take a longer sample.** {{SHORT}} of the samples with 50 to 64 rings got a date alone, and {{LONG}} of those with 130 rings or more.
+2. **Measure a second radius.** In a test with 100 rings, one core gave an exact year for 22 % of the samples, and two cores for 40 %.
+3. **Take a longer sample.** Of 100 samples with 50 to 64 rings, 6 got a date alone. With 130 to 150 rings it was 44.
 4. **Check the count** where the program names doubtful rings.
 5. **Accept it.** Some trees grew in their own rhythm. An expert for this region has success in about 85 % of cases [1].
 
