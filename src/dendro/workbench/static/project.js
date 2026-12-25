@@ -146,7 +146,7 @@ export class ProjectPage {
       class: "unseen",
       onchange: () => this.addFiles([...file.files]),
     });
-    const location = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: "/Users/…/scan.tif" });
+    const location = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: "/Users/…/scan.tif", onkeydown: (event) => event.key === "Enter" && link() });
     const link = () => this.addKnown(api.post("/api/scans/link", { path: location.value }));
     return h(
       "section",

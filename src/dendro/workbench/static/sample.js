@@ -372,7 +372,7 @@ export class SamplePage {
 
   buildMissingScan() {
     const { store } = this;
-    const location = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: "/Users/…/scan.tif" });
+    const location = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: "/Users/…/scan.tif", onkeydown: (event) => event.key === "Enter" && find() });
     const find = async () => {
       try {
         store.scan = await api.post(`/api/scans/${store.scan.id}/location`, { path: location.value });
