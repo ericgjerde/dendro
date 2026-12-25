@@ -84,7 +84,7 @@ const WORDS = [
   ["Bark edge", "The surface directly under the bark. It proves that the last ring is there."],
   ["Waney edge", "The rounded outer surface of a timber without bark."],
   ["Cross-dating", "Finding the years of a sample by comparing its ring pattern with dated trees."],
-  ["Reference chronology", "The average ring pattern of many dated trees from one place."],
+  ["Reference site", "A place with many trees whose years are known. The program compares your rings with all sites together."],
   ["r and t", "Two numbers for the quality of a match. r is the correlation, from -1 to 1. t also counts the shared rings."],
   ["Dots above the rings", "One dot marks every 10th ring, two dots every 50th and three dots every 100th."],
 ];

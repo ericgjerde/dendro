@@ -17,7 +17,9 @@ To stop, press Ctrl+C in the terminal or use **Stop the workbench** at the end o
 | --- | --- |
 | `--port N` | Use exactly this port. Without it, the program takes 8733 or any free port. |
 | `--no-browser` | Print the address and open no browser. |
-| `--reference DIR` | Folder with the reference chronologies. The default is `data/reference` in the folder where you start the command. |
+| `--bank FILE` | Use this file with reference sites. The default is the reference bank that comes with the program. |
+
+Without a reference bank you can measure but not date. The pages then say so.
 
 ## The project folder
 
@@ -26,6 +28,7 @@ One folder holds everything. Copy it to make a backup.
 | Place | Contents |
 | --- | --- |
 | `project.json` | Name, place, possible years and the list of scans |
+| `building-date.json` | The last result for all timbers together |
 | `scans/` | Copies of the scans that you added to the page |
 | `sessions/` | One file with all measurements for each sample, and its last dating result |
 | `sessions/history/` | Earlier versions of each sample |
@@ -42,12 +45,24 @@ Set the place and the possible years under **Project settings**. New projects st
 Each sample has seven steps. You can go back to a step at any time.
 
 1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%.
-2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish. You can drag points, add points between them and delete them. Draw a second path, because two paths with the same ring count are the best protection against a missed ring.
-3. **Rings.** **Find the rings** places a mark at the outer edge of each ring. The program misses some rings and sets some false marks, so go along the whole strip. **Go to the first place** takes you to the marks that the program is not sure about, to places where it may have missed an edge, and to rings of unusual width.
+2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish, then confirm the two ends. You can drag points, add points between them and delete them. Draw a second path, because two paths with the same ring count are the best protection against a missed ring.
+3. **Rings.** **Find the rings** places a mark at the outer edge of each ring and says how many wrong or missed marks to expect. Then [check the marks](#check-the-marks). If the rings look as if the two ends of the path are swapped, the program asks you to look at them again.
 4. **Outer edge.** Record what is at the bark end, whether the last ring is complete, and whether rings lie outside the last mark. These answers decide what the date means.
-5. **Compare.** With two or more paths, this step shows their ring widths on one chart. It names the stretch of rings where one path has a ring more than the other.
-6. **Date.** The program compares the widths with the reference chronologies. The verdict comes first, then the evidence.
+5. **Compare.** With two or more paths, this step shows their ring widths on one chart and says whether they have the same ring count. If not, it names the rings where one path has a ring more, or the path that ends earlier.
+6. **Date.** Choose the kind of wood if you know it: a species, a group such as oak, or only softwood or hardwood. The program compares the widths with all reference sites together. It dates the average of all paths that fit together, because random differences cancel out in the average. The verdict comes first, then the evidence.
 7. **Report.** Creates one HTML file that you can print, and files for other programs.
+
+### Check the marks
+
+A count that nobody checked is rarely right. The step **Rings** leads you through three checks:
+
+1. **Go to the first place** takes you to the marks that the program is not sure about, to places where it may have missed an edge, and to rings of unusual width.
+2. **Show the first part** starts a walk along the whole strip, about 20 rings at a time. The program can miss a ring without a sign. Confirm at the end that you checked every ring.
+3. **Show the last 15 rings** shows the rings at the bark side in high zoom. Check them one by one and confirm it. An error there moves the year of the last ring, and the comparison with the references cannot show it.
+
+A path is reviewed only after both confirmations. A new search or another line takes them back.
+
+If very many marks are doubtful, the page advises to mark the rings by hand and offers **Remove all marks**.
 
 ### Correct the marks
 
@@ -59,6 +74,7 @@ The strip shows the path laid out straight. Drag a mark to move it. Double-click
 | Shift + Left, Right | Move the mark by one pixel, with Option or Alt by ten |
 | N, Shift + N | Go to the next or the previous place to check |
 | Enter | This mark looks right, go to the next place |
+| P, Shift + P | Show the next or the previous part of the walk along the strip |
 | B, Delete | Add or delete a mark |
 | U | Note that you are not sure about this mark |
 | A, Shift + A | One absent ring more or less |
@@ -80,16 +96,37 @@ Brightness and contrast change only the picture. The measurement uses the origin
 
 | Label | Meaning |
 | --- | --- |
-| Dated | The year of the last dated ring is reliable. |
-| Dated to within two years | The position is certain, but a ring near the bark may be missed or false. Check the listed rings or measure a second path. |
-| Not confirmed | One year fits best, but it can be wrong. Do not use it as a date. |
-| No date | No year is reliable. |
+| Dated | The exact year of the last dated ring is at least 99% certain. |
+| Dated to within two years | The year is at least 99% certain within two years. A ring near the bark may be missed or false. Check the listed rings or measure a second path. |
+| Not confirmed | One position is more likely than all others together, but it can be wrong. Do not use it as a date. |
+| No date | No year is reliable, so the page names none. |
+
+[How the engine dates a sample](network-engine.md) explains the method and its limits.
 
 The date belongs to the last ring on the sample. It is a cutting date only when you confirmed the bark edge. In every other case the page and the report say "not cut before". A waney edge, the rounded outer surface without bark, gives a "not cut before" date that is probably close to the cutting year.
 
-The table in the report and the exported files give each ring a calendar year only when the label is "Dated". In every other case they give ring numbers.
+**The exact year needs a safe ring count.** The page fills in how well the count is known. You can change the answer.
 
-The present engine gives no probabilities and never returns "Dated to within two years". **Date all timbers together** waits for the new engine.
+| Ring count | When |
+| --- | --- |
+| Confirmed on two paths | All used paths are reviewed and have the same count, and two of them reach the last ring. |
+| Reviewed once | All used paths are reviewed. |
+| Automatic, not reviewed | The review of a path is not finished. The program then allows for 2 to 42 errors in 100 rings and almost never gives an exact year. |
+
+If a ring is probably missing or counted twice, the page names the place. Click on it to see these rings on the strip. If a year outside your possible years fits better, the page says so and offers to search there.
+
+The table in the report and the exported files give each ring a calendar year only when the label is "Dated" and no ring count is in doubt. In every other case they give ring numbers.
+
+## All timbers of a building
+
+**Date all timbers together** on the project page compares the timbers with the references and with each other. A timber without a date of its own can get one this way. The table shows the result together, the result alone and the timbers that support it.
+
+- Relative dates, for example "Plate ends 2 years after Sill", also hold when no calendar year is known.
+- Two timbers can come from one tree. If their rings match that closely, the page says so, because they then support the date only once.
+- A timber with fewer than 20 measured rings gets no date. It does not disturb the others.
+- The result also becomes the date of each sample. If you date a sample alone later, that result replaces it, and the table says so.
+
+Five timbers took 2.5 seconds in a test, and 30 timbers took about one minute. You can keep working during that time.
 
 ## Saving and recovery
 
@@ -106,6 +143,7 @@ The present engine gives no probabilities and never returns "Dated to within two
 | --- | --- |
 | `reports/<sample>.html` | The report with scan, path, measurements, date, evidence, warnings and settings |
 | `measurements/<sample>-<path>.csv` | One row for each ring, oldest first. `dendro date` reads this file. |
+| `measurements/<sample>-average.csv` | The average of all paths that fit together. This is the series that the program dates. |
 | `measurements/<sample>.rwl` | Tucson file with calendar years, only for a reliable date |
 | `measurements/<sample>-ring-numbers.rwl` | Tucson file of an undated sample. Ring 1 has the year 1. |
 | `measurements/<sample>.session.json` | All measurements and settings |
@@ -116,10 +154,21 @@ The Tucson format has no sign for a ring without a width. A series with a gap is
 
 ## Limits
 
-- Large scans need memory. A scan of 20,000 × 8,000 pixels with 16-bit color used 3.0 GB while it opened and 4.0 GB while the rings were found. On an M1 Max, opening took 5.8 seconds and finding the rings 4.8 seconds.
-- **Compare** finds most errors, but its place is only a range. In a test with 90 pairs of cores, two merged rings were noticed in at least 97% of the pairs. The named range was 11 to 18 rings long on average. It held the right place in 91% of the pairs when the error was 45 rings from the bark, in 56% at 15 rings and in 10% at 3 rings. Look at the last 15 rings with special care.
-- In the same test, **Compare** reported a difference in 8% of the correct pairs.
-- The pages were tested in Chromium and WebKit, the engines of Chrome and Safari.
+- **Ring detection** was not tested on flatbed scans or building timber, and not on hemlock, red spruce or white pine. The [imaging validation](imaging-validation.md) lists the errors on other wood. All scans in the tests of the workbench are synthetic.
+- **Compare** can confirm a ring count but not prove it. This table shows what it said about 1,166 pairs of cores from 98 archive sites. Each pair comes from one tree and has 80 shared rings. For the lower rows, one ring edge was removed on one core. Pairs of paths on one section were not measured.
+
+  | Ring count | Same count | Not certain | Counts or ends differ | No match |
+  | --- | ---: | ---: | ---: | ---: |
+  | Right | 68% | 14% | 7% | 11% |
+  | One edge missed, 30 rings from the bark | 0.1% | 3% | 72% | 25% |
+  | One edge missed, 10 rings from the bark | 0% | 17% | 57% | 26% |
+  | One edge missed, 2 rings from the bark | 0% | 27% | 51% | 22% |
+
+  When it names a range of rings, the range is about 10 rings long. It held the missed edge in 91% of these pairs at 30 rings from the bark, in 82% at 10 rings and in 47% at 2 rings.
+- **A ring that is absent on every path** leaves no trace in the comparison.
+- **A gap with an unknown number of rings** splits a path into two series. The program dates the longest series and does not use the other side of the gap.
+- **Large scans need memory.** A scan of 20,000 × 8,000 pixels with 16-bit color used 3.0 GB while it opened and 4.0 GB while the rings were found. On an M1 Max, opening took 5 seconds and finding the rings 4 to 5 seconds.
+- **Browsers.** The pages were tested in Chromium and WebKit, the engines of Chrome and Safari. The printed report was tested in Chromium only.
 
 ## For developers
 
@@ -130,14 +179,14 @@ The server uses only the Python standard library. The pages in `src/dendro/workb
 | `cli.py`, `server.py` | The command, the local server and its interface |
 | `project.py` | The project folder, saving, history and recovery |
 | `scans.py` | Scans, picture tiles, the straightened strip and ring detection |
-| `series.py`, `compare.py`, `meaning.py`, `summary.py` | Ring series, comparison of paths, meaning of the outer edge, open points |
-| `contract.py`, `dating.py`, `species.py` | The shape of a dating result, the adapter that fills it, and the names of species |
+| `series.py`, `compare.py`, `meaning.py`, `summary.py` | Ring series, comparison and average of paths, meaning of the outer edge, open points |
+| `dating.py`, `results.py`, `jobs.py` | The adapter of the dating engine, the words of a stored result, and the queue of long calculations |
 | `charts.py`, `report.py`, `exports.py` | Charts, the report and the other files |
 | `../imaging/session.py` | The session format, shared with `dendro measure` |
 
-**Replace the dating engine** in `dating.py`. The functions `date_sample` and `date_building` return the shape that `contract.py` describes. `describe_references` returns the number of references, their years and their species. Nothing else knows which engine runs.
+**The dating engine** is `dendro.dating`. `DatingEngine` in `dating.py` loads the reference bank and the model once for each server and dates one sample (`date`) or a building (`date_together`). `compare.py` matches the paths with `combine_radii`. The engine counts the rings of the average series. The adapter turns each ring number into the number on a path, so the pages and the report never see the other one.
 
-**The ring detector** is `detect_rings` in `ring_detector.py`. Only `find_rings` in `scans.py` calls it. If its result has a `review_list`, the page takes the doubtful marks and the stretches with a possible missed edge from there. Without it, a mark with a confidence below 0.5 is doubtful.
+**The ring detector** is `detect_rings` in `ring_detector.py`. Only `find_rings` in `scans.py` calls it. The session keeps its confidence values, the stretches with a possible missed edge, the number of errors that it expects, and its opinion about the direction of the path.
 
 **Access.** The server listens on 127.0.0.1. Each call needs the random key of the run in the header `X-Dendro-Token`. The server also checks the headers `Host`, `Origin` and `Sec-Fetch-Site`, so another web page cannot use it. Files outside the project can be read only after the user entered their location, and only when they are images.
 
