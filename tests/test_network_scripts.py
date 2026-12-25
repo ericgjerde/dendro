@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import build_network_bank as build
 import numpy as np
 import pandas as pd
+import plot_network_results
 import pytest
 import validate_network as study
 
@@ -438,3 +439,28 @@ def test_the_bound_is_the_exact_binomial_one():
     assert study.lower_bound(299, 299) == pytest.approx(0.05 ** (1 / 299), abs=1e-4)
     assert study.lower_bound(298, 298) < 0.99 <= study.lower_bound(299, 299)
     assert study.lower_bound(0, 10) == 0.0
+
+
+def test_the_figures_are_drawn_from_the_saved_pieces_and_stay_the_same(tmp_path):
+    rng = np.random.default_rng(1)
+    rows = [
+        {
+            "kind": kind,
+            "rings": int(rng.integers(50, 151)),
+            "true_year": 1800,
+            "year": 1800 + int(rng.random() < 0.2),
+            "status": str(rng.choice(["recommended", "placed", "candidate", "undated"])),
+            "probability": float(rng.random()),
+            "problem": None,
+        }
+        for kind in ("piece, counted", "piece, miscounted")
+        for _ in range(200)
+    ]
+    figures = []
+    for run in ("first", "second"):
+        (tmp_path / run).mkdir()
+        pd.DataFrame(rows).to_csv(tmp_path / run / "pieces.csv", index=False)
+        plot_network_results.main(tmp_path / run)
+        figures.append([(tmp_path / run / f"{name}.svg").read_bytes() for name in ("length", "probability")])
+    assert figures[0] == figures[1]
+    assert all(b"<svg" in figure for figure in figures[0])
