@@ -8,7 +8,11 @@ export const pathStep = {
   title: "Path",
   arrange: ({ bench }) =>
     bench.arrange({ strip: true, points: true, hint: "The path laid out straight. Its rings should stand upright here." }),
-  leave: ({ bench }) => bench.setScanTool(null),
+  leave({ bench }) {
+    // Two points already make a path. Nobody should lose them because they went on without "Finish the path".
+    if (bench.scanView.tool === "draw" && bench.scanView.draft.length > 1) bench.finishPath();
+    bench.setScanTool(null);
+  },
 
   state({ store }) {
     const { paths } = store.session;
