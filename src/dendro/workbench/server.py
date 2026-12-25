@@ -806,12 +806,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         except OSError as exc:
             traceback.print_exc(file=sys.stderr)
+            self._discard_rest()
             message = f"The computer could not finish this step: {exc.strerror or exc}."
             reply = json_reply(
                 {"error": {"code": "system", "message": message}}, HTTPStatus.INTERNAL_SERVER_ERROR
             )
         except Exception:
             traceback.print_exc(file=sys.stderr)
+            self._discard_rest()
             message = (
                 "Something went wrong in the workbench. Your saved work is not affected. "
                 "Details are in the terminal."

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import errno
+import hashlib
 import http.client
 import json
 import os
@@ -275,6 +277,23 @@ def test_uploads_that_are_no_scan_leave_nothing_behind(client, name, body, messa
     error = client.call("POST", f"/api/scans?name={name}", body, status=400)
     assert message in error["message"]
     assert list((client.folder / "scans").iterdir()) == []
+
+
+def test_the_browser_learns_why_an_upload_failed(client, tmp_path, monkeypatch):
+    # The reply must wait for the rest of the file. Otherwise the browser only sees a broken connection.
+    class FullDisk:
+        def update(self, block):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    def upload(status):
+        return client.call("POST", "/api/scans?name=beam.tif", bytes(20_000_000), status=status)["message"]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hashlib, "sha256", FullDisk)
+        assert upload(500) == "The computer could not finish this step: No space left on device."
+    assert not list((client.folder / "scans").iterdir())
+    client.folder.rename(tmp_path / "unplugged")
+    assert "Connect its disk" in upload(503)
 
 
 def test_an_interrupted_upload_leaves_nothing_behind(client, small_scan):

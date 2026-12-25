@@ -274,6 +274,7 @@ class Project:
             raise WorkbenchError(f"{name} is not a scan. Use a TIFF, PNG, JPEG or BMP file.")
         if not 0 < length <= MAX_UPLOAD_BYTES:
             raise WorkbenchError("The file is empty or too large.")
+        self._check_folder()
         folder = self.folder / "scans"
         if shutil.disk_usage(folder).free < length + 200_000_000:
             raise WorkbenchError(f"There is not enough free disk space for {name}.")
