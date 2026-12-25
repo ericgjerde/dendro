@@ -29,7 +29,7 @@ export const pathStep = {
       h(
         "p",
         {},
-        "Rings are measured along a line from the center of the tree, called the pith, to the bark. Let it cross the rings at a right angle.",
+        "Rings are measured along a line from the center of the tree, called the pith, to the bark. Let it cross the rings at a right angle. It must not cross the center.",
       ),
       live(
         () => [bench.scanView.tool, bench.scanView.draft.length, paths().length],
@@ -56,7 +56,11 @@ function start({ store, bench }) {
   if (!paths.length) return [draw("Draw a path", "primary")];
   return [
     paths.length === 1 &&
-      h("p", {}, "Draw a second path on another part of the sample. When both paths give the same number of rings, the count is much safer."),
+      h(
+        "p",
+        {},
+        "Draw a second path on another part of the sample, for example on the other side of the center. When both paths give the same number of rings, the count is much safer.",
+      ),
     draw("Draw another path", ""),
   ];
 }
