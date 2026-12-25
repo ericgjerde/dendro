@@ -337,9 +337,10 @@ dialog::backdrop { background: rgb(10 18 30 / 0.5); }
 .keys { grid-template-columns: 9.4rem minmax(0, 1fr); }
 .keys dt, .words dt { font-weight: 600; }
 .versions { display: grid; gap: 0.5rem; }
-/* At the top, because the strip and its overview at the bottom must stay visible. */
-.toasts { position: fixed; z-index: 10; left: 50%; top: 7.6rem; transform: translateX(-50%); }
-.toast { display: flex; align-items: center; gap: 1rem; max-width: min(44rem, 92vw); padding: 0.6rem 1rem; border-radius: var(--edge); background: light-dark(#17202b, #e8edf4); color: light-dark(#ffffff, #12171e); box-shadow: 0 8px 30px rgb(10 20 35 / 0.35); }
+/* At the top, because the strip and its overview at the bottom must stay visible. Over the middle of the
+   scan and not of the window, because the zoom buttons stand at the right edge of the scan. */
+.toasts { position: fixed; z-index: 10; left: 38%; top: 7.6rem; transform: translateX(-50%); }
+.toast { display: flex; align-items: center; gap: 1rem; max-width: min(44rem, 47vw); padding: 0.6rem 1rem; border-radius: var(--edge); background: light-dark(#17202b, #e8edf4); color: light-dark(#ffffff, #12171e); box-shadow: 0 8px 30px rgb(10 20 35 / 0.35); }
 .toast .button { background: none; border-color: currentColor; color: inherit; }
 .tip { position: fixed; z-index: 20; top: 0; left: 0; padding: 0.35rem 0.6rem; border-radius: 4px; background: light-dark(#17202b, #e8edf4); color: light-dark(#ffffff, #12171e); font-size: 0.9rem; white-space: pre-line; pointer-events: none; }
 
