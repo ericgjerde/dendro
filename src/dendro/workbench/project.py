@@ -14,6 +14,7 @@ or a result. Only old history versions are thinned out.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
@@ -30,7 +31,14 @@ from typing import Any, BinaryIO
 
 from ..imaging import session as sessions
 from ..imaging.session import SessionError, utc_now
-from .errors import Conflict, NotFound, OtherScanName, ScanUnavailable, WorkbenchError
+from .errors import (
+    Conflict,
+    NotFound,
+    OtherScanName,
+    ProjectUnavailable,
+    ScanUnavailable,
+    WorkbenchError,
+)
 from .scans import file_stamp
 
 PROJECT_FORMAT = "dendro-project"
@@ -51,6 +59,9 @@ class Project:
         self.folder = Path(folder).resolve()
         for name in FOLDERS:
             (self.folder / name).mkdir(parents=True, exist_ok=True)
+        for rest in (self.folder / "scans").glob(".upload-*"):
+            with contextlib.suppress(OSError):
+                rest.unlink()  # The program ended in the middle of this upload. The user has the original.
         self._file = self.folder / "project.json"
         self._lock = threading.RLock()
         self.notices: list[str] = []
@@ -84,8 +95,29 @@ class Project:
             raise WorkbenchError(
                 f"This project uses format version {version}. Use a newer version of Dendro to open it."
             )
-        data["scans"] = [entry for entry in data["scans"] if _valid_scan_entry(entry)]
+        self._repair(data)
         return data
+
+    def _repair(self, data: dict[str, Any]) -> None:
+        """Replace settings and scans that the pages cannot use, and say so. A person can edit this file."""
+        for key, title, check, usual in (
+            ("name", "project name", _project_name, self._usual_name()),
+            ("place", "place", _project_place, DEFAULT_PLACE),
+            ("years", "possible years", _project_years, DEFAULT_YEARS),
+        ):
+            try:
+                data[key] = check(data.get(key))
+            except WorkbenchError:
+                data[key] = check(usual)
+                self.notices.append(
+                    f"The {title} in project.json could not be used. The usual value is in its place. "
+                    "Check the project settings."
+                )
+        scans = [entry for entry in data["scans"] if _valid_scan_entry(entry)]
+        if lost := len(data["scans"]) - len(scans):
+            entries = "One scan" if lost == 1 else f"{lost} scans"
+            self.notices.append(f"{entries} in project.json could not be read. Add the same files again.")
+        data["scans"] = scans
 
     def _start_list(self) -> dict[str, Any]:
         """Write a new project.json. It lists the scans that existing samples need."""
@@ -93,7 +125,7 @@ class Project:
             "format": PROJECT_FORMAT,
             "schema_version": PROJECT_SCHEMA_VERSION,
             "software": sessions.SOFTWARE,
-            "name": self.folder.name,
+            "name": self._usual_name(),
             "created_at": utc_now(),
             "place": dict(DEFAULT_PLACE),
             "years": dict(DEFAULT_YEARS),
@@ -108,6 +140,9 @@ class Project:
                     continue
         return self._data
 
+    def _usual_name(self) -> str:
+        return self.folder.name.strip()[:120].strip() or "Project"
+
     def _write(self, data: Mapping[str, Any]) -> None:
         sessions.atomic_write_json(self._file, data)
 
@@ -117,20 +152,10 @@ class Project:
             return {key: self._data.get(key) for key in ("name", "place", "years")}
 
     def update_settings(self, values: Mapping[str, Any]) -> dict[str, Any]:
-        place, years = values.get("place"), values.get("years")
-        if not isinstance(place, Mapping) or not isinstance(years, Mapping):
-            raise WorkbenchError("The project settings are incomplete.")
-        latitude, longitude = place.get("latitude"), place.get("longitude")
-        if (latitude is None) != (longitude is None):
-            raise WorkbenchError("Enter both latitude and longitude, or leave both empty.")
         clean = {
-            "name": _text(values.get("name"), "The project name", 120, required=True),
-            "place": {
-                "name": _text(place.get("name"), "The place name", 120),
-                "latitude": check_number(latitude, "The latitude", -90, 90, optional=True),
-                "longitude": check_number(longitude, "The longitude", -180, 180, optional=True),
-            },
-            "years": check_years(years.get("from"), years.get("to")),
+            "name": _project_name(values.get("name")),
+            "place": _project_place(values.get("place")),
+            "years": _project_years(values.get("years")),
         }
         with self._lock:
             self._data = {**self._data, **clean}
@@ -253,6 +278,7 @@ class Project:
             raise WorkbenchError(f"{name} is not a scan. Use a TIFF, PNG, JPEG or BMP file.")
         if not 0 < length <= MAX_UPLOAD_BYTES:
             raise WorkbenchError("The file is empty or too large.")
+        self._check_folder()
         folder = self.folder / "scans"
         if shutil.disk_usage(folder).free < length + 200_000_000:
             raise WorkbenchError(f"There is not enough free disk space for {name}.")
@@ -289,7 +315,15 @@ class Project:
     # ----------------------------------------------------------------------
     # Samples
 
+    def _check_folder(self) -> None:
+        """A folder on an external disk can be gone for a while. Its samples are not gone."""
+        if not (self.folder / "sessions").is_dir():
+            raise ProjectUnavailable(
+                f"The project folder {self.folder} cannot be reached. Connect its disk or put the folder back."
+            )
+
     def sample_ids(self) -> list[str]:
+        self._check_folder()
         suffix = ".session.json"
         names = (path.name.removesuffix(suffix) for path in (self.folder / "sessions").glob(f"*{suffix}"))
         return sorted(name for name in names if _is_identifier(name))
@@ -310,7 +344,12 @@ class Project:
         scan = self.scan(scan_id)
         name = _text(name, "The sample name", 120, required=True)
         with self._lock:
-            taken = set(self.sample_ids()) | {path.name for path in self._removed().glob("*")}
+            # A name with leftovers is taken too: they hold the versions and the date of another sample.
+            folder = self.folder / "sessions"
+            taken = {path.name.split(".")[0] for path in folder.glob("*.json")}
+            taken |= {
+                path.name for place in (folder / "history", self._removed()) for path in place.glob("*")
+            }
             base = _identifier_from(name)
             sample_id = base
             number = 2
@@ -323,7 +362,7 @@ class Project:
             try:
                 if imported is None:
                     payload = sessions.new_session(
-                        sample_id=sample_id, name=name, scan=identity, metadata_dpi=scan["dpi_x"]
+                        sample_id=sample_id, name=name, scan=identity, metadata_dpi=_stated_dpi(scan)
                     )
                 else:
                     payload = sessions.upgrade_session(imported, sample_id=sample_id, name=name)
@@ -336,7 +375,7 @@ class Project:
                     )
                     payload["scan"] = {**identity, "binding": binding}
                     payload["sample"].update(id=sample_id, name=name)
-                    payload["scale"]["metadata_dpi"] = scan["dpi_x"]
+                    payload["scale"]["metadata_dpi"] = _stated_dpi(scan)
                     payload["revision"] = 0
                     payload = sessions.validate_session(payload)
             except sessions.ScanNameError as exc:
@@ -352,6 +391,7 @@ class Project:
         path = self._session_path(sample_id)
         with self._lock:
             if not path.exists():
+                self._check_folder()
                 raise NotFound("There is no such sample in this project.")
             try:
                 return self._valid_session(path, sample_id), ""
@@ -387,24 +427,51 @@ class Project:
             **payload,
             "software": sessions.SOFTWARE,
             "saved_at": utc_now(),
-            "revision": payload["revision"] + 1,
+            # The user can put back an older file. Its next version still comes after all others.
+            "revision": max(payload["revision"], self._newest_revision(sample_id)) + 1,
         }
         data = sessions.session_bytes(payload)
         sessions.atomic_write_bytes(self._session_path(sample_id), data)
-        history = self._history(sample_id)
-        history.mkdir(parents=True, exist_ok=True)
-        sessions.atomic_write_bytes(
-            history / f"{payload['revision']:06d}-{_stamp()}.json", data, durable=False
-        )
-        self._thin(history)
+        try:
+            self._keep_version(sample_id, payload["revision"], data)
+            self._thin(self._history(sample_id))
+        except (OSError, ValueError) as exc:
+            # The change is saved. After an error the page would save it again and meet its own revision.
+            self._tell(
+                f"The changes of {payload['sample']['name']} are saved, but the list of earlier versions "
+                f"is not complete: {getattr(exc, 'strerror', None) or exc}."
+            )
         return payload
 
+    def _keep_version(self, sample_id: str, revision: int, data: bytes) -> None:
+        history = self._history(sample_id)
+        history.mkdir(parents=True, exist_ok=True)
+        sessions.atomic_write_bytes(history / f"{revision:06d}-{_stamp()}.json", data, durable=False)
+
+    def _newest_revision(self, sample_id: str) -> int:
+        files = self._version_files(sample_id)
+        return int(files[0].stem.split("-")[0]) if files else 0
+
+    def _present_is_kept(self, sample_id: str) -> bool:
+        """Whether the present file is the newest version in the history. A file that the user put there is not."""
+        files = self._version_files(sample_id)
+        return bool(files) and files[0].read_bytes() == self._session_path(sample_id).read_bytes()
+
+    def _tell(self, text: str) -> None:
+        """Show a text on the project page until the workbench stops."""
+        if text not in self.notices:
+            self.notices.append(text)
+
     def versions(self, sample_id: str) -> list[dict[str, Any]]:
-        """Earlier versions, newest first."""
-        if not self._session_path(sample_id).exists():
+        """The present version, then the earlier ones, newest first."""
+        present = self._session_path(sample_id)
+        if not present.exists():
             raise NotFound("There is no such sample in this project.")
+        files = self._version_files(sample_id)
+        if not self._present_is_kept(sample_id):
+            files.insert(0, present)
         listed = []
-        for path in self._version_files(sample_id):
+        for path in files:
             try:
                 payload = sessions.upgrade_session(sessions.read_session(path), sample_id=sample_id)
             except SessionError:
@@ -433,6 +500,11 @@ class Project:
                 payload = self._valid_session(path, sample_id)
             except SessionError as exc:
                 raise WorkbenchError(f"This version cannot be used. {exc}") from exc
+            if payload["scan"]["sha256"] != current["scan"]["sha256"]:
+                raise ScanUnavailable("This version belongs to a different scan.")
+            if not self._present_is_kept(sample_id):
+                present = self._session_path(sample_id).read_bytes()
+                self._keep_version(sample_id, self._newest_revision(sample_id) + 1, present)
             log = [
                 *current["log"],
                 {"at": utc_now(), "action": f"Restored the version saved {payload['saved_at']}"},
@@ -447,7 +519,8 @@ class Project:
             session = self._session_path(sample_id)
             if not session.exists():
                 raise NotFound("There is no such sample in this project.")
-            target = self._removed() / sample_id
+            # The folder exists when the user took the sample out before and put its file back.
+            target = _free_name(self._removed(), sample_id)
             target.mkdir(parents=True)
             for path in (self.dating_path(sample_id), self._history(sample_id), session):
                 if path.exists():
@@ -497,15 +570,24 @@ class Project:
                 payload = self._valid_session(path, sample_id)
             except SessionError:
                 continue
-            damaged = self._session_path(sample_id)
             kept = self._history(sample_id) / f"damaged-{_stamp()}.json"
-            os.replace(damaged, kept)
             payload["log"].append({"at": utc_now(), "action": f"Recovered revision {payload['revision']}"})
-            payload = self._store(payload)
-            return payload, (
-                f"The saved file of this sample was damaged. The version saved {_version_time(path):%Y-%m-%d %H:%M:%S} "
-                f"UTC was recovered from the history. The damaged file is kept as {kept.name}."
+            try:
+                # A copy, because a sample without its file would disappear when the next step fails.
+                sessions.atomic_write_bytes(kept, self._session_path(sample_id).read_bytes())
+                payload = self._store(payload)
+            except OSError as exc:
+                raise WorkbenchError(
+                    "The saved file of this sample is damaged, and it cannot be recovered now: "
+                    f"{exc.strerror or exc}. The earlier versions are still there."
+                ) from exc
+            text = (
+                f"was damaged. The version saved {_version_time(path):%Y-%m-%d %H:%M:%S} UTC was recovered "
+                f"from the history. The damaged file is kept as {kept.name}."
             )
+            # The project page loads every sample first, so the page of the sample rarely gets this text.
+            self._tell(f"The saved file of {payload['sample']['name']} {text}")
+            return payload, f"The saved file of this sample {text}"
         raise WorkbenchError(
             f"This sample cannot be opened, and there is no earlier version. {problem}"
         ) from problem
@@ -551,6 +633,29 @@ def check_years(earliest: Any, latest: Any) -> dict[str, int]:
     if first > last:
         raise WorkbenchError("The earliest year must not be after the latest year.")
     return {"from": int(first), "to": int(last)}
+
+
+def _project_name(value: Any) -> str:
+    return _text(value, "The project name", 120, required=True)
+
+
+def _project_place(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise WorkbenchError("The project settings are incomplete.")
+    latitude, longitude = value.get("latitude"), value.get("longitude")
+    if (latitude is None) != (longitude is None):
+        raise WorkbenchError("Enter both latitude and longitude, or leave both empty.")
+    return {
+        "name": _text(value.get("name"), "The place name", 120),
+        "latitude": check_number(latitude, "The latitude", -90, 90, optional=True),
+        "longitude": check_number(longitude, "The longitude", -180, 180, optional=True),
+    }
+
+
+def _project_years(value: Any) -> dict[str, int]:
+    if not isinstance(value, Mapping):
+        raise WorkbenchError("The project settings are incomplete.")
+    return check_years(value.get("from"), value.get("to"))
 
 
 def safe_file_name(name: str) -> str:
@@ -620,6 +725,12 @@ def _chosen_image(location: str) -> Path:
     return path
 
 
+def _stated_dpi(scan: Mapping[str, Any]) -> float | None:
+    """The resolution in the file. Two different values are none, because widths need one for all directions."""
+    across, down = scan["dpi_x"], scan["dpi_y"]
+    return None if across and down and abs(across / down - 1) > 0.01 else across
+
+
 def _valid_scan_entry(entry: Any) -> bool:
     return (
         isinstance(entry, dict)
@@ -628,6 +739,11 @@ def _valid_scan_entry(entry: Any) -> bool:
         and isinstance(entry.get("sha256"), str)
         and entry["sha256"].startswith(entry["id"])
         and isinstance(entry.get("path"), str)
+        and isinstance(entry.get("file_name"), str)
         and isinstance(entry.get("linked"), bool)
         and all(isinstance(entry.get(key), int) for key in ("width", "height", "bits", "channels"))
+        and all(
+            entry.get(key, "") is None or isinstance(entry.get(key), (int, float))
+            for key in ("dpi_x", "dpi_y")
+        )
     )

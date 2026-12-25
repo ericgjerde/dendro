@@ -14,6 +14,7 @@ from dendro.workbench import dating
 from dendro.workbench.compare import combine
 from dendro.workbench.dating import WOOD_TYPES, DatingEngine, DatingRequest, page_words, wood_name
 from dendro.workbench.errors import NoReferences, WorkbenchError
+from dendro.workbench.meaning import common_edge_meaning
 from dendro.workbench.results import (
     confirmed_years,
     relative_date,
@@ -29,6 +30,7 @@ from .workbench_samples import path_with, pattern, positions_of, session_with
 from .workbench_scan import ROOT
 
 YEARS = (1650, 1900)
+STORED = ("at", "used", "left_out", "older_rings", "newer_rings", "settings", "together", "result")
 
 
 @pytest.fixture(scope="module")
@@ -55,12 +57,12 @@ def missing_mark(widths: np.ndarray, ring: int) -> np.ndarray:
 
 
 def sample(*rows, **values) -> dict:
-    """A sample with one path for each row of widths. The paths are called A, B, C and so on."""
+    """A sample of hemlock with one path for each row of widths. The paths are called A, B, C and so on."""
     paths = [
         row if isinstance(row, dict) else path_with(positions_of(row), path_id="abcdef"[index])
         for index, row in enumerate(rows)
     ]
-    return session_with(*paths, **values)
+    return session_with(*paths, **{"wood": "TSCA", **values})
 
 
 def date(engine: DatingEngine, session: dict, *, without=(), years=YEARS, species="TSCA", **values) -> dict:
@@ -193,6 +195,44 @@ def test_an_earlier_end_is_open_until_the_outer_edge_explains_it(tree, edge, is_
     (pair,) = describe_sample(session)["comparisons"]
     assert (pair["status"], pair["offset"], pair["open"]) == ("agree", -3, is_open)
     assert "Path B ends 3 rings before Path A" in pair["text"]
+
+
+BEHIND = "Path {} reaches the outer edge too, but it ends {} before path {}. Check the outermost rings of both paths."
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "headline", "note"),
+    [
+        # Path B shows the beginning of one more ring, so the tree still lived in the next spring.
+        (("bark", 130, "yes", 0, 0), ("bark", 130, "no", 0, 0), "Cut during the growing season of 1788", BEHIND.format("A", "one ring", "B")),
+        # On path B, four more rings were counted in crushed wood. The bark of path A lies on an older ring.
+        (("bark", 130, "yes", 0, 0), ("none", 130, "yes", 0, 4), "Not cut before 1791", BEHIND.format("A", "4 rings", "B")),
+        # The ring of 1787 is absent under the bark of path B, and the user recorded it.
+        (("none", 130, "yes", 0, 0), ("bark", 129, "yes", 1, 0), "Cut between autumn 1787 and spring 1788", None),
+        (("none", 130, "yes", 0, 0), ("bark", 127, "yes", 0, 0), "Not cut before 1787", BEHIND.format("B", "3 rings", "A")),
+        (("none", 130, "yes", 0, 0), ("bark", 127, "no", 0, 0), "Not cut before 1787", BEHIND.format("B", "2 rings", "A")),
+        (("bark", 130, "yes", 0, 0), ("none", 125, "yes", 0, 0), "Cut between autumn 1787 and spring 1788", None),
+        # Nobody could count the rings outside the last mark of path B. That is a contradiction only at the last ring.
+        (("bark", 130, "yes", 0, 0), ("none", 125, "yes", 0, None), "Cut between autumn 1787 and spring 1788", None),
+        (("bark", 130, "yes", 0, 0), ("none", 130, "yes", 0, None), "Not cut before 1787", BEHIND.format("A", "one ring", "B")),
+    ],
+)
+def test_the_path_that_shows_the_latest_ring_decides(tree, first, second, headline, note):
+    """``rings`` of the tree are complete on a path. The last one of the tree grew in 1787."""
+
+    def path(path_id, edge, rings, complete, absent, unmeasured):
+        marks = [{"position_px": value} for value in positions_of(measured(tree[:rings], ord(path_id)))]
+        if complete == "no":
+            marks.append({"position_px": marks[-1]["position_px"] + 3})
+        marks[-1]["absent"] = absent
+        edge = {"outer_edge": edge, "last_ring_complete": complete, "unmeasured_outer_rings": unmeasured}
+        return path_with(marks, path_id=path_id, edge=edge)
+
+    session = session_with(path("a", *first), path("b", *second))
+    ends = [(item.series, item.offset) for item in combine(session).used]
+    meaning = common_edge_meaning(session, ends, 1787, "recommended")
+    assert len(ends) == 2 and meaning["headline"] == headline
+    assert [text for text in meaning["reasons"] if "reaches the outer edge" in text] == ([note] if note else [])
 
 
 # --------------------------------------------------------------------------
@@ -387,15 +427,58 @@ def test_a_result_says_when_the_sample_has_changed_or_offers_more(engine, tree):
     assert gone["stale"] and gone["basis"] == ["This result uses path A with 130 rings."] and gone["meaning"] is None
 
 
+def test_an_old_result_never_gives_the_year_of_a_deleted_path_to_another_one(engine, tree):
+    edge = {"outer_edge": "bark", "last_ring_complete": "yes"}
+    first = path_with(positions_of(measured(tree, 1)), edge=edge)
+    second = path_with(positions_of(measured(tree[:-4], 2)), path_id="b", edge=edge)
+    dated = date(engine, session_with(first, second), ring_count="verified")
+    assert (dated["year_text"], dated["meaning"]["path"]) == ("1787", "a")
+
+    stored = {key: dated[key] for key in STORED}
+    left = view_dating(session_with(second), stored)
+    assert left["stale"] and left["meaning"]["path"] == "b"
+    assert left["meaning"]["headline"] == "Cut between autumn 1783 and spring 1784"
+
+
 def test_reviewed_marks_and_a_second_path_make_the_ring_count_more_certain(engine, tree):
     unchecked = session_with(path_with(positions_of(measured(tree, 1)), reviewed=False))
     view = date(engine, unchecked)
-    stored = {key: view[key] for key in ("at", "used", "left_out", "older_rings", "newer_rings", "settings", "together", "result")}
+    stored = {key: view[key] for key in STORED}
     assert view["settings"]["ring_count"] == "automatic"
     assert view_dating(sample(measured(tree, 1)), stored)["news"].startswith("The ring count is more certain now")
     # The user's own word about the count is not overruled.
     by_hand = {**stored, "settings": {**stored["settings"], "by_hand": True}}
     assert view_dating(sample(measured(tree, 1)), by_hand)["news"] == ""
+
+
+def test_a_ring_count_that_is_in_doubt_again_takes_the_years_away(engine, tree):
+    rows = measured(tree, 1), measured(tree, 2)
+    dated = date(engine, sample(*rows))
+    assert (dated["label"], confirmed_years(dated)) == ("Dated", {"a": 1787, "b": 1787})
+    stored = {key: dated[key] for key in STORED}
+
+    # The user takes back the review of one path. No ring changes, so the result does not become old.
+    marks = [positions_of(row) for row in rows]
+    unsure = view_dating(session_with(path_with(marks[0]), path_with(marks[1], path_id="b", reviewed=False)), stored)
+    assert not unsure["stale"] and unsure["news"].startswith("The ring count is less certain now")
+    assert confirmed_years(unsure) == {}
+    # A new path shows one ring less.
+    more = view_dating(sample(*rows, measured(missing_mark(tree, 60), 3)), stored)
+    assert more["news"] == "Path C is not part of this result yet." and confirmed_years(more) == {}
+    # A new path that agrees changes nothing.
+    more = view_dating(sample(*rows, measured(tree, 3)), stored)
+    assert more["news"] == "Path C is not part of this result yet." and confirmed_years(more) == confirmed_years(dated)
+    # The user's own word holds until a ring changes.
+    by_hand = {**stored, "settings": {**stored["settings"], "by_hand": True}}
+    assert confirmed_years(view_dating(sample(rows[0], path_with(marks[1], path_id="b", reviewed=False)), by_hand))
+
+
+def test_a_result_for_another_kind_of_wood_says_so(engine, tree):
+    dated = date(engine, sample(measured(tree, 1), measured(tree, 2), wood="TSCA"))
+    stored = {key: dated[key] for key in STORED}
+    assert dated["news"] == ""
+    changed = view_dating(sample(measured(tree, 1), measured(tree, 2), wood="PCRU"), stored)
+    assert changed["news"] == "The kind of wood has changed since this result was calculated."
 
 
 def test_only_paths_with_a_certain_count_get_years(engine, tree):

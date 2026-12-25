@@ -93,7 +93,7 @@ class OpenScan:
         y = (y + 0.5) / step - 0.5
 
         left, top = max(0, math.floor(x.min()) - 1), max(0, math.floor(y.min()) - 1)
-        part = image[top : math.ceil(y.max()) + 2, left : math.ceil(x.max()) + 2]
+        part = image[top : max(0, math.ceil(y.max()) + 2), left : max(0, math.ceil(x.max()) + 2)]
         if not part.size:
             return _png(np.full((TILE_SIZE, width), OUTSIDE_SCAN[0], dtype=np.uint8))
         return _png(

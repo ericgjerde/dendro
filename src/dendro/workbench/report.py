@@ -21,7 +21,7 @@ from .dating import percent, wood_name
 from .meaning import BUILDING_NOTE
 from .results import confirmed_years
 from .scans import jpeg
-from .series import Series, path_series
+from .series import Series, path_series, unmeasured_outside
 from .summary import expected_errors, scale_text
 
 CHART_WIDTH = 720
@@ -125,7 +125,7 @@ def _edge(session: Mapping[str, Any], description: Mapping[str, Any]) -> str:
     rows = []
     for path in session["paths"]:
         edge = path["edge"]
-        unmeasured = edge["unmeasured_outer_rings"]
+        unmeasured = unmeasured_outside(path)
         rows.append(
             [
                 path["name"],
@@ -381,10 +381,18 @@ def _measurements(series: Sequence[tuple[Mapping[str, Any], Series]], years: Map
             text = {"missing": "no width", "absent": "absent"}.get(ring.kind, f"{ring.width_mm:.2f}")
             rows.setdefault(row, [""] * 10)[number - row] = f"{text}?" if ring.uncertain else text
         head = ["Year" if last is not None else "Ring", *(f"+{index}" for index in range(10))]
-        extra = ""
-        if item.unfinished_ring:
-            width = f"{item.unfinished_ring.width_mm:.2f} mm"
-            extra = f"<p>The last ring is not complete. It measures {width} and is not listed.</p>"
+        notes = []
+        if ring := item.unfinished_ring:
+            size = "has no width" if ring.kind == "missing" else f"measures {ring.width_mm:.2f} mm"
+            notes.append(f"The last ring is not complete. It {size} and is not listed.")
+        if absent := item.absent_outside:
+            rings = (
+                "One absent ring at the outer end is"
+                if absent == 1
+                else f"{absent} absent rings at the outer end are"
+            )
+            notes.append(f"{rings} not listed.")
+        extra = f"<p>{' '.join(notes)}</p>" if notes else ""
         table = _table(head, [[str(row), *cells] for row, cells in rows.items()], numbers=set(range(1, 11)))
         parts.append(f"<h3>Path {escape(item.name)}, {len(item.rings)} rings</h3>{table}{extra}")
     if not parts:

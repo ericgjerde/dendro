@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import errno
+import hashlib
 import http.client
 import json
 import os
@@ -18,12 +20,14 @@ from urllib.parse import quote
 import cv2
 import numpy as np
 import pytest
+from PIL import Image
 
-from dendro.imaging.session import file_sha256, path_length_px
+from dendro.imaging.session import atomic_write_bytes, file_sha256, path_length_px
 from dendro.reference.measurements import load_measurement_values
 from dendro.workbench import dating
+from dendro.workbench.cli import RUN_FILE, _running_address
 from dendro.workbench.dating import DatingEngine
-from dendro.workbench.project import Project, safe_file_name
+from dendro.workbench.project import DEFAULT_PLACE, DEFAULT_YEARS, Project, safe_file_name
 from dendro.workbench.server import Workbench, WorkbenchServer
 
 from .dating_world import PLACE, World
@@ -275,6 +279,23 @@ def test_uploads_that_are_no_scan_leave_nothing_behind(client, name, body, messa
     assert list((client.folder / "scans").iterdir()) == []
 
 
+def test_the_browser_learns_why_an_upload_failed(client, tmp_path, monkeypatch):
+    # The reply must wait for the rest of the file. Otherwise the browser only sees a broken connection.
+    class FullDisk:
+        def update(self, block):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    def upload(status):
+        return client.call("POST", "/api/scans?name=beam.tif", bytes(20_000_000), status=status)["message"]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hashlib, "sha256", FullDisk)
+        assert upload(500) == "The computer could not finish this step: No space left on device."
+    assert not list((client.folder / "scans").iterdir())
+    client.folder.rename(tmp_path / "unplugged")
+    assert "Connect its disk" in upload(503)
+
+
 def test_an_interrupted_upload_leaves_nothing_behind(client, small_scan):
     data = small_scan.read_bytes()
     with socket.create_connection(("127.0.0.1", client.server.server_port), timeout=10) as connection:
@@ -287,6 +308,15 @@ def test_an_interrupted_upload_leaves_nothing_behind(client, small_scan):
         reply = b"".join(iter(lambda: connection.recv(65536), b""))  # Head and body can arrive separately.
     assert b"stopped early" in reply
     assert list((client.folder / "scans").iterdir()) == []
+
+
+def test_the_next_start_removes_an_upload_that_the_end_of_the_program_cut_off(client, small_scan):
+    scans = client.folder / "scans"
+    kept = [scans / "beam.tif", scans / ".hidden.tif", scans / "upload-1.tif"]
+    for path in (*kept, scans / ".upload-8e55715a63c61801.tif"):
+        path.write_bytes(small_scan.read_bytes())
+    Project(client.folder)
+    assert sorted(scans.iterdir()) == sorted(kept)
 
 
 @pytest.mark.parametrize(
@@ -366,6 +396,51 @@ def test_tiles_strips_and_thumbnails_are_pictures(client, sample):
         assert cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) is not None
         assert headers["X-Content-Type-Options"] == "nosniff"
     client.call("GET", f"{scan}/tile/0/99/0", status=404)
+
+
+def test_the_scale_is_not_taken_from_a_file_with_two_resolutions(client, tmp_path):
+    # Along a path from top to bottom, every width would be wrong by a factor of 2.
+    def scale(across, down):
+        path = tmp_path / f"{across}-{down}.tif"
+        Image.fromarray(np.full((60, 90), across % 251, np.uint8)).save(path, dpi=(across, down))
+        scan = client.upload(path)
+        assert (scan["dpi_x"], scan["dpi_y"]) == (across, down)
+        return client.call("POST", "/api/samples", {"scan_id": scan["id"], "name": "Sill"})["session"]["scale"]
+
+    unknown = {"dpi": None, "source": "unknown", "confirmed": False, "metadata_dpi": None, "calibration": None}
+    assert scale(600, 300) == scale(300, 600) == unknown
+    assert scale(1200, 1199)["dpi"] == 1200
+
+
+@pytest.mark.parametrize("bits", [8, 16])
+def test_a_scan_that_another_program_has_turned_can_be_measured(client, tmp_path, bits):
+    # Such a program leaves the pixels of a TIFF file as they are and sets a mark in its header.
+    pixels = np.random.default_rng(1).integers(0, 256, (40, 90), np.uint8)
+    turns = {
+        1: lambda image: image,
+        2: np.fliplr,
+        3: lambda image: np.rot90(image, 2),
+        4: np.flipud,
+        5: np.transpose,
+        6: lambda image: np.rot90(image, -1),
+        7: lambda image: np.rot90(image, 2).T,
+        8: np.rot90,
+    }
+    for mark, turned in turns.items():
+        path = tmp_path / f"turned-{mark}.tif"
+        stored = pixels if bits == 8 else pixels.astype(np.uint16) * 257
+        Image.fromarray(stored).save(path, tiffinfo={274: mark}, dpi=(600, 600))
+        upright = turned(pixels)
+        height, width = upright.shape
+
+        scan = client.upload(path)
+        opened = client.call("GET", f"/api/scans/{scan['id']}")
+
+        assert (scan["width"], scan["height"]) == (opened["width"], opened["height"]) == (width, height)
+        _, _, tile = client.send("GET", f"/api/scans/{scan['id']}/tile/0/0/0")
+        shown = cv2.imdecode(np.frombuffer(tile, np.uint8), cv2.IMREAD_UNCHANGED)
+        assert shown.shape == upright.shape
+        assert np.corrcoef(shown.ravel(), upright.ravel())[0, 1] > 0.99
 
 
 # --------------------------------------------------------------------------
@@ -508,6 +583,39 @@ def test_earlier_versions_can_be_restored(client, sample):
         client.call("POST", "/api/samples/north-sill/restore", {"version": version}, status=404)
 
 
+def test_work_goes_on_from_an_older_file_that_the_user_put_back(client, sample):
+    path = client.folder / "sessions" / "north-sill.session.json"
+    history = client.folder / "sessions" / "history" / "north-sill"
+
+    def versions():
+        return client.call("GET", "/api/samples/north-sill/versions")["versions"]
+
+    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
+    backup = path.read_bytes()
+    for revision in range(2, 50):
+        save(client, with_marks(sample["session"], [10, 30, 55, 60 + revision]), revision)
+    path.write_bytes(backup)
+
+    # The page shows the first entry as the present version.
+    assert [(item["revision"], item["marks"]) for item in versions()[:2]] == [(2, 3), (50, 4)]
+    session = client.call("GET", "/api/samples/north-sill")["session"]
+    assert (session["revision"], len(session["paths"][0]["boundaries"])) == (2, 3)
+    save(client, with_marks(session, [11, 33]), 2)
+    save(client, with_marks(session, [12, 34]), 51)
+    assert [(item["revision"], item["marks"]) for item in versions()[:3]] == [(52, 2), (51, 2), (50, 4)]
+
+    path.write_bytes(b"{")
+    recovered = client.call("GET", "/api/samples/north-sill")["session"]
+    assert [mark["position_px"] for mark in recovered["paths"][0]["boundaries"]] == [12, 34]
+
+    # A version that is only in this file stays in the list when the user goes back to another one.
+    by_hand = json.loads(path.read_bytes())
+    by_hand["sample"]["notes"] = "Changed in a text editor"
+    path.write_text(json.dumps(by_hand))
+    client.call("POST", "/api/samples/north-sill/restore", {"version": versions()[1]["version"]})
+    assert any("Changed in a text editor" in item.read_text() for item in history.iterdir())
+
+
 def test_a_damaged_session_is_recovered_from_the_history(client, sample):
     save(client, with_marks(sample["session"], [10, 30, 55]), 1)
     path = client.folder / "sessions" / "north-sill.session.json"
@@ -518,6 +626,32 @@ def test_a_damaged_session_is_recovered_from_the_history(client, sample):
     assert "was damaged" in reply["notice"]
     assert client.call("GET", "/api/samples/north-sill")["notice"] == ""
     assert len(list((client.folder / "sessions" / "history" / "north-sill").glob("damaged-*.json"))) == 1
+
+
+def test_the_project_page_tells_about_a_recovered_sample(client, sample):
+    """This page opens first and loads every sample, so the recovery happens there."""
+    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
+    path = client.folder / "sessions" / "north-sill.session.json"
+    path.write_bytes(path.read_bytes()[:200])
+    for _ in range(2):
+        (notice,) = client.call("GET", "/api/project")["notices"]
+        assert notice.startswith("The saved file of North sill was damaged. The version saved ")
+
+
+def test_a_damaged_sample_waits_for_its_recovery_when_the_disk_is_full(client, sample, monkeypatch):
+    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
+    path = client.folder / "sessions" / "north-sill.session.json"
+    path.write_bytes(damaged := path.read_bytes()[:200])
+
+    def full(*values, **options):
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("dendro.imaging.session.atomic_write_bytes", full)
+        (listed,) = client.call("GET", "/api/project")["samples"]
+        assert "cannot be recovered now: No space left on device" in listed["problem"]
+    assert path.read_bytes() == damaged
+    assert len(client.call("GET", "/api/samples/north-sill")["session"]["paths"][0]["boundaries"]) == 3
 
 
 def test_a_crash_during_a_save_keeps_the_last_complete_version(client, sample, monkeypatch):
@@ -535,6 +669,37 @@ def test_a_crash_during_a_save_keeps_the_last_complete_version(client, sample, m
     reopened.server.shutdown()
     assert session["revision"] == 2 and len(session["paths"][0]["boundaries"]) == 3
     assert not list((client.folder / "sessions").glob(".dendro-*"))
+
+
+def test_a_change_counts_as_saved_when_only_its_copy_in_the_history_fails(client, sample, monkeypatch):
+    """With an error, the page would save again and take its own revision for that of another window."""
+    write = atomic_write_bytes
+
+    def full(path, data, **options):
+        if "history" in Path(path).parts:
+            raise OSError(28, "No space left on device")
+        write(path, data, **options)
+
+    monkeypatch.setattr("dendro.imaging.session.atomic_write_bytes", full)
+    assert save(client, with_marks(sample["session"], [10, 30, 55]), 1)["revision"] == 2
+    assert save(client, with_marks(sample["session"], [10, 30]), 2)["revision"] == 3
+    (notice,) = client.call("GET", "/api/project")["notices"]
+    assert notice == (
+        "The changes of North sill are saved, but the list of earlier versions is not complete: "
+        "No space left on device."
+    )
+
+
+def test_a_change_waits_while_the_project_folder_is_out_of_reach(client, sample, tmp_path):
+    """The page tries again after an answer of 500 or more. After any other error it asks for an undo."""
+    session = with_marks(sample["session"], [10, 30, 55])
+    client.folder.rename(tmp_path / "unplugged")
+    error = save(client, session, 1, status=503)
+    assert error["code"] == "project_unavailable" and "Connect its disk" in error["message"]
+    client.call("GET", "/api/project", status=503)
+    assert not client.folder.exists()
+    (tmp_path / "unplugged").rename(client.folder)
+    assert save(client, session, 1)["revision"] == 2
 
 
 def test_a_new_run_opens_the_project_as_it_was(client, sample, tmp_path):
@@ -559,6 +724,47 @@ def test_a_damaged_project_file_does_not_lose_samples(client, sample, tmp_path):
     assert project["samples"][0]["scan_available"]
     assert "could not be read" in project["notices"][0]
     assert len(list(client.folder.glob("project.damaged-*.json"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"years": None}, "The possible years in project.json could not be used."),
+        ({"years": {"from": "1600", "to": 1900}}, "The possible years in project.json could not be used."),
+        ({"place": {"name": "Barn", "latitude": 43.1}}, "The place in project.json could not be used."),
+        ({"place": None}, "The place in project.json could not be used."),
+        ({"name": 5}, "The project name in project.json could not be used."),
+    ],
+)
+def test_settings_that_were_changed_by_hand_are_checked(client, sample, change, message):
+    file = client.folder / "project.json"
+    settings = {"name": "Barn", "place": {"name": "Keene", "latitude": 42.9, "longitude": -72.3}, "years": {"from": 1700, "to": 1800}}
+    file.write_text(json.dumps({**json.loads(file.read_bytes()), **settings, **change}))
+    project = Project(client.folder)
+    usual = {"name": "house", "place": DEFAULT_PLACE, "years": DEFAULT_YEARS}
+    assert project.settings == {key: usual[key] if key in change else value for key, value in settings.items()}
+    (notice,) = project.notices
+    assert notice.startswith(message)
+    assert len(project.scans()) == 1
+
+
+def test_a_folder_with_a_very_long_name_can_be_a_project(tmp_path):
+    folder = tmp_path / ("Old house " * 20)
+    for _ in range(2):
+        project = Project(folder)
+        assert project.notices == [] and project.settings["name"] == ("Old house " * 12).strip()
+
+
+@pytest.mark.parametrize("key", ["file_name", "path", "sha256", "dpi_x"])
+def test_a_scan_that_cannot_be_read_from_the_project_file_is_named(client, sample, key):
+    file = client.folder / "project.json"
+    data = json.loads(file.read_bytes())
+    del data["scans"][0][key]
+    file.write_text(json.dumps(data))
+    project = Project(client.folder)
+    assert project.notices == ["One scan in project.json could not be read. Add the same files again."]
+    assert [item["path"] for item in project.unlisted_images()] == ["scans/beam.tif"]
+    assert project.add_unlisted("scans/beam.tif")["id"] == sample["scan"]["id"]
 
 
 def test_one_damaged_sample_does_not_hide_the_others(client, sample):
@@ -596,6 +802,44 @@ def test_a_removed_sample_is_kept_on_disk(client, sample):
     assert (kept / "north-sill.session.json").exists() and len(list((kept / "north-sill").iterdir())) == 2
     again = client.call("POST", "/api/samples", {"scan_id": sample["scan"]["id"], "name": "North sill"})
     assert again["session"]["sample"]["id"] == "north-sill-2"
+
+
+def test_a_sample_that_was_put_back_can_be_taken_out_again(client, sample):
+    save(client, with_marks(sample["session"], [10, 30]), 1)
+    client.call("POST", "/api/samples/north-sill/remove", {})
+    folder = client.folder / "sessions"
+    file = "north-sill.session.json"
+    (folder / "removed" / "north-sill" / file).rename(folder / file)
+    save(client, with_marks(sample["session"], [10, 30, 55]), 2)
+    client.call("POST", "/api/samples/north-sill/remove", {})
+    assert client.call("GET", "/api/project")["samples"] == []
+    (kept,) = (folder / "removed").glob(f"*/{file}")
+    assert len(json.loads(kept.read_bytes())["paths"][0]["boundaries"]) == 3
+    assert len(list((folder / "removed" / "north-sill" / "north-sill").iterdir())) == 2
+
+
+def test_a_new_sample_gets_nothing_from_one_that_was_deleted_by_hand(client, sample):
+    save(client, with_marks(sample["session"], [10, 30]), 1)
+    folder = client.folder / "sessions"
+    (folder / "post.dating.json").write_text("{}")
+    (folder / "north-sill.session.json").unlink()
+    body = {"scan_id": sample["scan"]["id"], "name": "North sill"}
+    assert client.call("POST", "/api/samples", body)["session"]["sample"]["id"] == "north-sill-2"
+    assert len(client.call("GET", "/api/samples/north-sill-2/versions")["versions"]) == 1
+    assert client.call("POST", "/api/samples", {**body, "name": "Post"})["session"]["sample"]["id"] == "post-2"
+
+
+def test_a_version_of_another_scan_is_refused(client, sample):
+    """The user can copy a session file or a history folder from another project."""
+    save(client, with_marks(sample["session"], [10, 30]), 1)
+    path = client.folder / "sessions" / "north-sill.session.json"
+    other = json.loads(path.read_bytes())
+    other["scan"] |= {"sha256": "b" * 64, "file_name": "other.tif"}
+    path.write_text(json.dumps(other))
+    versions = client.call("GET", "/api/samples/north-sill/versions")["versions"]
+    address = "/api/samples/north-sill/restore"
+    assert "different scan" in client.call("POST", address, {"version": versions[1]["version"]}, status=409)["message"]
+    assert client.call("GET", "/api/samples/north-sill")["session"]["scan"]["file_name"] == "other.tif"
 
 
 def test_a_session_from_a_newer_program_is_left_alone(client, sample):
@@ -830,6 +1074,21 @@ def test_the_ring_under_the_bark_counts_for_the_cutting_year(tmp_path, house):
     assert result(edge, last_ring_complete="no") == (129, [], 1786, "Cut during the growing season of 1787")
 
 
+def test_an_absent_ring_near_the_bark_keeps_every_year_right(house, blank_scan):
+    """The last ring of 1787 was still growing. The ring of 1786 left no wood on this path."""
+    tree = 0.6 * World(seed=1).tree(1787, 130)
+    marks = [{"position_px": value} for value in positions_of(np.delete(tree, -2))]
+    marks[-2]["absent"] = 1
+    edge = {"outer_edge": "bark", "last_ring_complete": "no"}
+    name = measure(house, blank_scan, "Sill", np.delete(tree, -2), boundaries=marks, edge=edge)
+    dated = date(house, name, ring_count="verified")
+
+    assert (dated["year_text"], dated["meaning"]["headline"]) == ("1785", "Cut during the growing season of 1787")
+    files = house.call("POST", f"/api/samples/{name}/export", {"kind": "csv"})["files"]
+    rows = (house.folder / files[0]["file"]).read_text().splitlines()
+    assert rows[1].startswith("1,1658,") and rows[-1].startswith("128,1785,")
+
+
 def test_dating_requests_are_checked(house, blank_scan):
     measure(house, blank_scan, "Sill", pattern(40))
     address = "/api/samples/sill/date"
@@ -877,6 +1136,26 @@ def test_references_are_described(house, engine):
     assert described["file"] == str(engine.bank_file)
     hemlocks = sum(site.species == "TSCA" for site in bank.sites)
     assert {"value": "TSCA", "name": "Eastern hemlock", "count": hemlocks} in described["wood"][0]["choices"]
+
+
+def test_a_date_with_another_layout_does_not_close_the_project(house, blank_scan):
+    measure(house, blank_scan, "Sill", 0.6 * World(seed=1).tree(1787, 130))
+    assert date(house, "sill")["result"]["outer_ring_year"] == 1787
+    path = house.folder / "sessions" / "sill.dating.json"
+    good = json.loads(path.read_bytes())
+    without_checks = {key: value for key, value in good["result"].items() if key != "rings_to_check"}
+    for text in (
+        json.dumps({**good, "result": without_checks}),
+        json.dumps({**good, "used": None}),
+        json.dumps({**good, "settings": []}),
+        json.dumps({"used": []}),
+        "{",
+    ):
+        path.write_text(text)
+        (listed,) = house.call("GET", "/api/project")["samples"]
+        assert listed["rings"] == 130 and listed["dating"] is None
+        assert house.call("GET", "/api/samples/sill")["description"]["dating"] is None
+    assert date(house, "sill")["result"]["outer_ring_year"] == 1787
 
 
 def test_charts_are_drawn_for_a_dated_sample(house, blank_scan):
@@ -953,6 +1232,21 @@ def test_all_timbers_are_dated_together(house, blank_scan):
     building = house.call("GET", "/api/building")
     assert [row["name"] for row in building["rows"]] == ["Peg", "Post"] and building["matches"] == []
     assert empty["sample"]["id"] == "door"
+
+
+def test_the_building_page_opens_when_a_file_behind_it_is_damaged(house, blank_scan):
+    measure(house, blank_scan, "Sill", 0.6 * World(seed=1).tree(1787, 130))
+    measure(house, blank_scan, "Post", 0.6 * World(seed=1).tree(1785, 70))
+    house.finish(house.call("POST", "/api/building", {})["job"])
+    folder = house.folder / "sessions"
+    for path in (folder / "post.session.json", *(folder / "history" / "post").iterdir()):
+        path.write_text("{")
+    building = house.call("GET", "/api/building")
+    assert [row["name"] for row in building["rows"]] == ["Sill"] and building["matches"] == []
+    assert building["left_out"] == [{"name": "Post", "reason": "Its file cannot be read."}]
+
+    (house.folder / "building-date.json").write_text("{")
+    assert house.call("GET", "/api/building")["at"] is None
 
 
 def test_timbers_of_one_tree_are_named_with_the_building_and_with_each_sample(house, blank_scan):
@@ -1095,6 +1389,24 @@ def test_the_command_serves_a_project_and_a_second_start_finds_it(tmp_path, run_
     rest = process.communicate(timeout=60)[0]
     assert "has stopped" in rest and process.returncode == 0
     assert not run_file.exists()
+
+
+def test_a_running_workbench_is_found_whatever_the_letter_case_of_its_folder(client, tmp_path):
+    """Two servers on one folder would overwrite the list of scans of each other."""
+    run = {"port": client.server.server_port, "token": client.server.token}
+    (client.folder / RUN_FILE).write_text(json.dumps(run))
+    assert _running_address(client.folder) == client.server.url
+    other = client.folder.with_name(client.folder.name.upper())
+    if not other.exists():
+        pytest.skip("this disk takes capitals and small letters for different names")
+    assert _running_address(other) == client.server.url
+
+
+def test_a_copied_project_is_not_taken_for_the_running_one(client, tmp_path):
+    run = {"port": client.server.server_port, "token": client.server.token}
+    (client.folder / RUN_FILE).write_text(json.dumps(run))
+    shutil.copytree(client.folder, tmp_path / "copy")
+    assert _running_address(tmp_path / "copy") is None
 
 
 def test_the_page_can_stop_the_server(client):

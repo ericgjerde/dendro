@@ -31,6 +31,7 @@ For best results:
 
 from __future__ import annotations
 
+import struct
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -629,23 +630,62 @@ def _find_boundaries(
 def load_image(path: str | Path) -> np.ndarray:
     """Load an image file and return as numpy array.
 
-    The pixels come as they are stored: a rotation flag in the file (EXIF) is
-    ignored. Path coordinates refer to this array.
+    A rotation mark turns the pixels of a TIFF file. In JPEG and PNG files the
+    mark (EXIF) is ignored. Pillow treats the size of an image in the same way.
+    Path coordinates refer to this array.
     """
     if cv2 is None:
         raise ImportError("OpenCV required. Install with: pip install opencv-python")
 
+    separate_colors, zero_is_white = _tiff_layout(path)
+    # When the colors are stored one after the other, OpenCV reads only a copy with 8 bits correctly.
+    flags = cv2.IMREAD_COLOR if separate_colors else cv2.IMREAD_UNCHANGED
     try:
-        img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+        img = cv2.imread(str(path), flags)
     except cv2.error as error:
         raise ValueError(
             f"Could not load image: {path}. OpenCV reads at most 2**30 pixels. Crop the scan to the "
             "measured wood, or set the environment variable OPENCV_IO_MAX_IMAGE_PIXELS."
         ) from error
     if img is None:
+        # imread gives up on a TIFF file that is marked as turned by 90 degrees. From memory OpenCV reads it.
+        try:
+            img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), flags)
+        except (OSError, cv2.error):
+            img = None
+    if img is None:
         raise ValueError(f"Could not load image: {path}")
 
+    # OpenCV turns such a picture around only when it has 8 bits. Otherwise it returns a negative.
+    if zero_is_white and img.dtype != np.uint8:
+        img = -img if img.dtype.kind == "f" else np.invert(img, out=img)
     return img
+
+
+def _tiff_layout(path: str | Path) -> tuple[bool, bool]:
+    """Two facts from a TIFF header that OpenCV respects only for 8 bits.
+
+    The first is True when a file with more bits stores its colors one after
+    the other. The second is True when 0 stands for white.
+    """
+    from PIL.TiffImagePlugin import (
+        BITSPERSAMPLE,
+        PHOTOMETRIC_INTERPRETATION,
+        PLANAR_CONFIGURATION,
+        SAMPLESPERPIXEL,
+        ImageFileDirectory_v2,
+    )
+
+    try:
+        with open(path, "rb") as file:  # Pillow's own reader refuses some files that OpenCV reads.
+            start = file.read(8)
+            tags = ImageFileDirectory_v2(start + file.read(8) if start[2:3] == b"+" else start)
+            file.seek(tags.next)
+            tags.load(file)
+        separate = tags.get(PLANAR_CONFIGURATION) == 2 and tags.get(SAMPLESPERPIXEL, 1) > 1
+        return separate and max(tags.get(BITSPERSAMPLE, (1,))) > 8, tags.get(PHOTOMETRIC_INTERPRETATION) == 0
+    except (OSError, SyntaxError, TypeError, ValueError, struct.error):  # Another format, or a damaged header.
+        return False, False
 
 
 def estimate_dpi(image_path: str | Path) -> int | None:

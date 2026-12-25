@@ -14,7 +14,16 @@ from .compare import Combination, combine, measured_rings, path_title, shift_tab
 from .dating import page_words
 from .meaning import common_edge_meaning, outer_ring_meaning
 from .results import view_dating
-from .series import Series, count_kinds, is_reviewed, mean_width, mm_per_px, path_series, sapwood_rings
+from .series import (
+    Series,
+    count_kinds,
+    is_reviewed,
+    mean_width,
+    mm_per_px,
+    path_series,
+    sapwood_rings,
+    unmeasured_outside,
+)
 
 ROLES = {
     "reference": "",
@@ -140,10 +149,11 @@ def _different_ends(
     if not item.offset:
         return False
     early = second if item.offset < 0 else first
-    edge = next(path["edge"] for path in session["paths"] if path["id"] == early.path_id)
-    unmeasured = edge["unmeasured_outer_rings"]
-    explained = edge["outer_edge"] == "none" or unmeasured is None or unmeasured >= abs(item.offset)
-    return early.is_outermost and not explained
+    path = next(path for path in session["paths"] if path["id"] == early.path_id)
+    unmeasured = unmeasured_outside(path)
+    if path["edge"]["outer_edge"] == "none" or unmeasured is None:
+        return False
+    return early.is_outermost and early.absent_outside + unmeasured < abs(item.offset)
 
 
 def scale_text(scale: Mapping[str, Any]) -> str:
@@ -189,15 +199,12 @@ def wood_outside_last_mark(session: Mapping[str, Any], path: Mapping[str, Any]) 
     ring lies under the bark, so this ring is easy to forget, and the date is
     then one year too early.
     """
-    scale, marks, edge = mm_per_px(session), path["boundaries"], path["edge"]
-    if scale is None or len(marks) < 2 or edge["outer_edge"] not in ("bark", "waney"):
+    scale, marks = mm_per_px(session), path["boundaries"]
+    if scale is None or len(marks) < 2 or path["edge"]["outer_edge"] not in ("bark", "waney"):
         return None
-    if edge["unmeasured_outer_rings"] != 0:
+    if unmeasured_outside(path) != 0:
         return None
-    last = marks[-1]["position_px"]
-    rest = path_length_px(path["points"]) - last
-    if any(gap["end_px"] > last for gap in path["gaps"]):
-        return None
+    rest = path_length_px(path["points"]) - marks[-1]["position_px"]
     near = [outer["position_px"] - inner["position_px"] for inner, outer in pairwise(marks[-11:])]
     return rest * scale if rest > max(3.0, 0.3 * median(near)) else None
 

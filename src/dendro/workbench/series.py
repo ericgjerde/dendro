@@ -27,6 +27,7 @@ class Series:
     parts: int
     rings: tuple[Ring, ...]
     unfinished_ring: Ring | None  # The last ring when it was still growing. It is never dated.
+    absent_outside: int  # Absent rings after the last one with wood. Nothing is left of them to date.
     rings_outside: int  # Rings in the parts nearer to the bark.
 
     @property
@@ -71,10 +72,18 @@ def path_series(session: Mapping[str, Any], path: Mapping[str, Any]) -> list[Ser
     if scale is None:
         return []
     parts = rings_along_path(path, scale)
-    unfinished = None
-    if parts and path["edge"]["last_ring_complete"] == "no":
+    if not parts:
+        return []
+    absent, unfinished = path["boundaries"][-1]["absent"], None
+    if path["edge"]["last_ring_complete"] == "no":
         *outer, unfinished = parts[-1]
         parts[-1] = outer
+    # The engine starts and ends a series with a ring that has wood, so the years must count from there.
+    while parts[-1] and parts[-1][-1].kind == "absent":
+        parts[-1].pop()
+        absent += 1
+    counts = [len(part) for part in parts]
+    counts[-1] += absent + (unfinished is not None)
     return [
         Series(
             path_id=path["id"],
@@ -83,7 +92,8 @@ def path_series(session: Mapping[str, Any], path: Mapping[str, Any]) -> list[Ser
             parts=len(parts),
             rings=tuple(part),
             unfinished_ring=unfinished if index == len(parts) - 1 else None,
-            rings_outside=sum(len(other) for other in parts[index + 1 :]),
+            absent_outside=absent if index == len(parts) - 1 else 0,
+            rings_outside=sum(counts[index + 1 :]),
         )
         for index, part in enumerate(parts)
         if part
@@ -94,13 +104,29 @@ def sample_series(session: Mapping[str, Any]) -> list[Series]:
     return [series for path in session["paths"] for series in path_series(session, path)]
 
 
+def unmeasured_outside(path: Mapping[str, Any]) -> int | None:
+    """Rings outside the last measured one, or None when nobody knows their number.
+
+    The user counts them for the outer edge, or a gap holds them. The same rings can be in both numbers.
+    """
+    counted = path["edge"]["unmeasured_outer_rings"]
+    marks = [mark["position_px"] for mark in path["boundaries"][-2:]]
+    outer = [gap for gap in path["gaps"] if marks and gap["end_px"] > marks[0]]
+    if counted is None or any(gap["rings"] is None for gap in outer):
+        return None
+    # With a mark on its other side, a gap with a known number is part of the series.
+    beyond = [gap["rings"] for gap in outer if gap["end_px"] > marks[-1]]
+    return max(counted, 1 + sum(rings - 1 for rings in beyond)) if beyond else counted
+
+
 def sapwood_rings(path: Mapping[str, Any], series: Series) -> int | None:
     """Rings outside the marked sapwood boundary, or None when it is not marked."""
     start = path["sapwood_px"]
     if start is None or not series.is_outermost:
         return None
     rings = [*series.rings, *([series.unfinished_ring] if series.unfinished_ring else [])]
-    return sum(1 for ring in rings if ring.outer_px > start + 0.5)
+    count = sum(1 for ring in rings if ring.outer_px > start + 0.5)
+    return count + series.absent_outside if count else 0
 
 
 def count_kinds(series: Series) -> dict[str, int]:

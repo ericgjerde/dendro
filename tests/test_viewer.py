@@ -258,6 +258,24 @@ def test_undo_restores_marks_that_detection_and_path_edits_replaced(review):
     assert review.boundaries == by_hand
 
 
+def test_undo_draws_the_marks_on_their_own_path(review):
+    def shown():
+        (marks,) = review.viewer.ring_marker_artists
+        return marks.get_offsets()
+
+    start_rings(review)
+    review.click(100)
+    review.click(300)
+    review.key("backspace")
+    review.click(400, button=3)
+    review.click(300, 115)  # Another path. Its profile replaces the first one.
+    review.key("enter")
+    review.key("ctrl+z")
+    review.key("ctrl+z")
+    assert review.points == [(2, 60), (476, 60)]
+    np.testing.assert_allclose(shown(), [(100, 60), (300, 60)])
+
+
 def test_undo_goes_back_to_an_empty_path(review):
     start_rings(review)
     review.key("ctrl+z")

@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 import threading
+import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
@@ -66,6 +71,29 @@ def test_an_unfinished_last_ring_is_kept_out_of_the_dated_series():
     assert sapwood_rings(path, series) == 2
 
 
+@pytest.mark.parametrize(
+    ("before", "at_the_end", "complete", "headline"),
+    [
+        # Rings of 1785, 1786 and 1787 follow the last dated ring, or some of them.
+        (1, 0, "no", "Cut during the growing season of 1786"),
+        (2, 0, "no", "Cut during the growing season of 1787"),
+        (0, 1, "yes", "Cut between autumn 1785 and spring 1786"),
+        (0, 2, "unknown", "Cut in 1786 or in the winter after it"),
+        (1, 0, "yes", "Cut between autumn 1784 and spring 1785"),  # The last ring is a dated one.
+    ],
+)
+def test_an_absent_ring_at_the_outer_end_counts_for_the_year(before, at_the_end, complete, headline):
+    """No wood is left of such a ring. It cannot be the last dated one, as in the engine, but its year passed."""
+    marks = [10, 20, 30, {"position_px": 40, "absent": before}, {"position_px": 46, "absent": at_the_end}]
+    edge = {"outer_edge": "bark", "last_ring_complete": complete}
+    session = session_with(path_with(marks, edge=edge, sapwood_px=20))
+    (path,), (series,) = session["paths"], sample_series(session)
+
+    assert series.rings[-1].kind == "measured"
+    assert outer_ring_meaning(path, series, 1784, "recommended")["headline"] == headline
+    assert sapwood_rings(path, series) == 3 + before + at_the_end
+
+
 def test_widths_need_a_scale():
     assert sample_series(session_with(path_with([10, 20, 30]), dpi=None)) == []
 
@@ -94,6 +122,29 @@ def meaning(edge: dict, year: int | None = 1787, status: str = "recommended", **
 def test_only_a_confirmed_bark_edge_gives_a_cutting_date(edge, kind, headline):
     result = meaning(edge)
     assert (result["kind"], result["headline"]) == (kind, headline)
+
+
+@pytest.mark.parametrize(
+    ("marks", "rings", "counted", "headline"),
+    [
+        # Nobody knows how many rings lie between the last measured ring and the bark.
+        ([10, 20, 30, 40], None, 0, "Not cut before 1787"),
+        ([10, 20, 30, 40, 90], None, 0, "Not cut before 1787"),
+        ([10, 20, 30, 40], 3, None, "Not cut before 1787"),
+        ([10, 20, 30, 40], 3, 0, "Cut between autumn 1790 and spring 1791"),
+        # The user can count the rings of the gap a second time, for the outer edge.
+        ([10, 20, 30, 40], 3, 3, "Cut between autumn 1790 and spring 1791"),
+        ([10, 20, 30, 40], 3, 5, "Cut between autumn 1792 and spring 1793"),
+        # With a mark on both sides, the rings of the gap are part of the dated series.
+        ([10, 20, 30, 40, 90], 3, 0, "Cut between autumn 1787 and spring 1788"),
+    ],
+)
+def test_a_gap_under_the_bark_holds_rings_that_count(marks, rings, counted, headline):
+    """Crushed or eaten sapwood is common in old timber. Its rings grew after the last measured one."""
+    edge = {"outer_edge": "bark", "last_ring_complete": "yes", "unmeasured_outer_rings": counted}
+    session = session_with(path_with(marks, edge=edge, gaps=[{"start_px": 45, "end_px": 85, "rings": rings}]))
+    (series,) = sample_series(session)
+    assert outer_ring_meaning(session["paths"][0], series, 1787, "recommended")["headline"] == headline
 
 
 def test_an_unfinished_ring_under_the_bark_moves_the_cutting_year():
@@ -142,6 +193,14 @@ def test_a_part_inside_an_unknown_gap_never_gives_a_cutting_date():
     inner, outer = sample_series(session)
     assert outer_ring_meaning(path, inner, 1700, "recommended")["headline"] == "Not cut before 1703"
     assert outer_ring_meaning(path, outer, 1700, "recommended")["kind"] == "cutting_date"
+
+    # An absent ring and an unfinished one near the bark grew after the inner part too.
+    marks = [10, 20, 30, 60, 70, {"position_px": 80, "absent": 1}, 86]
+    gap = {"start_px": 35, "end_px": 50, "rings": None}
+    session = session_with(path_with(marks, gaps=[gap], edge={"outer_edge": "bark", "last_ring_complete": "no"}))
+    (path,), (inner, outer) = session["paths"], sample_series(session)
+    assert outer_ring_meaning(path, inner, 1700, "recommended")["headline"] == "Not cut before 1705"
+    assert outer_ring_meaning(path, outer, 1703, "recommended")["headline"] == "Cut during the growing season of 1705"
 
 
 # --------------------------------------------------------------------------
@@ -324,6 +383,13 @@ def test_strip_follows_a_bent_path_and_marks_what_lies_outside():
     assert strip[0, 300] == 128  # 256 pixels above row 100 there is no scan.
 
 
+def test_strip_beside_a_very_long_scan_is_empty():
+    scan = OpenScan(np.zeros((60, 40_000), dtype=np.uint8))  # OpenCV maps from at most 32,767 pixels.
+    points = [[100, 0], [100, 59]]
+    assert np.any(decode(scan.strip_tile(points, 0, 0, 0)) == 0)
+    assert np.all(decode(scan.strip_tile(points, 0, 0, 1)) == 128)  # 156 to 667 pixels left of the scan.
+
+
 def test_reduced_levels_line_up_with_the_scan():
     image = np.zeros((1000, 3001), dtype=np.uint8)
     image[:, 1600:] = 255
@@ -476,6 +542,13 @@ def decode(data: bytes) -> np.ndarray:
 # Jobs
 
 
+def wait_for(jobs: Jobs, *ids: str) -> list[dict]:
+    end = time.monotonic() + 20
+    while any(jobs.active(job_id) for job_id in ids) and time.monotonic() < end:
+        time.sleep(0.01)
+    return [jobs.get(job_id) for job_id in ids]
+
+
 def test_a_job_says_that_it_waits_for_another_one():
     jobs, may_end = Jobs(), threading.Event()
     try:
@@ -486,8 +559,8 @@ def test_a_job_says_that_it_waits_for_another_one():
         assert waiting["message"] == "Another calculation is running. This one starts after it."
     finally:
         may_end.set()
-        jobs._pool.shutdown(wait=True)
-    assert jobs.get(first)["state"] == "done" and jobs.get(second)["result"] == "answer"
+    done, answer = wait_for(jobs, first, second)
+    assert done["state"] == "done" and answer["result"] == "answer"
 
 
 def test_jobs_report_progress_results_and_problems():
@@ -501,10 +574,19 @@ def test_jobs_report_progress_results_and_problems():
         raise ValueError("The file is damaged")
 
     ids = [jobs.start(work) for work in (finish, fail)]
-    jobs._pool.shutdown(wait=True)
-    done, failed = (jobs.get(job_id) for job_id in ids)
+    done, failed = wait_for(jobs, *ids)
     assert done["state"] == "done" and done["result"] == {"answer": 1}
     assert failed["state"] == "failed" and failed["message"] == "The file is damaged."
     assert not jobs.active(ids[0]) and not jobs.active("unknown")
     with pytest.raises(NotFound):
         jobs.get("unknown")
+
+
+def test_a_running_job_does_not_keep_the_program_alive():
+    """After Ctrl+C the terminal must be free at once, and not when the calculation ends."""
+    program = (
+        "import threading; from dendro.workbench.jobs import Jobs; jobs, runs = Jobs(), threading.Event();"
+        "jobs.start(lambda progress: (runs.set(), threading.Event().wait(30))); assert runs.wait(10)"
+    )
+    source = str(Path(scans.__file__).parents[2])
+    subprocess.run([sys.executable, "-c", program], env={**os.environ, "PYTHONPATH": source}, check=True, timeout=15)

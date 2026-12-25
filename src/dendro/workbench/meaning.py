@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .series import Series, sapwood_rings
+from .series import Series, sapwood_rings, unmeasured_outside
 
 BUILDING_NOTE = (
     "A cutting date is not a building date. "
@@ -23,11 +23,12 @@ def outer_ring_meaning(
     """Explain a date for the last ring of ``series``.
 
     ``year`` is the year of that ring and ``status`` comes from the dating
-    result. ``kind`` is ``cutting_date`` or ``not_before``. ``year`` in the
-    result is the year of the outermost ring that is known to exist.
+    result. ``kind`` is ``cutting_date`` or ``not_before``. ``beyond`` counts
+    the rings that are known to have grown later, and ``year`` in the result is
+    the year of the last one of them.
     """
     edge = path["edge"]
-    unmeasured = edge["unmeasured_outer_rings"]
+    unmeasured = unmeasured_outside(path)
     beyond, reasons = 0, []
     if not series.is_outermost:
         # The gap itself holds at least one ring.
@@ -36,6 +37,13 @@ def outer_ring_meaning(
             f"This part ends at a gap with an unknown number of rings. At least {_rings(beyond)} grew after it."
         )
     else:
+        if absent := series.absent_outside:
+            beyond += absent
+            reasons.append(
+                "One absent ring at the outer end has no width, but its year counts."
+                if absent == 1
+                else f"{absent} absent rings at the outer end have no width, but their years count."
+            )
         if series.unfinished_ring:
             beyond += 1
             reasons.append(
@@ -71,6 +79,7 @@ def outer_ring_meaning(
             text = f"The year {year} is not confirmed. If it is correct: {text}"
     return {
         "kind": "cutting_date" if cutting else "not_before",
+        "beyond": beyond,
         "year": last,
         "headline": headline,
         "text": text,
@@ -86,20 +95,25 @@ def common_edge_meaning(
 ) -> dict[str, Any]:
     """Explain a date for the last ring of all paths together.
 
-    ``ends`` holds each series with its last ring, counted from one common ring.
-    The path that reaches farthest decides. A path with bark goes before others
-    that end at the same ring.
+    ``ends`` holds each series with its last ring, counted from one common ring,
+    and ``year`` is the year of that ring. The path that shows the latest ring
+    decides, also when this ring has no width. At the same ring, a path with
+    bark goes before the others.
     """
     paths = {path["id"]: path for path in session["paths"]}
-    last = max(end for _, end in ends)
-    outermost = [series for series, end in ends if end == last]
-    order = ("bark", "waney", "none", "unknown")
-    chosen = min(outermost, key=lambda series: order.index(paths[series.path_id]["edge"]["outer_edge"]))
-    meaning = outer_ring_meaning(paths[chosen.path_id], chosen, year, status)
+    order = ("unknown", "none", "waney", "bark")
+    found = []
     for series, end in ends:
-        edge = paths[series.path_id]["edge"]
-        surface = edge["outer_edge"] in ("bark", "waney") and edge["unmeasured_outer_rings"] == 0
-        if end < last and surface and series.is_outermost and not series.unfinished_ring:
+        path = paths[series.path_id]
+        edge = path["edge"]["outer_edge"] if series.is_outermost else "unknown"
+        # Rings that nobody can count are at least one.
+        uncounted = series.is_outermost and unmeasured_outside(path) is None
+        meaning = outer_ring_meaning(path, series, None if year is None else year + end, status)
+        rank = (end + meaning["beyond"] + uncounted, order.index(edge), end)
+        found.append((rank, series, meaning, edge in ("bark", "waney") and not uncounted))
+    (last, *_), chosen, meaning, _ = max(found, key=lambda item: item[0])
+    for (end, *_), series, _, at_the_surface in found:
+        if at_the_surface and end < last:
             meaning["reasons"].append(
                 f"Path {series.name} reaches the outer edge too, but it ends {_rings(last - end)} before path "
                 f"{chosen.name}. Check the outermost rings of both paths."
