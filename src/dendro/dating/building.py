@@ -589,8 +589,8 @@ def date_building(
         widths, gaps, remarks[index] = drop_empty_ends(timber.widths, timber.gaps)
         timbers[index] = replace(timber, widths=widths, gaps=gaps)
     names = [timber.name for timber in timbers]
-    if len(set(names)) != len(names):
-        raise ValueError("Every timber needs its own name.")
+    if twice := sorted({name for name in names if names.count(name) > 1}):
+        raise ValueError(f"Every timber needs its own name. Used more than once: {', '.join(twice)}.")
     if location is None:
         raise ValueError("Give the location of the building as latitude and longitude.")
     model = model or NetworkModel(bank or default_bank())

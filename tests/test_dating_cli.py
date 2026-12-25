@@ -119,6 +119,50 @@ def test_date_building_reads_a_table(folder):
     assert second["sample"]["name"] == "joist"
 
 
+def test_the_table_of_a_spreadsheet_is_read(folder):
+    table = folder / "timbers.csv"
+    table.write_text(
+        "File,Name,Species,Ring count,Bark-edge,Notes\n"
+        'sill.csv,North sill,Hemlock,Verified,YES,"dark, wet"\n,,,,,\n\njoist.csv\n,,,,,\n'
+    )
+    result = run("date-building", "--table", table, "-l", PLACE, "--bank", folder / "bank.npz", "--json")
+    assert result.exit_code == 0, result.output
+    assert "not used: notes" in result.stderr
+    first, second = json.loads(result.stdout)["timbers"]
+    assert (first["sample"]["name"], first["sample"]["ring_count"]) == ("North sill", "verified")
+    assert first["sample"]["bark_edge"] is True and second["sample"]["name"] == "joist"
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("", 'a column named "file"'),
+        ("file;name\nsill.csv;Sill\n", 'a column named "file"'),
+        ("file,name\n", "lists no timber"),
+        ("file,name,file\nsill.csv,Sill,sill.csv\n", "the column file more than once"),
+        ("file,name\nsill.csv,Sill,hemlock\n", "line 2 has more values"),
+        ("file,name\n\n\n,Sill\n", "line 4: the column file is empty"),
+        ("file,name\nroof.csv,Roof\n", "line 2: there is no file"),
+        ("file,name\n.,Roof\n", "line 2: there is no file"),
+        ("file,ring_count\nsill.csv,checked\n", "line 2: ring_count must be"),
+        ("file,bark_edge\nsill.csv,maybe\n", "line 2: bark_edge must be"),
+        (
+            "file,species\njoist.csv,\nsill.csv,hemlok\n",
+            "line 3: Unknown species 'hemlok'. Did you mean hemlock",
+        ),
+        ("file,name\nsill.csv,A\njoist.csv,A\n", "Used more than once: A."),
+        (b"file,name\nsill.csv,Fran\xe7ois\n", "not a CSV file in UTF-8"),
+    ],
+)
+def test_a_mistake_in_the_table_is_located(folder, text, message):
+    table = folder / "timbers.csv"
+    table.write_bytes(text if isinstance(text, bytes) else text.encode())
+    result = run("date-building", "--table", table, "-l", PLACE, "--bank", folder / "bank.npz")
+    assert result.exit_code == 1
+    assert message in result.output
+    assert isinstance(result.exception, SystemExit)
+
+
 def test_compare_radii_and_date_the_combined_series(world, tmp_path):
     widths = world.tree(1790, 120)
     rng = np.random.default_rng(1)

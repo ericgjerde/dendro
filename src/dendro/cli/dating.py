@@ -41,6 +41,7 @@ MARKS = {"recommended": "●", "placed": "◐", "candidate": "○", "undated": "
 ORIENTATIONS = {"auto": "auto", "oldest_to_newest": "pith_to_bark", "bark_to_pith": "bark_to_pith"}
 FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
 IMAGES = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
+COLUMNS = ("file", "name", "species", "ring_count", "bark_edge")  # of the table of timbers
 
 
 class Location(click.ParamType):
@@ -279,34 +280,62 @@ def date(
         click.echo("If these samples come from one building, use date-building. Together they date better.")
 
 
-def _timbers(measurements, table, species, ring_count) -> list[Timber]:
-    timbers = [
-        Timber(name, widths, _codes(species), ring_count)
-        for path in measurements
-        for name, widths in _read(path)
-    ]
-    if table is None:
-        return timbers
-    with table.open(newline="", encoding="utf-8-sig") as stream:
-        rows = list(csv.DictReader(stream))
-    for number, row in enumerate(rows, start=2):
-        row = {(key or "").strip().lower(): (value or "").strip() for key, value in row.items()}
-        if not row.get("file"):
-            raise ValueError(f"{table.name}, line {number}: the column file is empty or missing.")
-        edge = row.get("bark_edge", "").lower()
+def _from_table(table: Path, species: str | None, ring_count: str, bank: ReferenceBank) -> list[Timber]:
+    """The timbers of a table. Each message names the line, so that a mistake is easy to find."""
+    try:
+        with table.open(newline="", encoding="utf-8-sig") as stream:
+            reader = csv.reader(stream)
+            rows = [(reader.line_num, [value.strip() for value in row]) for row in reader]
+    except UnicodeDecodeError:
+        raise ValueError(
+            f"{table.name} is not a CSV file in UTF-8. If it comes from a spreadsheet, save it as CSV UTF-8."
+        ) from None
+    rows = [(number, row) for number, row in rows if any(row)]
+    heading = ["_".join(name.lower().replace("-", " ").split()) for name in rows[0][1]] if rows else []
+    if "file" not in heading:
+        raise ValueError(
+            f'{table.name} needs a column named "file". It can also have {", ".join(COLUMNS[1:])}.'
+        )
+    if twice := [name for name in COLUMNS if heading.count(name) > 1]:
+        raise ValueError(f"{table.name} has the column {twice[0]} more than once.")
+    if other := [name for name in heading if name and name not in COLUMNS]:
+        click.echo(
+            f"{table.name}: not used: {', '.join(other)}. The known columns are {', '.join(COLUMNS)}.",
+            err=True,
+        )
+    timbers = []
+    for number, values in rows[1:]:
+        where = f"{table.name}, line {number}"
+        if any(values[len(heading) :]):
+            raise ValueError(f"{where} has more values than the table has columns.")
+        row = dict(zip(heading, values, strict=False))
+        edge, count = row.get("bark_edge", "").lower(), row.get("ring_count", "").lower()
+        if not row["file"]:
+            raise ValueError(f"{where}: the column file is empty.")
+        if not (table.parent / row["file"]).is_file():
+            raise ValueError(f"{where}: there is no file {table.parent / row['file']}.")
         if edge not in ("", "yes", "no"):
-            raise ValueError(f"{table.name}, line {number}: bark_edge must be yes, no or empty.")
+            raise ValueError(f"{where}: bark_edge must be yes, no or empty.")
+        if count not in ("", *RING_COUNT):
+            raise ValueError(f"{where}: ring_count must be {', '.join(RING_COUNT)} or empty.")
+        codes = _codes(row.get("species") or species)
+        try:
+            resolve_species(codes, bank)
+        except ValueError as exc:
+            raise ValueError(f"{where}: {exc}") from None
         series = _read(table.parent / row["file"])
         for name, widths in series:
             timbers.append(
                 Timber(
                     row.get("name") or name if len(series) == 1 else name,
                     widths,
-                    _codes(row.get("species") or species),
-                    row.get("ring_count") or ring_count,
+                    codes,
+                    count or ring_count,
                     bark_edge={"yes": True, "no": False}.get(edge),
                 )
             )
+    if not timbers:
+        raise ValueError(f"{table.name} lists no timber.")
     return timbers
 
 
@@ -351,10 +380,15 @@ def date_building_command(
     if not measurements and table is None:
         raise click.UsageError("Give measurement files or a --table.")
     try:
-        timbers = _timbers(measurements, table, species, ring_count)
-        result = date_building(
-            timbers, location=location, bank=_bank(bank_path), year_range=(era_start, era_end)
-        )
+        bank = _bank(bank_path)
+        timbers = [
+            Timber(name, widths, _codes(species), ring_count)
+            for path in measurements
+            for name, widths in _read(path)
+        ]
+        if table:
+            timbers += _from_table(table, species, ring_count, bank)
+        result = date_building(timbers, location=location, bank=bank, year_range=(era_start, era_end))
         if plot:
             _draw("plot_building", result, plot)
     except (ValueError, OSError) as exc:
