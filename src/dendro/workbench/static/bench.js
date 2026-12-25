@@ -44,7 +44,7 @@ export class Bench extends EventTarget {
       addGap: (from, to) => this.addGap(from, to),
       setSapwood: (position) => this.setSapwood(position),
       viewed: (range) => this.scanView.show({ window: this.stripShown ? range : null }),
-      hover: (text) => (this.readout.textContent = text || this.hint),
+      hover: (text) => this.showHint(text),
     });
     this.build();
     this.refresh = this.refresh.bind(this);
@@ -184,7 +184,6 @@ export class Bench extends EventTarget {
     this.editable = points;
     this.barkSide = barkSide;
     this.hint = hint;
-    this.readout.textContent = hint;
     this.element.classList.toggle("strip-first", edit);
     this.gapButton.parentElement.hidden = !edit;
     this.pointIndex = -1;
@@ -278,8 +277,14 @@ export class Bench extends EventTarget {
     this.stripView.surface.marks.focus({ preventScroll: true });
   }
 
+  /** What to do on the strip, or the ring under the pointer. */
+  showHint(ring = "") {
+    this.readout.textContent = this.tool === "gap" ? "Drag over the crack or the damaged wood." : ring || this.hint;
+  }
+
   setTool(tool) {
     this.tool = tool;
+    this.showHint();
     if (tool) this.focusStrip();
     this.gapButton.setAttribute("aria-pressed", String(tool === "gap"));
     this.refresh();
