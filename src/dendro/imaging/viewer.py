@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .scan_checks import check_contrast
 from .session import (
     MeasurementSession,
     ScanMismatchError,
@@ -289,7 +290,7 @@ class MeasurementViewer:
             "rings": (
                 "RING REVIEW MODE\n"
                 "• Left-click on the path adds a boundary, right-click on a boundary removes it\n"
-                "• A auto-detects boundaries from the sampled profile, Ctrl+Z undoes a change\n"
+                "• A finds boundaries along the path, Ctrl+Z undoes a change\n"
                 "• ENTER finalizes, saves the session, and exports widths\n"
                 "• BACKSPACE returns to path mode\n"
                 f"• ESC closes the window, {kept}"
@@ -568,27 +569,27 @@ class MeasurementViewer:
     def _auto_detect_rings(self):
         if len(self.profile) == 0:
             return
-        from .ring_detector import _calculate_gradient, _find_boundaries
+        from .ring_detector import detect_rings_in_array
 
-        gradient = _calculate_gradient(self.profile)
-        positions_mm = self._profile_positions_mm()
-        sample_spacing_mm = float(np.median(np.diff(positions_mm)))
-        min_ring_px = max(3, int(round(0.2 / sample_spacing_mm)))
-        boundaries = _find_boundaries(
-            gradient,
-            min_distance=min_ring_px,
-            max_distance=max(min_ring_px + 1, int(round(10.0 / sample_spacing_mm))),
-            # A sensitivity, not a cutoff: 0.7 gives a peak cutoff of 0.2 of the
-            # strongest boundary, the cutoff this viewer used when the argument
-            # was still a threshold (0.4 * 0.5).
-            threshold=0.7,
-        )
+        found = detect_rings_in_array(self.raw_image, self.session.path_points, dpi=self.dpi)
         replaced = bool(self.session.ring_boundaries_px)
         self._remember()
-        self.session.ring_boundaries_px = sorted(set(int(value) for value in boundaries))
+        # The detector samples the path in the same way, so its positions fit this profile.
+        self.session.ring_boundaries_px = sorted({boundary.pixel_position for boundary in found.boundaries})
         self._update_ring_display()
-        found = f"Found {len(self.session.ring_boundaries_px)} boundaries."
-        self._changed(f"{found} Ctrl+Z brings back the earlier marks." if replaced else found)
+        errors = found.expected_errors
+        message = (
+            f"Found {len(self.session.ring_boundaries_px)} boundaries. False or missed boundaries to expect: "
+            f"{'fewer than 1' if errors < 1 else f'about {errors:.0f}'}. Check each one."
+        )
+        if replaced:
+            message += " Ctrl+Z brings back the earlier marks."
+        if found.direction_agrees is False:
+            message += (
+                "\nThe rings suggest that this path runs from the pith to the bark. "
+                "Draw it from the bark to the pith, or the exported order is wrong."
+            )
+        self._changed(message)
 
     def _profile_warnings(self, profile: np.ndarray, path_length_mm: float) -> list[str]:
         warnings: list[str] = list(self._opening_warnings)
@@ -599,8 +600,8 @@ class MeasurementViewer:
             warnings.append("DPI below the recommended 1200 minimum")
         if path_length_mm < 20:
             warnings.append("Measurement path is short; dating confidence may be poor")
-        if np.nanstd(profile) < 5:
-            warnings.append("Low profile contrast may reduce ring detection quality")
+        if (contrast := check_contrast(profile)).low:
+            warnings.append(contrast.message)
         return warnings
 
     def _profile_positions_mm(self) -> np.ndarray:

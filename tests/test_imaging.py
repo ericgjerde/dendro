@@ -265,28 +265,6 @@ def test_profile_ends_do_not_outweigh_real_boundaries():
         _assert_near_multiples(boundaries_mm / (25.4 / 1200), 40)
 
 
-def test_viewer_auto_detect_cutoff_is_a_fifth_of_the_strongest_boundary():
-    from dendro.imaging.viewer import MeasurementSession, MeasurementViewer
-
-    # Gradient peaks relative to the strongest: 1.0, 0.24 and 0.16. The viewer's
-    # cutoff is 0.2 of the strongest (sensitivity 0.7), so it keeps the first two
-    # classes only. Sensitivity 0.6 would lose the 0.24 class; 0.8 would add the 0.16 class.
-    jumps = [160.0, 40.0, 30.0] * 4
-    profile = _graded_boundary_profile(jumps)
-
-    viewer = MeasurementViewer.__new__(MeasurementViewer)
-    viewer.profile = profile
-    viewer.dpi = 1200
-    viewer.session = MeasurementSession(image_path="synthetic", dpi=1200, image_shape=(1, len(profile)))
-    viewer._update_ring_display = lambda: None
-    viewer._auto_detect_rings()
-
-    expected = [40 * (i + 1) for i, jump in enumerate(jumps[:-1]) if jump >= 40.0]
-    found = viewer.session.ring_boundaries_px
-    assert len(found) == len(expected) == 8
-    np.testing.assert_allclose(found, expected, atol=2)
-
-
 def test_to_uint8_scales_16bit_by_value_range():
     to_uint8 = ring_detector._to_uint8
 
@@ -361,7 +339,7 @@ def test_viewer_and_batch_detect_low_range_16bit_tiff_and_export_same_profile(tm
     # Paths run from the bark to the pith. An earlier version of this test used the opposite
     # direction, which the old detector accepted without a warning.
     path_points = [(image.shape[1] - 1, 60), (0, 60)]
-    batch = ring_detector.detect_rings(scan_path, path_points, dpi=1200, sensitivity=0.7)
+    batch = ring_detector.detect_rings(scan_path, path_points, dpi=1200)
 
     exported: list[np.ndarray] = []
     session_path = tmp_path / "sample.2.session.json"
@@ -386,10 +364,7 @@ def test_viewer_and_batch_detect_low_range_16bit_tiff_and_export_same_profile(tm
     assert float(np.ptp(viewer.profile)) > 100
 
     viewer._auto_detect_rings()
-    # The viewer reads one line and the batch detector a band of lanes, so places may differ by two pixels.
-    np.testing.assert_allclose(
-        viewer.session.ring_boundaries_px, [b.pixel_position for b in batch.boundaries], atol=2
-    )
+    assert viewer.session.ring_boundaries_px == [b.pixel_position for b in batch.boundaries]
     # Simulate a reviewer marking the two path ends, then finalize and save.
     viewer.session.ring_boundaries_px = sorted(
         {0, len(viewer.profile) - 1, *viewer.session.ring_boundaries_px}

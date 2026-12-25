@@ -15,6 +15,7 @@ from PIL import Image
 
 from dendro.imaging import session as sessions
 from dendro.imaging import viewer as viewer_module
+from dendro.imaging.ring_detector import detect_rings_in_array
 from dendro.imaging.session import MeasurementSession, ScanMismatchError, SessionError
 from dendro.imaging.viewer import MeasurementViewer
 from dendro.reference.measurements import load_measurement_values
@@ -70,8 +71,9 @@ def quick_figures(monkeypatch):
 
 @pytest.fixture
 def scan(tmp_path):
+    """Twelve rings of 40 pixels. The bark is on the left: from there each ring starts with dark latewood."""
     path = tmp_path / "beam.2.tif"
-    ring = np.linspace(220, 44, 40, endpoint=False).astype(np.uint16)
+    ring = np.linspace(44, 220, 40, endpoint=False).astype(np.uint16)
     assert cv2.imwrite(str(path), np.tile(ring, (HEIGHT, 12)))
     return path
 
@@ -114,6 +116,41 @@ def test_review_from_path_to_saved_widths(review, session_path):
     payload = json.loads(session_path.read_text())
     assert payload["is_finalized"] is True
     assert payload["image_sha256"] == sessions.file_sha256(review.viewer.image_path)
+
+
+def test_automatic_marks_come_from_the_ring_detector(review, session_path):
+    start_rings(review)
+    review.key("a")
+    found = detect_rings_in_array(review.viewer.raw_image, [(2, 60), (476, 60)], dpi=1200)
+    assert review.boundaries == [boundary.pixel_position for boundary in found.boundaries]
+    assert len(review.boundaries) == 11
+    assert review.viewer.message == (
+        "Found 11 boundaries. False or missed boundaries to expect: fewer than 1. Check each one."
+    )
+    review.key("a")
+    assert review.viewer.message.endswith("Ctrl+Z brings back the earlier marks.")
+    # The message is for the person at the screen. It does not enter the files.
+    assert "Found 11" not in review.viewer.draft_output.read_text()
+
+
+def test_a_path_from_pith_to_bark_gets_a_warning(review):
+    review.click(476)
+    review.click(2)
+    review.key("enter")
+    review.key("a")
+    assert "suggest that this path runs from the pith to the bark" in review.viewer.message
+
+
+@pytest.mark.parametrize("bits", [8, 16])
+@pytest.mark.parametrize(("share", "low"), [(0.02, True), (0.2, False)])
+def test_the_same_wood_gets_the_same_answer_about_its_contrast_at_8_and_16_bits(tmp_path, bits, share, low):
+    ring = np.linspace(0.5, 0.5 + share, 40, endpoint=False) * (2**bits - 1)
+    ring = ring.astype(np.uint8 if bits == 8 else np.uint16)
+    path = tmp_path / "scan.tif"
+    assert cv2.imwrite(str(path), np.tile(ring, (HEIGHT, 12)))
+    review = Review(path, None)
+    start_rings(review)
+    assert any("Low contrast along the path" in text for text in review.viewer.session.warnings) == low
 
 
 # Zoom and pan
