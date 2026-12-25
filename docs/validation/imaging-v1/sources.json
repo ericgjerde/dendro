@@ -1,0 +1,178 @@
+{
+ "urudendro1": {
+  "title": "UruDendro, a public dataset of 64 cross-section images and manual annual ring delineations of Pinus taeda L.",
+  "doi": "10.5281/zenodo.15110647",
+  "url": "https://zenodo.org/records/15110647",
+  "licence": "CC BY 4.0",
+  "content": "64 sanded discs of Pinus taeda, 14 trees, photographs, 56 to 171 pixels per inch from a table of mm per pixel. Ring outlines by several annotators and a consensus.",
+  "files": [
+   {
+    "file": "images.zip",
+    "bytes": 396182143,
+    "md5": "7690dab71e4374679b08299899211bad",
+    "sha256": "5c758dd60c8623dca7362838cab1477743f0cd23c8542ee551fbb61baa7b5bb1"
+   },
+   {
+    "file": "ring_annotations.zip",
+    "bytes": 10707741,
+    "md5": "2bec39a5cae0c7dc110cd59dc363271e",
+    "sha256": "3a84c33d6775fd36a4f6c5919095b1fe1fceaf8f4553fffb2b6a1041d48c9b7e"
+   },
+   {
+    "file": "pith_location.csv",
+    "bytes": 916,
+    "md5": "99e17370899918af7540321713f6aee0",
+    "sha256": "27da42bb0796fa2bed76dc39dfb7a1130f4557bc53e423e101ccbf47e529b935"
+   },
+   {
+    "file": "pixel_millimeter.txt",
+    "bytes": 1669,
+    "md5": "8e56ac532072f12afda238df0cfdc3e2",
+    "sha256": "02ac30640597835b9596dc77e2266dbfd2cc7377f8ca0c492fe8d943a9d0afe5"
+   }
+  ]
+ },
+ "urudendro2": {
+  "title": "UruDendro2, a public dataset of 53 cross-section images and manual annual ring delineations of Pinus taeda L.",
+  "doi": "10.5281/zenodo.15652452",
+  "url": "https://zenodo.org/records/15652452",
+  "licence": "CC BY 4.0",
+  "content": "53 discs of Pinus taeda, 18 trees, phone photographs. No published scale: a nominal scale comes from the diameter class of each disc.",
+  "files": [
+   {
+    "file": "UruDendro2.zip",
+    "bytes": 256466652,
+    "md5": "355c58988df94e724600f671c1afec6a",
+    "sha256": "ef03d31f63b8bb7fd964828082aaab87674b8369d0bd4c91df3df26e4ec83294"
+   }
+  ]
+ },
+ "hardwood": {
+  "title": "Automated tree ring detection of common Indiana hardwood species through deep learning: Introducing a new dataset of annotated images",
+  "doi": "10.1016/j.inpa.2023.10.002",
+  "url": "https://github.com/wufanyou/growth-ring-detection",
+  "licence": "MIT",
+  "content": "532 radial strips, 128 pixels wide, from 136 discs of 11 hardwood species from Indiana, machined flat and sanded with 60 grit, photographs. The authors marked only clear ring edges. No published scale: 180 pixels per inch is an estimate from screw heads in the frame.",
+  "files": [
+   {
+    "file": "data.zip",
+    "bytes": 134887509,
+    "sha256": "f9c4ed91249b48ef0afeb920f30e68a347def135e5615c5a8311a07b9dfdd5ed",
+    "note": "Git LFS object. One listed image (069-0-0-0_1.jpg) is missing and is skipped. Pickle files in the archive were not opened."
+   }
+  ]
+ },
+ "spruce": {
+  "title": "Dataset: Automation of tree-ring detection and measurements using deep learning",
+  "doi": "10.5281/zenodo.7981462",
+  "url": "https://zenodo.org/records/7981462",
+  "licence": "CC BY 4.0",
+  "content": "1,168 annotated tiles of increment cores of Picea abies, 1.9654 micrometres per pixel (12,924 pixels per inch), stored here after 4 x 4 averaging (3,231 pixels per inch). Adjacent tiles are joined to 70 runs of at least 12 mm from 30 trees. 60 runs from 28 trees are scored.",
+  "files": [
+   {
+    "file": "SplitTrainValDatasets.z01",
+    "bytes": 5242880000,
+    "md5": "16d7ce90b9bbbd67dde13c2c4f644bbe"
+   },
+   {
+    "file": "SplitTrainValDatasets.z02",
+    "bytes": 5242880000,
+    "md5": "1569f055253e3e8eb44f808ebd38be2d"
+   },
+   {
+    "file": "SplitTrainValDatasets.z03",
+    "bytes": 5242880000,
+    "md5": "1b607496f5faaf6ea325609fbd81cd52"
+   },
+   {
+    "file": "SplitTrainValDatasets.z04",
+    "bytes": 5242880000,
+    "md5": "ced3dffef4c1270db9f7239efae117b1"
+   },
+   {
+    "file": "SplitTrainValDatasets.zip",
+    "bytes": 3525693218,
+    "md5": "023e18939cbbb66052a619a66aa00376",
+    "note": "Only the needed tiles were read, by HTTP range. Each tile matched its CRC-32 in the archive index. The md5 values are the published ones and were not recomputed."
+   }
+  ]
+ },
+ "whole-cores": {
+  "title": "Dataset: Automation of tree-ring detection and measurements using deep learning",
+  "doi": "10.5281/zenodo.7981462",
+  "url": "https://zenodo.org/records/7981462",
+  "licence": "CC BY 4.0",
+  "content": "14 complete cores of Picea abies with 1,577 ring widths measured by a person and dated to 2018, and 11 complete cores with a dated number of rings (10 Larix decidua, 1 Pinus sylvestris). Stored after 4 x 4 averaging.",
+  "files": [
+   {
+    "file": "RealWorldPiceaAbiesCores.zip",
+    "bytes": 6713719262,
+    "md5": "e1102ee20b740eb2c363de9ceb102f55",
+    "note": "Read by HTTP range, CRC-32 checked."
+   },
+   {
+    "file": "RealWorldLarixDeciduaCores.zip",
+    "bytes": 4374088703,
+    "md5": "0d3bc56793aa20557eb1393a9bc680b4",
+    "note": "Read by HTTP range, CRC-32 checked."
+   },
+   {
+    "file": "RealWorldPinusSilvestrisCores.zip",
+    "bytes": 7276052237,
+    "md5": "1e92a32dd84d19a148e44d660c7d1252",
+    "note": "Read by HTTP range, CRC-32 checked."
+   },
+   {
+    "file": "EvaluationRealWorldData.zip",
+    "bytes": 46366,
+    "md5": "4fed98f0d568478b00d059f43065f818",
+    "sha256": "111b38ca6ce0feecfc6aaaf0f6ef2bf65af54277ed5edc4919d7737278ac23aa"
+   }
+  ]
+ },
+ "urudendro4": {
+  "title": "UruDendro4: A Benchmark Dataset for Automatic Tree-Ring Detection in Cross-Section Images of Pinus taeda L.",
+  "doi": "10.5281/zenodo.15653340",
+  "url": "https://zenodo.org/records/15653340",
+  "licence": "CC BY 4.0",
+  "content": "102 discs of Pinus taeda, 24 trees. No published scale: the scale assumes a 300 mm diameter.",
+  "files": [
+   {
+    "file": "UruDendro4.zip",
+    "bytes": 2159419041,
+    "md5": "dadf656e7efedbf4309f742037d896ca",
+    "sha256": "070ee7f781f7f393a288e7a5596bde6975dc13e4129e82741d12bd6c0ff110c3"
+   }
+  ]
+ },
+ "gleditsia": {
+  "title": "UruDendro3a, a public dataset of 9 cross-section images and manual annual ring delineations of Gleditsia triachantos L.",
+  "doi": "10.5281/zenodo.15652668",
+  "url": "https://zenodo.org/records/15652668",
+  "licence": "CC BY 4.0",
+  "content": "9 discs of Gleditsia triacanthos (honey locust, ring-porous). No published scale: the scale assumes a 300 mm diameter.",
+  "files": [
+   {
+    "file": "UruDendro3a.zip",
+    "bytes": 707013367,
+    "md5": "ffee3fc1c7aaadb0b320ac5ba95178bf",
+    "sha256": "2a2ced3de4c178af331d23e9451859d0411a52a4405873912cf651cf97fc3d9d"
+   }
+  ]
+ },
+ "sylvestris": {
+  "title": "Tree ring segmentation performance in highly disturbed trees using deep learning",
+  "doi": "10.5281/zenodo.22915111",
+  "url": "https://zenodo.org/records/22915111",
+  "licence": "CC BY 4.0",
+  "content": "9 complete increment cores, 7 trees, sanded with 120 to 800 grit, camera images resized to 1,024 pixels in height, up to 69,645 pixels long. No published scale: 5,000 pixels per inch assumes a core diameter of 5.15 mm.",
+  "files": [
+   {
+    "file": "dataset.zip",
+    "bytes": 7684776982,
+    "md5": "9ebd16fbd08658156f872a5bd4972bbe",
+    "note": "Read by HTTP range, CRC-32 checked. The md5 value is the published one."
+   }
+  ]
+ }
+}
