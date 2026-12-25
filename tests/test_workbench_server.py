@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 import pytest
 
-from dendro.imaging.session import file_sha256, path_length_px
+from dendro.imaging.session import atomic_write_bytes, file_sha256, path_length_px
 from dendro.reference.measurements import load_measurement_values
 from dendro.workbench import dating
 from dendro.workbench.dating import DatingEngine
@@ -551,6 +551,25 @@ def test_a_crash_during_a_save_keeps_the_last_complete_version(client, sample, m
     reopened.server.shutdown()
     assert session["revision"] == 2 and len(session["paths"][0]["boundaries"]) == 3
     assert not list((client.folder / "sessions").glob(".dendro-*"))
+
+
+def test_a_change_counts_as_saved_when_only_its_copy_in_the_history_fails(client, sample, monkeypatch):
+    """With an error, the page would save again and take its own revision for that of another window."""
+    write = atomic_write_bytes
+
+    def full(path, data, **options):
+        if "history" in Path(path).parts:
+            raise OSError(28, "No space left on device")
+        write(path, data, **options)
+
+    monkeypatch.setattr("dendro.imaging.session.atomic_write_bytes", full)
+    assert save(client, with_marks(sample["session"], [10, 30, 55]), 1)["revision"] == 2
+    assert save(client, with_marks(sample["session"], [10, 30]), 2)["revision"] == 3
+    (notice,) = client.call("GET", "/api/project")["notices"]
+    assert notice == (
+        "The changes of North sill are saved, but the list of earlier versions is not complete: "
+        "No space left on device."
+    )
 
 
 def test_a_new_run_opens_the_project_as_it_was(client, sample, tmp_path):

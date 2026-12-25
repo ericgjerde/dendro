@@ -391,13 +391,25 @@ class Project:
         }
         data = sessions.session_bytes(payload)
         sessions.atomic_write_bytes(self._session_path(sample_id), data)
-        history = self._history(sample_id)
-        history.mkdir(parents=True, exist_ok=True)
-        sessions.atomic_write_bytes(
-            history / f"{payload['revision']:06d}-{_stamp()}.json", data, durable=False
-        )
-        self._thin(history)
+        try:
+            history = self._history(sample_id)
+            history.mkdir(parents=True, exist_ok=True)
+            sessions.atomic_write_bytes(
+                history / f"{payload['revision']:06d}-{_stamp()}.json", data, durable=False
+            )
+            self._thin(history)
+        except (OSError, ValueError) as exc:
+            # The change is saved. After an error the page would save it again and meet its own revision.
+            self._tell(
+                f"The changes of {payload['sample']['name']} are saved, but the list of earlier versions "
+                f"is not complete: {getattr(exc, 'strerror', None) or exc}."
+            )
         return payload
+
+    def _tell(self, text: str) -> None:
+        """Show a text on the project page until the workbench stops."""
+        if text not in self.notices:
+            self.notices.append(text)
 
     def versions(self, sample_id: str) -> list[dict[str, Any]]:
         """Earlier versions, newest first."""
