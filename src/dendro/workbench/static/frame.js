@@ -77,6 +77,7 @@ const KEYS = [
 
 const WORDS = [
   ["Ring", "The wood that a tree adds in one year. Light earlywood grows in spring, dark latewood in summer."],
+  ["Ring edge", "The place where a ring ends. Dark wood suddenly turns light there. In oak, ash and chestnut, a row of large pores begins there."],
   ["Pith", "The center of the tree."],
   ["Radius", "A line from the pith to the bark. One measuring path follows one radius."],
   ["Absent ring", "A ring that did not grow at one place of the trunk, although it grew elsewhere. It counts as a year with width 0."],

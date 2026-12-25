@@ -3,6 +3,14 @@
 import { endsInDoubt, errorsInWords, isReviewed, lastRings, needsNewSearch, removeAllMarks, ringRange, seriesOf } from "./model.js";
 import { badge, button, check, choices, complain, h, iconButton, live, notice, numberField, percent, plural } from "./ui.js";
 
+/** Where a mark belongs. The panel says it once, at the place where the user decides about marks. */
+const whereRingsEnd = () =>
+  h(
+    "p",
+    { class: "note" },
+    "Look from left to right. A ring ends where dark wood suddenly turns light. In oak, ash and chestnut, it ends where a row of large pores begins. A dark line that fades on both sides is not a ring edge.",
+  );
+
 export const ringsStep = {
   key: "rings",
   title: "Rings",
@@ -191,7 +199,11 @@ function finding(context) {
   return [
     has
       ? fold
-      : [h("p", {}, "The program looks for the edge between one ring and the next. You then correct its result on the strip."), controls],
+      : [
+          h("p", {}, "The program looks for the edge between one ring and the next. You then correct its result on the strip."),
+          controls,
+          !searching && whereRingsEnd(),
+        ],
     doubt &&
       notice(
         "attention",
@@ -254,6 +266,7 @@ function checking({ bench }) {
       button(at < 0 ? "Go to the first place" : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N" }),
       at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N" }),
     ),
+    whereRingsEnd(),
   );
 }
 
@@ -343,6 +356,7 @@ function review({ bench, store }) {
     { class: "box" },
     h("h3", {}, "Look at every ring"),
     h("p", {}, "The program can miss a ring without a sign. Go along the whole strip in parts, from the pith side to the bark side."),
+    !places.length && whereRingsEnd(),
     h(
       "div",
       { class: "row" },

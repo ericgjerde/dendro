@@ -60,6 +60,8 @@ A count that nobody checked is rarely right. The step **Rings** leads you throug
 2. **Show the first part** starts a walk along the whole strip, about 20 rings at a time. The program can miss a ring without a sign. Confirm at the end that you checked every ring.
 3. **Show the last 15 rings** shows the rings at the bark side in high zoom. Check them one by one and confirm it. An error there moves the year of the last ring, and the comparison with the references cannot show it.
 
+Look from the pith side to the bark side. A ring ends where dark wood suddenly turns light. In oak, ash and chestnut, it ends where a row of large pores begins. A dark line that fades on both sides is not a ring edge.
+
 A path is reviewed only after both confirmations. A new search or another line takes them back.
 
 If very many marks are doubtful, the page advises to mark the rings by hand and offers **Remove all marks**.
