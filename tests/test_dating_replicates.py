@@ -41,6 +41,17 @@ def test_a_lost_ring_is_located():
     assert "Look at both places" in describe_radii(result)
 
 
+def test_a_ring_that_only_one_radius_shows_under_the_bark_is_not_confirmed():
+    first, second = radii(1)
+    combined = combine_radii({"A": first, "B": np.delete(second, 127)})
+    assert (combined.comparisons[0].status, combined.comparisons[0].offset) == ("agree", -1)
+    assert combined.ring_count == "reviewed"
+    assert "B ends one ring before A" in describe_radii(combined.comparisons[0])
+    # A third radius that reaches the same outermost ring settles it.
+    third = combine_radii({"A": first, "B": np.delete(second, 127), "C": second})
+    assert third.ring_count == "verified"
+
+
 def test_unrelated_radii_do_not_match():
     first, _ = radii(3)
     _, second = radii(4)

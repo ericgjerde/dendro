@@ -203,15 +203,36 @@ def describe_radii(comparison: RadiusComparison) -> str:
             f"{a} and {b} do not match. Check that both come from the same timber and run from pith to bark."
         )
     if comparison.status == "agree":
-        return f"{a} and {b} have the same ring count over {comparison.overlap} shared rings (probability {percent(comparison.agreement)})."
+        return (
+            f"{a} and {b} have the same ring count over {comparison.overlap} shared rings "
+            f"(probability {percent(comparison.agreement)}).{_different_ends(comparison)}"
+        )
     if comparison.status == "unclear" or not comparison.differences:
-        return f"{a} and {b} match over {comparison.overlap} shared rings, but too weakly to confirm the ring count."
+        return (
+            f"{a} and {b} match over {comparison.overlap} shared rings, but too weakly to confirm the ring count."
+            f"{_different_ends(comparison)}"
+        )
     parts = [
         f"{item.longer} has one ring more than {item.shorter} between its rings {item.longer_rings[0]} and {item.longer_rings[1]} "
         f"({item.shorter}: rings {item.shorter_rings[0]} to {item.shorter_rings[1]})"
         for item in comparison.differences
     ]
-    return "; ".join(parts) + ". Look at both places on the wood."
+    return "; ".join(parts) + f". Look at both places on the wood.{_different_ends(comparison)}"
+
+
+def _different_ends(comparison: RadiusComparison) -> str:
+    """A ring that is missing near the bark shows only as an earlier end."""
+    if not comparison.offset:
+        return ""
+    early, late = comparison.second, comparison.first
+    if comparison.offset > 0:
+        early, late = late, early
+    count = abs(comparison.offset)
+    rings = "one ring" if count == 1 else f"{count} rings"
+    return (
+        f" {early} ends {rings} before {late}. If both reach the same outer edge, "
+        f"{early} misses {rings} near the bark, or {late} has {rings} too many there."
+    )
 
 
 def radii_to_dict(combined: CombinedRadii) -> dict:

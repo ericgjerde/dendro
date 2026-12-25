@@ -153,7 +153,9 @@ def combine_radii(radii: Mapping[str, np.ndarray]) -> CombinedRadii:
     """Average the radii of one timber on the count of its longest radius.
 
     The combined series carries less noise than one radius. Its ring count is
-    ``"verified"`` only if every other radius agrees with the reference.
+    ``"verified"`` only if every other radius agrees with the reference and two
+    radii show the outermost ring. A ring near the bark that is missing on one
+    radius makes that radius end earlier and leaves no other trace.
     """
     if not radii:
         raise ValueError("Give at least one radius.")
@@ -179,7 +181,8 @@ def combine_radii(radii: Mapping[str, np.ndarray]) -> CombinedRadii:
         counts > 0, np.exp(np.where(measured, logs, 0.0).sum(axis=0) / np.maximum(counts, 1)), np.nan
     )
     widths[(counts == 0) & absent.any(axis=0)] = 0.0
-    agree = bool(usable) and all(item.status == "agree" for item in comparisons)
+    ends = [0, *(item.offset for item in usable)]
+    agree = all(item.status == "agree" for item in comparisons) and ends.count(max(ends)) > 1
     return CombinedRadii(widths, "verified" if agree else "reviewed", reference, comparisons)
 
 
