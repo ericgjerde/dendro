@@ -113,6 +113,21 @@ def test_a_repeated_series_counts_once(archive):
     assert notes == ["AA002 COPY repeats AA001 T10A"]
 
 
+def test_sites_with_the_same_trees_do_not_date_each_other(archive):
+    """The copies are dropped, but the other trees of such a site come from the same stand."""
+    series = [trees(number) for number in range(4)]
+    series[1]["COPY 1"], series[2]["COPY 2"] = series[0]["T00A"], series[0]["T01A"]
+    place = {"name": "", "latitude": 43.0, "longitude": -72.0}
+    entries = [archive(f"AA00{number}", part) | place for number, part in enumerate(series)]
+    sites = study.as_sites(*build.load_sites(entries, [], NO_CORRECTIONS, jobs=1))
+    assert [site.same_trees for site in sites] == [{"AA000", "AA001", "AA002"}] * 3 + [set()]
+
+    bank = World(seed=1).bank
+    far = study.Site("X", "Far away", "TSCA", PLACE[0] - 9, PLACE[1], {}, frozenset({"X", "T003"}))
+    left_out = [site.site_id for site, use in zip(bank.sites, far.references(bank), strict=True) if not use]
+    assert left_out == ["T003"]
+
+
 def test_a_changed_or_damaged_file_is_reported(archive, tmp_path):
     entry = archive("AA001", trees(1))
     empty = archive("AA002", {})

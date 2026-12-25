@@ -8,7 +8,8 @@
   sealed     score the sealed sites with the frozen protocol, once
 
 Every sample is dated without the references of its own site, of sites with the
-same name and of sites within 15 km. The dates in the archive count as true.
+same name, of sites within 15 km and of sites that hold some of the same trees.
+The dates in the archive count as true.
 data/network/README.md describes the rules.
 """
 
@@ -19,7 +20,7 @@ import math
 import re
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from itertools import batched
 from pathlib import Path
@@ -65,10 +66,16 @@ class Site:
     latitude: float
     longitude: float
     series: dict[str, tuple[int, np.ndarray]]  # first year and widths
+    same_trees: frozenset[str] = frozenset()  # sites that hold some of its trees
 
     @property
     def place(self) -> tuple[float, float]:
         return self.latitude, self.longitude
+
+    def references(self, bank: ReferenceBank) -> np.ndarray:
+        """The sites of the bank that may date a sample of this site."""
+        shared = np.array([site.site_id in self.same_trees for site in bank.sites])
+        return ~(shared | bank.related(self.name, *self.place))
 
 
 @dataclass(frozen=True)
@@ -112,9 +119,21 @@ def generator(*key: str) -> np.random.Generator:
 # Samples
 
 
-def as_sites(loaded) -> list[Site]:
+def as_sites(loaded, notes=()) -> list[Site]:
+    """Describe the sites. The notes of the loader name every series that repeats one of another site."""
+    groups: dict[str, frozenset[str]] = {}
+    for note in notes:
+        if " repeats " in note:
+            joined = frozenset()
+            for part in note.split(" repeats "):
+                code = part.split()[0]
+                joined |= groups.get(code, frozenset([code]))
+            groups.update(dict.fromkeys(joined, joined))
     keys = ("id", "name", "species", "latitude", "longitude")
-    return [Site(*(entry[key] for key in keys), series) for entry, series in loaded]
+    return [
+        Site(*(entry[key] for key in keys), series, groups.get(entry["id"], frozenset()))
+        for entry, series in loaded
+    ]
 
 
 def open_sites(jobs: int) -> list[Site]:
@@ -126,8 +145,7 @@ def open_sites(jobs: int) -> list[Site]:
     corrections = read("corrections.json")
     for key in ("excluded_sites", "excluded_series"):
         corrections[key] = [item for item in corrections[key] if "stated" not in item]
-    sites, _ = load_sites(*choose(read("catalog.json"), held_out=True), corrections, jobs=jobs)
-    return as_sites(sites)
+    return as_sites(*load_sites(*choose(read("catalog.json"), held_out=True), corrections, jobs=jobs))
 
 
 def external_sites() -> list[Site]:
@@ -157,7 +175,7 @@ def sealed_sites(jobs: int) -> tuple[list[Site], list[str]]:
     entries = [entry for entry in catalog["sites"] if entry["id"] in closed]
     nothing = dict.fromkeys(("shifts", "cuts", "excluded_series", "excluded_sites"), ())
     sites, notes = load_sites(entries, [], nothing, jobs=jobs, seen=seen)
-    return as_sites(sites), notes
+    return as_sites(sites, notes), notes
 
 
 def trimmed(first: int, widths: np.ndarray) -> tuple[np.ndarray, int]:
@@ -265,7 +283,7 @@ def _start(bank: ReferenceBank, sites: list[Site]) -> None:
 
 def score(job) -> list[dict]:
     site, cases = job
-    model = NetworkModel(_bank, ~_bank.related(site.name, *site.place))
+    model = NetworkModel(_bank, site.references(_bank))
     rows = []
     for case in cases(site):
         options = {"species": site.species, "location": site.place, **case.options}
@@ -294,7 +312,7 @@ def score(job) -> list[dict]:
 def run(sites: list[Site], cases, bank: ReferenceBank, jobs: int) -> pd.DataFrame:
     # Small portions keep all processes busy until the end.
     work = [
-        (Site(site.id, site.name, site.species, *site.place, dict(part)), cases)
+        (replace(site, series=dict(part)), cases)
         for site in sites
         for part in ([site.series.items()] if cases is window_cases else batched(site.series.items(), 8))
     ]
@@ -351,7 +369,7 @@ def score_building(job) -> tuple[list[dict], list[dict]]:
     site, kind = job
     scenario = SCENARIOS[kind]
     timbers, truth = simulate(site, scenario, generator(site.id, kind))
-    use = ~_bank.related(site.name, *site.place)
+    use = site.references(_bank)
     if scenario.remote:
         use &= distance_km(_bank.latitude, _bank.longitude, *site.place) > scenario.remote
     if len(timbers) < 2 or use.sum() < 5:
@@ -489,7 +507,7 @@ def contested(sites: list[Site], rows: pd.DataFrame) -> dict[tuple[str, str | No
     for site in sites:
         options = (site.species, *site.place, site.series)
         try:
-            whole = check_site(NetworkModel(_bank, ~_bank.related(site.name, *site.place)), *options)[0]
+            whole = check_site(NetworkModel(_bank, site.references(_bank)), *options)[0]
         except ValueError:  # too short to check
             continue
         if whole.verdict == "misdated":
@@ -614,10 +632,7 @@ def main() -> None:
         cases = {"external": external_cases, "windows": window_cases, "stress": stress_cases}[args.command]
         sites = open_sites(args.jobs) if args.command == "windows" else external_sites()
         if args.command == "stress":
-            sites = [
-                Site(s.id, s.name, s.species, *s.place, dict(list(s.series.items())[:: args.every]))
-                for s in sites
-            ]
+            sites = [replace(s, series=dict(list(s.series.items())[:: args.every])) for s in sites]
         else:
             sites = sites[:: args.every]
         rows = run(sites, cases, bank, args.jobs)

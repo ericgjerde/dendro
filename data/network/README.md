@@ -40,7 +40,7 @@ The development of the engine used the 411 open sites and the 1,634 measurements
 **Rules, fixed before scoring:**
 
 1. `scripts/validate_network.py freeze` records the SHA-256 of the engine, the file reader, the scripts, the catalog, the corrections and the bank. `sealed` refuses to run if any of them differs.
-2. The references are the held-out bank: no sealed site and no site of the external study. For each sample, references with the same name or within 15 km are also left out.
+2. The references are the held-out bank: no sealed site and no site of the external study. For each sample, references with the same name, within 15 km or with some of the same trees are also left out.
 3. Files that hold another channel than total ring width are left out by the rule of the bank build. The same holds for files that the reader cannot read, series with fewer than 20 rings, series that repeat 30 rings of an open or earlier sealed series, and sites with fewer than 3 usable series. No other file or series is removed, and the report names every file that was left out.
 4. Every series is dated four times: whole, and as one random window of 50 to 150 rings; each with the absent rings in place (`archive`, ring count stated as verified) and with the absent rings removed (`counted`, ring count stated as reviewed). Species and place are given. The direction of measurement is not.
 5. As a control, every series is also dated back to front with the wrong direction stated. Every claim about a control is wrong.
