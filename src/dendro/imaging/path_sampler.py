@@ -224,8 +224,8 @@ def profile_to_ring_positions(
         profile: ProfileSample from sample_along_path.
         sensitivity: Detection sensitivity (0-1). Higher = more boundaries.
         min_width_mm: Minimum ring width to detect.
-        max_width_mm: Maximum expected ring width. A wider gap is searched again
-            for a weaker boundary.
+        max_width_mm: Maximum expected ring width. It sets the length of the
+            stretches that show how strong a typical boundary is.
 
     Returns:
         Tuple of (boundary_positions_mm, ring_widths_mm).
@@ -258,42 +258,38 @@ def profile_to_ring_positions(
 
 
 def _strong_peak_level(gradient: np.ndarray, max_distance: int) -> float:
-    """Typical height of the strong peaks, taken from the highest value in each stretch of the profile.
+    """Typical height of the strong peaks: the upper quartile of the highest values in stretches of the profile.
 
-    The global maximum is often a crack, a pencil line or glue. One such mark
-    would raise the cutoff for the whole path. The upper quartile over at least
-    eight stretches ignores marks in up to a quarter of them.
+    A stretch as long as the widest expected ring holds at least one boundary. Marks in up to a
+    quarter of the stretches do not change the result. There are at least eight stretches.
     """
     block = max(1, min(int(max_distance), -(-len(gradient) // 8)))
     starts = np.arange(0, len(gradient), block)
     return float(np.quantile(np.maximum.reduceat(gradient, starts), 0.75, method="lower"))
 
 
+# On 1,071 annotated development radii this limit costs less than one error per 100 rings
+# (docs/imaging-validation.md). A lower limit costs more.
+_MARK_LIMIT = 2.5
+
+
 def _pick_peaks(gradient: np.ndarray, min_distance: int, max_distance: int, sensitivity: float) -> np.ndarray:
-    """Pick ring boundaries from a non-negative directional gradient."""
+    """Pick ring boundaries from a non-negative directional gradient.
+
+    The cutoff is a share of the largest gradient. A crack, a pencil line or glue can be far
+    stronger than every ring, so this reference is limited to a multiple of the typical strong peak.
+    """
     from scipy.signal import find_peaks
 
-    level = _strong_peak_level(gradient, max_distance) if len(gradient) else 0.0
-    if level <= 0.0:
-        level = float(np.max(gradient)) if len(gradient) else 0.0
-    if level <= 0.0:
+    largest = float(np.max(gradient)) if len(gradient) else 0.0
+    if largest <= 0.0:
         return np.array([], dtype=np.intp)
+    typical = _strong_peak_level(gradient, max_distance)
+    level = min(largest, _MARK_LIMIT * typical) if typical > 0.0 else largest
     # Higher sensitivity => lower peak height requirement.
     cutoff = ((1.0 - float(np.clip(sensitivity, 0.05, 0.99))) * 0.5 + 0.05) * level
     peaks, _ = find_peaks(gradient, height=cutoff, prominence=cutoff * 0.4, distance=max(2, int(min_distance)))
-
-    # A gap wider than the widest expected ring probably hides a weaker boundary.
-    weak, _ = find_peaks(gradient, height=cutoff * 0.5, prominence=cutoff * 0.2, distance=max(2, int(min_distance)))
-    picked = list(peaks)
-    i = 0
-    while i < len(picked) - 1:
-        left, right = picked[i], picked[i + 1]
-        inside = weak[(weak >= left + min_distance) & (weak <= right - min_distance)]
-        if right - left > max_distance and len(inside):
-            picked.insert(i + 1, inside[np.argmax(gradient[inside])])
-        else:
-            i += 1
-    return np.asarray(picked, dtype=np.intp)
+    return peaks
 
 
 def _smooth_profile(profile: np.ndarray, window: int = 5) -> np.ndarray:

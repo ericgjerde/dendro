@@ -44,29 +44,32 @@ def test_one_crack_does_not_hide_the_rings():
     assert len(whole) >= 18
 
 
-def test_a_wide_gap_is_searched_again_for_a_weaker_boundary():
+def test_max_distance_sets_the_stretches_that_show_a_typical_peak():
     # max_distance was accepted and never used.
+    gradient = np.zeros(800)
+    gradient[20::40] = 10.0
+    gradient[[120, 440, 760]] = 200.0
+    # Three marks fall in 3 of 16 stretches of 50 samples and in 3 of 8 stretches of 100 samples.
+    assert len(_pick_peaks(gradient, 10, 50, 0.5)) == 23
+    assert _pick_peaks(gradient, 10, 1000, 0.5).tolist() == [120, 440, 760]
+
+
+def test_a_wide_ring_gets_no_extra_boundary():
+    # Rings wider than the expected maximum are common in fast-grown trees.
     jumps = [100.0] * 5 + [20.0] + [100.0] * 5
-    gradient = _calculate_gradient(_rings(jumps))
-    free = _find_boundaries(gradient, 15, 1000, 0.5)
-    limited = _find_boundaries(gradient, 15, 60, 0.5)
-    assert len(free) == 9 and len(limited) == 10
-    assert set(free) < set(limited)
-    (added,) = set(limited) - set(free)
-    assert added == pytest.approx(6 * 40, abs=3)
-
-    def count(widest: float) -> int:
-        return len(profile_to_ring_positions(_profile(_rings(jumps)), 0.5, 0.2, max_width_mm=widest)[0])
-
-    assert (count(10.0), count(1.2)) == (9, 10)
+    profile = _profile(_rings(jumps))
+    for widest in (10.0, 1.2):
+        boundaries, _ = profile_to_ring_positions(profile, 0.5, 0.2, max_width_mm=widest)
+        assert len(boundaries) == 9
+        assert np.diff(boundaries).max() * 1200 / 25.4 == pytest.approx(80, abs=3)
 
 
-def test_no_boundary_is_invented_in_a_blank_gap():
-    gradient = np.zeros(400)
-    gradient[[50, 100, 300, 350]] = 10.0
-    assert _pick_peaks(gradient, 10, 80, 0.5).tolist() == [50, 100, 300, 350]
+def test_an_empty_or_flat_gradient_has_no_boundary():
     assert _pick_peaks(np.zeros(400), 10, 80, 0.5).size == 0
     assert _pick_peaks(np.array([]), 10, 80, 0.5).size == 0
+    lonely = np.zeros(400)
+    lonely[200] = 1.0
+    assert _pick_peaks(lonely, 10, 80, 0.5).tolist() == [200]
 
 
 def test_a_sample_reads_the_nearest_pixel():
