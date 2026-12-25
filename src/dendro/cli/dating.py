@@ -124,6 +124,14 @@ def _codes(species: str | None) -> list[str] | None:
     return codes or None
 
 
+def _tucson(path: Path) -> dict[str, tuple[int, np.ndarray]]:
+    """First year and widths of each series. Doubts of the reader go to the terminal."""
+    rwl = parse_rwl_file(path)
+    for warning in rwl.warnings:
+        click.echo(f"{path.name}: {warning}", err=True)
+    return {name: (item.start_year, np.asarray(item.values, dtype=float)) for name, item in rwl.series.items()}
+
+
 def _read(path: Path) -> list[tuple[str, np.ndarray]]:
     """All series of a file. A Tucson file can hold several."""
     if path.suffix.lower() in IMAGES:
@@ -132,8 +140,7 @@ def _read(path: Path) -> list[tuple[str, np.ndarray]]:
         )
     try:
         if path.suffix.lower() == ".rwl":
-            series = parse_rwl_file(path).series.items()
-            return [(name, np.asarray(item.values, dtype=float)) for name, item in series]
+            return [(name, widths) for name, (_, widths) in _tucson(path).items()]
         widths = load_measurement_values(path)
     except UnicodeDecodeError:
         raise ValueError(f"{path.name} is not a text file.") from None
@@ -470,10 +477,7 @@ def bank_info(bank_path, species, location, json_output):
 def _dated(path: Path) -> dict[str, tuple[int, np.ndarray]]:
     if path.suffix.lower() != ".rwl":
         raise ValueError("Give a Tucson file (.rwl) with calendar years.")
-    return {
-        name: (item.start_year, np.asarray(item.values, dtype=float))
-        for name, item in parse_rwl_file(path).series.items()
-    }
+    return _tucson(path)
 
 
 def _verdict(check) -> str:

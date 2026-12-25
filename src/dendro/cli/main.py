@@ -753,6 +753,8 @@ def parse(reference_file: str):
                 click.echo(f"  {series_id}: {series.start_year}-{series.end_year} ({series.length} rings)")
             if len(rwl.series) > 10:
                 click.echo(f"  ... and {len(rwl.series) - 10} more series")
+            for warning in rwl.warnings:
+                click.echo(f"Warning: {warning}", err=True)
             return
 
         if filepath.name.lower().endswith(".curated.json") or filepath.name.lower().endswith(".chronology.json"):

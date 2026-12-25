@@ -33,7 +33,7 @@ The engine can place a sample and still not know whether you counted each ring o
 
 | Value | Use it when | Chance of an error in the count that the engine assumes |
 | --- | --- | --- |
-| `verified` | two radii give the same count, or an expert has crossdated them | 3 % |
+| `verified` | two radii give the same count, or an expert has crossdated them | 5 % |
 | `reviewed` | one person counted one radius carefully (default) | 30 % |
 | `automatic` | nobody checked the detector's boundaries | 70 % |
 

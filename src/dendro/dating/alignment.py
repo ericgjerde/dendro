@@ -33,8 +33,10 @@ LONGEST_RUN = 8
 SLACK = 64
 
 # How far to trust the ring count: (weight, gaps per ring, extra rings per ring).
+# Two cores of one tree can lack the same ring. In the archive this happens in 1.0, 1.7 and
+# 2.5 % of 60, 100 and 150 rings, although the cores agree. "verified" implies 1.1, 1.7 and 2.3 %.
 RING_COUNT: dict[str, tuple[tuple[float, float, float], ...]] = {
-    "verified": ((0.97, 0.0, 0.0), (0.03, 0.004, 0.002)),
+    "verified": ((0.95, 0.0, 0.0), (0.05, 0.004, 0.002)),
     "reviewed": ((0.70, 0.0, 0.0), (0.30, 0.006, 0.004)),
     "automatic": ((0.30, 0.0, 0.0), (0.50, 0.006, 0.004), (0.20, 0.020, 0.015)),
 }

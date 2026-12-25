@@ -82,6 +82,18 @@ def test_date_takes_several_files_and_reversed_rings(folder, world, tmp_path):
     assert reports[1]["sample"]["orientation"] == "bark_to_pith"
 
 
+def test_doubts_about_a_tucson_file_are_shown(folder, world, tmp_path):
+    path = tmp_path / "unit.rwl"
+    write_rwl(path, {"BEAM": (1701, world.tree(1786, 86) * 10)})
+    options = ("-p", "TSCA", "-l", PLACE, "--bank", folder / "bank.npz")
+    dated = run("date", path, *options, "--json")
+    added = run("bank", "check", path, *options)
+    parsed = run("parse", path)
+    for result in (dated, added, parsed):
+        assert "the file may use another unit" in result.stderr
+    assert "sample" in json.loads(dated.stdout)
+
+
 def test_date_building_uses_all_timbers(folder):
     files = [folder / f"{name}.csv" for name in ("sill", "plate", "joist")]
     result = run("date-building", *files, "-l", PLACE, "-p", "TSCA", "--bank", folder / "bank.npz", "--json")
