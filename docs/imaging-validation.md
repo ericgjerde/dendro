@@ -324,7 +324,7 @@ All of these were compared on development trees only. "Mean error" is the mean o
 | [UruDendro3a](https://zenodo.org/records/15652668) | *Gleditsia triacanthos* (honey locust, ring-porous), discs | 9 | external, 9 | 210 to 304, nominal | CC BY 4.0 |
 | [Pine cores from a debris-flow site](https://zenodo.org/records/22915111) | *Pinus sylvestris*, sanded cores with disturbed growth | 9 | external, 7 | 5,000, nominal | CC BY 4.0 |
 
-[sources.json](validation/imaging-v1/sources.json) lists every archive with its size, checksum and licence. The images are not in this repository. The spruce tiles give 70 core pieces from 30 trees. Ten pieces are not scored, because their direction of growth is not clear or because too few rings lie on one side of the pith.
+[sources.json](validation/imaging-v1/sources.json) lists every archive with its size, checksums and licence. Archives above 3 GB were read in part. Each file taken from them was checked against the CRC-32 in the archive, and the listed MD5 is the published one. The images are not in this repository. The spruce tiles give 70 core pieces from 30 trees. Ten pieces are not scored, because their direction of growth is not clear or because too few rings lie on one side of the pith.
 
 "Nominal" means that the source gives no scale. The scale then comes from a stated diameter class, an assumed diameter of 300 mm, screws in the picture or the usual core diameter. A nominal scale affects the widths in millimetres and the 1 mm limit of the matching rule. It does not affect the ring counts much.
 
@@ -363,21 +363,13 @@ Before the split was frozen, one image each of four trees that are now held out 
 python scripts/fetch_imaging_data.py DATA        # 9.1 GB on disk; large archives are read in part
 python scripts/validate_imaging.py score --data DATA --split heldout --detector current --output rows.json
 python scripts/validate_imaging.py report --rows rows.json --name heldout-current
-python scripts/validate_imaging.py oblique --data DATA --split heldout
-python scripts/validate_imaging.py whole --data DATA
-python scripts/validate_imaging.py counts --data DATA
+python scripts/validate_imaging.py oblique --data DATA --split heldout --output oblique-heldout.json
+python scripts/validate_imaging.py whole --data DATA --output whole-cores-current.csv
+python scripts/validate_imaging.py counts --data DATA --output counted-cores-current.csv
 python scripts/benchmark_imaging.py --scan scan.tif
 ```
 
-`--detector baseline` is the released method, `--detector classical` the method without a network, and `--detector current` the new one. The same words appear in the names of the [result files](validation/imaging-v1):
-
-| File | Content |
-| --- | --- |
-| `heldout-*.json`, `external-*.json`, `dev-*.json` | Scores by source, wood and species, with calibration and review effect |
-| `*-images.csv` | Scores for each image and resolution |
-| `whole-cores-*.csv`, `counted-cores-*.csv` | Dated whole cores and cores with a dated number of rings |
-| `oblique-*.json`, `large-scan.json` | Angle correction, speed and memory |
-| `sources.json`, `split.csv`, `core-radii.csv` | Image sources, split by tree, and direction of growth in the cores |
+`--detector baseline` is the released method, `--detector classical` the method without a network, and `--detector current` the new one. The [result files](validation/imaging-v1/README.md) use the same words in their names. At commit `1ac6235` all held-out and external scores, the oblique paths and the core tables were measured a second time. All 21 files came out the same, byte for byte. With `--workers 3` that takes about six minutes on an Apple M1 Max.
 
 The held-out images are now used up: they belong to the regression evidence. A later change to the detector needs new images for an unbiased score.
 

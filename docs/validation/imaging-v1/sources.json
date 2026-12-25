@@ -9,22 +9,26 @@
    {
     "file": "images.zip",
     "bytes": 396182143,
-    "md5": "7690dab71e4374679b08299899211bad"
+    "md5": "7690dab71e4374679b08299899211bad",
+    "sha256": "5c758dd60c8623dca7362838cab1477743f0cd23c8542ee551fbb61baa7b5bb1"
    },
    {
     "file": "ring_annotations.zip",
     "bytes": 10707741,
-    "md5": "2bec39a5cae0c7dc110cd59dc363271e"
+    "md5": "2bec39a5cae0c7dc110cd59dc363271e",
+    "sha256": "3a84c33d6775fd36a4f6c5919095b1fe1fceaf8f4553fffb2b6a1041d48c9b7e"
    },
    {
     "file": "pith_location.csv",
     "bytes": 916,
-    "md5": "99e17370899918af7540321713f6aee0"
+    "md5": "99e17370899918af7540321713f6aee0",
+    "sha256": "27da42bb0796fa2bed76dc39dfb7a1130f4557bc53e423e101ccbf47e529b935"
    },
    {
     "file": "pixel_millimeter.txt",
     "bytes": 1669,
-    "md5": "8e56ac532072f12afda238df0cfdc3e2"
+    "md5": "8e56ac532072f12afda238df0cfdc3e2",
+    "sha256": "02ac30640597835b9596dc77e2266dbfd2cc7377f8ca0c492fe8d943a9d0afe5"
    }
   ]
  },
@@ -121,7 +125,8 @@
    {
     "file": "EvaluationRealWorldData.zip",
     "bytes": 46366,
-    "md5": "4fed98f0d568478b00d059f43065f818"
+    "md5": "4fed98f0d568478b00d059f43065f818",
+    "sha256": "111b38ca6ce0feecfc6aaaf0f6ef2bf65af54277ed5edc4919d7737278ac23aa"
    }
   ]
  },
@@ -135,7 +140,8 @@
    {
     "file": "UruDendro4.zip",
     "bytes": 2159419041,
-    "md5": "dadf656e7efedbf4309f742037d896ca"
+    "md5": "dadf656e7efedbf4309f742037d896ca",
+    "sha256": "070ee7f781f7f393a288e7a5596bde6975dc13e4129e82741d12bd6c0ff110c3"
    }
   ]
  },
@@ -149,7 +155,8 @@
    {
     "file": "UruDendro3a.zip",
     "bytes": 707013367,
-    "md5": "ffee3fc1c7aaadb0b320ac5ba95178bf"
+    "md5": "ffee3fc1c7aaadb0b320ac5ba95178bf",
+    "sha256": "2a2ced3de4c178af331d23e9451859d0411a52a4405873912cf651cf97fc3d9d"
    }
   ]
  },
