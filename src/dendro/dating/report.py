@@ -187,6 +187,7 @@ def building_to_dict(building: BuildingDating) -> dict:
                 "correlation": round(match.correlation, 3),
                 "t": round(match.t, 2),
                 "overlap": match.overlap,
+                "one_tree": round(match.one_tree, 4),
             }
             for match in building.matches
         ],

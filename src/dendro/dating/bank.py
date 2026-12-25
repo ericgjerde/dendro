@@ -18,7 +18,8 @@ from .series import MIN_RINGS, standardize_widths
 FORMAT = "dendro-reference-bank-1"
 DEFAULT_BANK = "northeast.npz"
 FIRST_YEAR = 1300
-LAST_YEAR = 2025
+# The calendar runs past today, so that trees felled in the coming years fit into it.
+LAST_YEAR = 2049
 EARTH_DIAMETER_KM = 12742.0
 _GENERIC_NAME_WORDS = {"update", "historical", "recollection", "core", "cores", "long", "new", "subset"}
 
@@ -204,6 +205,7 @@ class ReferenceBank:
         header = {
             "format": FORMAT,
             "first_year": FIRST_YEAR,
+            "last_year": LAST_YEAR,
             "version": self.version,
             "notes": self.notes,
             "sites": [asdict(site) for site in self.sites],
@@ -224,10 +226,11 @@ class ReferenceBank:
             with np.load(path, allow_pickle=False) as data:
                 header = json.loads(data["header"].tobytes().decode())
                 arrays = [data[key] for key in ("index", "depth", "coherence")]
-        except (OSError, KeyError, ValueError) as exc:
+        except Exception as exc:  # A damaged file can fail in many ways.
             raise ValueError(f"{path} is not a readable reference bank: {exc}") from exc
-        if header.get("format") != FORMAT or header.get("first_year") != FIRST_YEAR:
-            raise ValueError(f"{path} uses an unsupported reference bank format.")
+        expected = {"format": FORMAT, "first_year": FIRST_YEAR, "last_year": LAST_YEAR}
+        if any(header.get(key) != value for key, value in expected.items()):
+            raise ValueError(f"{path} was made by another version of Dendro. Build the bank again.")
         sites = [ReferenceSite(**site) for site in header["sites"]]
         return cls(sites, *arrays, version=header["version"], notes=header["notes"])
 

@@ -23,9 +23,14 @@ The year is always that of the **outermost measured ring**. It is the cutting ye
 
 **3. Alignment.** A person or a detector can miss a ring or count one twice. Each ring before that error then has the wrong year. A hidden Markov model sums over all such errors, for each possible year of the last ring. Missing rings are more likely in years with poor growth, and they come in runs. Both rates come from 2.3 million archive rings ([`alignment.py`](../src/dendro/dating/alignment.py)).
 
-**4. Probability.** Before the comparison, the chance that the sample cannot be dated at all is set to 50 %. The other half is spread evenly over the searched years, and 2 % of it covers years outside the search. Bayes' rule combines this with the evidence. If the rings fit a year outside your search much better, the result says so ([`single.py`](../src/dendro/dating/single.py)).
+**4. Probability.** Before the comparison, the chance that the sample cannot be dated at all is set to 50 %. The other half is spread evenly over the searched years, and 2 % of it covers years outside the search. Without limits from you, the search runs from 1400 to today. Bayes' rule combines this with the evidence. If the rings fit a year outside your search much better, the result says so ([`single.py`](../src/dendro/dating/single.py)).
 
-**5. Several timbers.** Timbers of one building usually grew near each other. A dated timber therefore sharpens the expected signal for the next one. The engine tries many combinations and keeps the best ones. Each timber can stay undated, so a board from another region does not disturb the rest. Timbers that match each other but no reference get relative dates only: the years between their last rings ([`building.py`](../src/dendro/dating/building.py)).
+**5. Several timbers.** Timbers of one building usually grew near each other. A dated timber therefore sharpens the expected signal for the next one. The engine tries many combinations and keeps the best ones. Each timber can stay undated, so a board from another region does not disturb the rest ([`building.py`](../src/dendro/dating/building.py)).
+
+Timbers that match each other share their date, right or wrong. Two rules keep such a group from supporting itself:
+
+- **A group moves as a whole.** The engine first compares all timbers with each other, without references. It then moves every matching group through all years, and it weighs the best year against the chance that the group follows no reference at all. A group without a clear year gets relative dates only: the years between the last rings.
+- **One tree is one witness.** Two boards of one log agree better than two trees do, and that says nothing about their year. The engine averages timbers that clearly come from one tree. The result names them.
 
 ## The ring count decides the exact year
 
@@ -43,9 +48,14 @@ A wrong count in the inner rings leaves a trace, because the rings before the er
 
 **So an exact year is only as good as the count of the last ten rings.** The 99 % allow for errors as rare as the table says. If one of these rings is in fact missing or counted twice, nearly every `recommended` year is wrong by one. Only a second look at the wood or a second radius can find such an error. `dendro compare-radii` compares two radii and shows where they differ. In 2 of 1,000 archive trees, both radii lack the same ring there.
 
+### Rings without a width
+
+- **0** marks a ring that is known to be absent on this radius. The engine reads it as a very narrow ring. A 0 at either end of a series is left out, because nobody can see an absent ring there.
+- **An empty value** marks a ring that is there but was not measured. It counts as a ring. If such rings stand at the bark end, the result names the last measured ring and its year, because no reference can check the count after it.
+
 ## Limits
 
-- **Region.** The references cover the northeastern US and eastern Canada, 1300 to 2025. Wood from elsewhere stays undated or, rarely, gets a weak candidate.
+- **Region.** The references cover the northeastern US and eastern Canada from 1300 on. Wood from elsewhere should get no date. {{ELSEWHERE}}
 - **Species.** Hemlock, white, bur and black oak and tulip poplar work best: about 4 of 10 test samples get a date alone. Red spruce, red oak and chestnut oak reach 2 to 3 of 10. White pine, red pine, white cedar and sugar maple reach about 1 of 10. White and black spruce, balsam fir, beech, black ash, hickory and bald cypress almost never get a date alone.
 - **Length.** Alone, about 1 of 16 samples with 50 to 64 rings gets a date, 1 of 4 with 80 to 99 rings, 4 of 10 with 100 to 129 rings and 7 of 10 with 170 rings or more. More timbers from the same building help more than anything else.
 - **Description.** A wrong place or a wrong species of the same kind of wood costs evidence but seldom gives a wrong date. If you do not know them, leave them out.
@@ -57,12 +67,14 @@ A wrong count in the inner rings leaves a trace, because the rings before the er
 | --- | --- | --- |
 | Spline | 32 years, 50 % variance | the usual choice for crossdating |
 | Distance function | 700 km, power 0.8 | fitted to the references; 400 or 900 km change the share of right years by less than one percentage point |
-| References per year | the 60 most informative | 40 or 120 give the same results |
+| References per year | the 60 most informative; 150 for one sample whose species or place is open | 40 or 120 instead of 60 give the same results |
 | How closely a tree follows its site | average over correlations from 0.30 to 0.84 | the spread among the archive trees |
 | Rings that follow a local disturbance | 10 % | gives the most honest probabilities among 2, 5 and 10 % |
 | Years between the fellings of one building | 45 % within 25 years, 35 % within 75 years, 20 % any time | assumption |
 | Chance that a sample cannot be dated | 50 % | assumption |
 | Chance that timbers which match each other do not follow the references | 50 % | assumption |
+| Chance that two timbers come from one tree | 15 % before the comparison | assumption |
+| How well two timbers match | two levels of correlation: two trees of a site, two cores of a tree | the spread among 24,600 and 770 archive pairs |
 
 These values were chosen with open sites. [The blind test](../data/network/blind-test.md) uses other sites and a frozen engine.
 

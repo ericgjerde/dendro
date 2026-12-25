@@ -38,7 +38,7 @@ The rules of the bank build apply. Left out are files with another channel than 
 
 3. Every piece is also dated back to front with the wrong direction stated. This is a control. Every claim about it is wrong.
 4. Every series is dated whole as well, in the first two versions.
-5. Each site gives one simulated building if it can: six trees, cut within 30 years, with 50 to 80 rings each, in the versions `archive`, `counted` and `miscounted`. The report names the sites that cannot, with the reason.
+5. Each site gives one simulated building if it can: six trees, cut within 30 years, with 50 to 80 rings each, in the versions `archive`, `counted` and `miscounted`. The version `counted` is repeated with a search of 150 years that holds all true years, and with one that misses them by 10 to 50 years. In all other cases the search runs from 1400 to 2026. The report names the sites that give no building, with the reason.
 
 ## Claims
 

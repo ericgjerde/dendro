@@ -114,7 +114,7 @@ def test_a_run_goes_on_after_a_crash_and_is_never_scored_twice(project, world, m
         "piece, automatic",
         "control, reversed",
     }
-    assert summary["buildings"].keys() == {"archive", "counted", "miscounted"}
+    assert summary["buildings"].keys() == set(blind.BUILDINGS)
     assert {row["site"] for row in summary["no_building"]} == {"BB001"}
 
     # A later run compares and changes nothing.

@@ -57,6 +57,9 @@ HOUSES = (
     *("NY044", "NY046", "VA041", "VT009", "VT010", "VT011", "VT012", "VT013", "VT014", "WV012"),
     *(f"WV0{number}" for number in range(15, 32)),
 )
+# The years that the engine searches by default end today. A fixed end makes the studies repeatable.
+SEARCH = (None, 2026)
+WINDOW = 150  # years that a user searches who knows the history of a house
 NEW_ENGLAND = (41.0, 45.5, -73.6, -69.0)  # south, north, west, east
 WALPOLE = (43.08, -72.43)
 
@@ -107,12 +110,14 @@ class Scenario:
     remote: float = 0.0  # no references within this distance in km
     displaced: float = 0.0  # the stated place is this many km off
     cores: int = 1  # how many timbers come from one tree
+    window: str = ""  # search only WINDOW years that hold all true years ("right") or none ("wrong")
 
 
 SCENARIOS = {
     "archive": Scenario(),
     "counted": Scenario(version="counted"),
     "miscounted": Scenario(version="miscounted"),
+    "automatic": Scenario(version="automatic"),
     "two species": Scenario(version="counted", mixed=True),
     "fellings over 150 years": Scenario(version="counted", spread=150),
     "three timbers": Scenario(version="counted", timbers=3),
@@ -120,6 +125,9 @@ SCENARIOS = {
     "place 200 km off": Scenario(version="counted", displaced=200.0),
     "two timbers per tree": Scenario(version="counted", cores=2),
     "no reference in 700 km": Scenario(version="counted", remote=700.0),
+    "search of 150 years": Scenario(version="counted", window="right"),
+    "search of 150 wrong years": Scenario(version="counted", window="wrong"),
+    "two timbers, 150 wrong years": Scenario(version="counted", timbers=2, window="wrong"),
 }
 
 
@@ -273,6 +281,8 @@ def stress_cases(site: Site) -> Iterator[Case]:
             "no species": {"species": None},
             "similar species": {"species": similar},
             "wrong wood group": {"species": other},
+            "search of 150 years": {"year_range": window([last], "right", rng)},
+            "search of 150 wrong years": {"year_range": window([last], "wrong", rng)},
         }.items():
             yield Case(kind, name, widths, last, {"ring_count": "verified", **options})
         yield Case("absent rings denied", name, widths[widths != 0], last, {"ring_count": "verified"})
@@ -306,6 +316,18 @@ def displaced(place: tuple[float, float], km: float, rng: np.random.Generator) -
     turn, (lat, lon) = rng.uniform(0, 2 * np.pi), place
     away = km / 111.2
     return lat + away * np.sin(turn), lon + away * np.cos(turn) / np.cos(np.radians(lat))
+
+
+def window(years: Iterable[int], kind: str, rng: np.random.Generator) -> tuple[int, int]:
+    """A search of WINDOW years that holds all of these years, or that misses them by 10 to 50 years."""
+    first, last = min(years), max(years)
+    if kind == "right":
+        start = int(rng.integers(last - WINDOW + 1, first + 1))
+    else:
+        away = int(rng.integers(10, 51))
+        later = rng.random() < 0.5 and last + away + WINDOW <= SEARCH[1]
+        start = last + away if later else first - away - WINDOW + 1
+    return start, start + WINDOW - 1
 
 
 # Scoring
@@ -355,7 +377,12 @@ def score(job) -> list[dict]:
     nearest = round(float(away.min())) if same.any() else None
     rows = []
     for case in cases(site):
-        options = {"species": site.species, "location": site.place, **case.options}
+        options = {
+            "species": site.species,
+            "location": site.place,
+            "year_range": SEARCH,
+            **case.options,
+        }
         row = {"kind": case.kind, "site": site.id, "series": case.series, "species": site.species}
         row |= {"rings": len(case.widths), "nearest_km": nearest, "true_year": case.true_year}
         try:
@@ -499,7 +526,8 @@ def score_building(job) -> tuple[list[dict], list[dict]]:
         if reason:
             return [{**nothing, "status": "none", "problem": reason}], []
         place = displaced(site.place, scenario.displaced, rng) if scenario.displaced else site.place
-        building = date_building(timbers, location=place, model=NetworkModel(_bank, use))
+        years = window(truth.values(), scenario.window, rng) if scenario.window else SEARCH
+        building = date_building(timbers, location=place, model=NetworkModel(_bank, use), year_range=years)
     except Exception as problem:
         return [{**nothing, "status": "failed", "problem": repr(problem)}], []
     rows = [

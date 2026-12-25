@@ -346,6 +346,18 @@ def test_a_stranger_keeps_its_true_year():
     np.testing.assert_array_equal(timbers[-1].widths, far["S1A"][1][-81:-1])
 
 
+def test_a_search_holds_all_true_years_or_none():
+    rng, years = np.random.default_rng(1), [1770, 1781, 1799]
+    for _ in range(200):
+        first, last = study.window(years, "right", rng)
+        assert last - first == 149 and first <= 1770 and last >= 1799
+        first, last = study.window(years, "wrong", rng)
+        assert last - first == 149
+        assert 10 <= first - 1799 <= 50 or 10 <= 1770 - last <= 50
+    # No search ends in the future.
+    assert all(study.window([1990], "wrong", rng)[1] < 1990 for _ in range(50))
+
+
 def rows(*claims) -> pd.DataFrame:
     keys = ("site", "status", "true_year", "year", "probability", "placement")
     data = pd.DataFrame([dict(zip(keys, claim, strict=True)) for claim in claims])

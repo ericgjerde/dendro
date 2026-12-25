@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import date
 
 import numpy as np
 
@@ -30,6 +31,8 @@ PLACEMENT_YEARS = 2
 PRIOR_UNDATABLE = 0.5
 # Prior chance that the true year lies outside the years the user asked for.
 PRIOR_OUTSIDE = 0.02
+# Without an earliest year from the user, the search starts here.
+USUAL_START = 1400
 # Number of species and place combinations that get the full calculation.
 DETAILED_TARGETS = 24
 ORIENTATIONS = ("pith_to_bark", "bark_to_pith", "auto")
@@ -158,16 +161,36 @@ def resolve_places(location: tuple[float, float] | None, bank: ReferenceBank):
 
 
 def resolve_search(year_range: tuple[int | None, int | None] | None) -> np.ndarray:
+    """The calendar years that the last ring can have. By default they run from 1400 to today."""
     first, last = year_range or (None, None)
-    first = FIRST_YEAR + 100 if first is None else int(first)
-    last = LAST_YEAR if last is None else int(last)
-    if first > last:
+    low, high = FIRST_YEAR if first is None else int(first), LAST_YEAR if last is None else int(last)
+    if low > high and None not in (first, last):
         raise ValueError("The earliest year must not be after the latest year.")
     calendar = np.arange(FIRST_YEAR, LAST_YEAR + 1)
-    allowed = (calendar >= first) & (calendar <= last)
+    allowed = (calendar >= low) & (calendar <= high)
     if not allowed.any():
         raise ValueError(f"The search must include years between {FIRST_YEAR} and {LAST_YEAR}.")
+    for given, usual in ((first, calendar >= USUAL_START), (last, calendar <= max(2026, date.today().year))):
+        if given is None and (allowed & usual).any():
+            allowed &= usual
     return allowed
+
+
+def drop_empty_ends(widths: np.ndarray, gaps: Gaps | None) -> tuple[np.ndarray, dict, list[str]]:
+    """Cut values of 0 off both ends. Returns the widths, the gaps between them and a note for the user.
+
+    Nobody can see a ring without width at the edge of the wood. A 0 there usually fills up a file,
+    and as a ring it would move the date.
+    """
+    widths = np.asarray(widths, dtype=float)
+    gaps = check_gaps(gaps, len(widths))
+    rings = np.flatnonzero(widths != 0) if widths.ndim == 1 else np.zeros(0, dtype=int)
+    if not rings.size or rings[-1] - rings[0] + 1 == len(widths):
+        return widths, gaps, []
+    first, stop = int(rings[0]), int(rings[-1]) + 1
+    note = "The series starts or ends with a width of 0. Such values were left out, because they cannot be rings."
+    kept = {ring - first: lost for ring, lost in gaps.items() if first < ring < stop}
+    return widths[first:stop], kept, [note]
 
 
 def count_evidence(signal, mean, explained, classes, gaps=None) -> np.ndarray:
@@ -252,8 +275,7 @@ def date_series(
         raise ValueError(f"orientation must be one of {', '.join(ORIENTATIONS)}.")
     model = model or NetworkModel(bank or default_bank())
     bank = model.bank
-    widths = np.asarray(widths, dtype=float)
-    gaps = check_gaps(gaps, len(widths))
+    widths, gaps, notes = drop_empty_ends(widths, gaps)
     codes, code_weight = resolve_species(species, bank)
     places, place_weight = resolve_places(location, bank)
     allowed = resolve_search(year_range)
@@ -291,6 +313,7 @@ def date_series(
         bark_edge=bark_edge,
         bank=bank,
     )
+    result.warnings += notes
     add_warnings(result, bank)
     if orientation == "auto" and chosen == "bark_to_pith" and result.status != "undated":
         result.warnings.append("The series fits when read from bark to pith. Check the order of the rings.")
@@ -447,6 +470,12 @@ def explain_alignment(result, signal, mean, explained, class_evidence, classes, 
                 result.warnings.append(
                     f"Rings {block['from_ring']}–{block['to_ring']} fit badly at this date. Check their boundaries."
                 )
+        last_measured = int(np.flatnonzero(np.isfinite(signal))[-1])
+        if last_measured < len(signal) - 1:
+            result.warnings.append(
+                f"Ring {last_measured + 1} is the last one with a width. It grew in "
+                f"{result.ring_years[last_measured]}. No reference can check the count of the rings after it."
+            )
 
 
 def _ring_checks(missed, lost, extra, result: SeriesDating) -> list[RingCheck]:

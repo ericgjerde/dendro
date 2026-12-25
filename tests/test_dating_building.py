@@ -1,6 +1,7 @@
 """Timbers of one building support each other, and a stray one does no harm."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -82,17 +83,87 @@ def test_an_unusable_timber_does_not_block_the_others(world, model):
     assert record["timbers"][1]["warnings"] == result.timbers[1].warnings
 
 
-def test_timbers_that_may_come_from_one_tree_are_named(world, model):
-    rng = np.random.default_rng(4)
-    tree = world.tree(1788, 110)
-    timbers = [
-        Timber("joist a", tree[-90:] * np.exp(0.08 * rng.normal(size=90)), "TSCA", "verified"),
-        Timber("joist b", tree[:-3] * np.exp(0.08 * rng.normal(size=107)), "TSCA", "verified"),
-        timber(world, "sill", 1786, 120),
+def test_rings_without_width_at_the_bark(world, model):
+    padded, unmeasured = timber(world, "beam", 1786, 130), timber(world, "post", 1788, 130)
+    padded = replace(padded, widths=np.r_[padded.widths, 0.0, 0.0])
+    unmeasured = replace(unmeasured, widths=np.r_[unmeasured.widths, np.nan])
+    result = date_building([padded, unmeasured], location=PLACE, model=model)
+    assert [item.outer_ring_year for item in result.timbers] == [1786, 1789]
+    assert "width of 0" in result.timbers[0].warnings[0]
+    assert "It grew in 1788" in result.timbers[1].warnings[0]
+
+
+def boards(signal, seed, noise=0.08):
+    """Two boards of one tree. The second one lacks the last three rings."""
+    rng = np.random.default_rng(seed)
+    return [
+        Timber("board a", signal[-90:] * np.exp(noise * rng.normal(size=90)), "TSCA", "verified"),
+        Timber("board b", signal[:-3] * np.exp(noise * rng.normal(size=len(signal) - 3)), "TSCA", "verified"),
     ]
-    notes = date_building(timbers, location=PLACE, model=model).warnings
-    assert len(notes) == 1
-    assert "joist a" in notes[0] and "joist b" in notes[0] and "one tree" in notes[0]
+
+
+def test_timbers_of_one_tree_count_once(world, model):
+    house = [*boards(world.tree(1788, 110), 4), timber(world, "sill", 1786, 120)]
+    result = date_building(house, location=PLACE, model=model)
+    assert result.warnings == ["board a and board b probably come from one tree. They count as one witness."]
+    assert [item.outer_ring_year for item in result.timbers] == [1788, 1785, 1786]
+    assert [item.status for item in result.timbers] == ["recommended"] * 3
+    # The other half of a log is no independent support.
+    assert result.timbers[0].supported_by == ["sill"]
+    assert sorted(result.timbers[2].supported_by) == ["board a", "board b"]
+    offsets = {(match.first, match.second): match for match in result.matches}
+    assert offsets["board a", "board b"].offset == -3
+    assert offsets["board a", "board b"].one_tree > 0.9 > 0.5 > offsets["board a", "sill"].one_tree
+    # Each result describes its own rings.
+    for item in result.timbers:
+        assert item.ring_years[-1] == item.outer_ring_year
+        assert len(item.ring_years) == item.rings
+
+
+@pytest.mark.parametrize("ring", [40, 80])
+def test_boards_of_one_tree_with_different_counts(world, model, ring):
+    """The longer board leads. The other one gets its place from it, whatever its own count says."""
+    second, first = boards(world.tree(1788, 110), 4)
+    lost = Timber(second.name, np.delete(second.widths, ring), "TSCA", "verified")
+    result = date_building([lost, first, timber(world, "sill", 1786, 120)], location=PLACE, model=model)
+    assert result.warnings == [
+        "board a and board b probably come from one tree. They count as one witness.",
+        "The ring counts of board b and board a do not clearly agree. Look for a missed or a false ring.",
+    ]
+    assert [item.outer_ring_year for item in result.timbers] == [1788, 1785, 1786]
+    assert result.timbers[0].status in ("recommended", "placed")
+    assert [item.status for item in result.timbers[1:]] == ["recommended"] * 2
+
+
+def test_foreign_boards_in_a_good_house_get_no_date():
+    """They match each other, and the search first finds each of them at a different chance place."""
+    world = World(seed=115)
+    house = [Timber(f"good{i}", world.tree(1788 - i, 110), "TSCA", "verified") for i in range(3)]
+    rng = np.random.default_rng(15)
+    tree = rng.normal(size=80)
+    for name, share in (("near", 0.9), ("far", 0.75)):
+        noise = np.sqrt(1 - share**2) * rng.normal(size=(2, 80))
+        pair = [
+            Timber(f"{name}{i}", np.exp(0.3 * (share * tree + noise[i])), "TSCA", "verified") for i in (0, 1)
+        ]
+        result = date_building([*house, *pair], location=PLACE, model=NetworkModel(world.bank))
+        assert [item.outer_ring_year for item in result.timbers[:3]] == [1788, 1787, 1786]
+        assert [item.status for item in result.timbers[:3]] == ["recommended"] * 3
+        assert all(item.status in ("undated", "candidate") for item in result.timbers[3:])
+        assert result.matches[0].probability > 0.9
+
+
+def test_a_search_window_does_not_date_foreign_boards():
+    """The window excludes most chance matches, but it is no evidence for the remaining ones."""
+    rng = np.random.default_rng(17)
+    tree = rng.normal(size=90)
+    pair = [
+        Timber(n, np.exp(0.3 * (0.9 * tree + 0.4 * rng.normal(size=90))), "TSCA", "verified") for n in "ab"
+    ]
+    result = date_building(
+        pair, location=PLACE, model=NetworkModel(World(seed=3).bank), year_range=(1650, 1850)
+    )
+    assert all(item.status in ("undated", "candidate") for item in result.timbers)
 
 
 def test_order_does_not_matter(world, model):
@@ -126,7 +197,7 @@ def test_a_group_from_an_unknown_region_gets_relative_dates_only(world, monkeypa
     elsewhere = World(seed=21)
     ends = {"a": 1786, "b": 1788, "c": 1779, "d": 1786}
     group = [
-        Timber(name, elsewhere.tree(year, 90, response=0.9), "TSCA", "verified")
+        Timber(name, elsewhere.tree(year, 90, response=0.8), "TSCA", "verified")
         for name, year in ends.items()
     ]
     model = NetworkModel(world.bank)

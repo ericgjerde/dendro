@@ -35,7 +35,7 @@ PROTOCOL = NETWORK / "protocol.json"
 MAIN, CONTROL = "piece, counted", "control, reversed"
 GOAL = 0.99
 CONTROL_LIMIT = 0.01
-BUILDINGS = ("archive", "counted", "miscounted")
+BUILDINGS = ("archive", "counted", "miscounted", "search of 150 years", "search of 150 wrong years")
 
 by_family = partial(study.summarize, unit="family")
 
