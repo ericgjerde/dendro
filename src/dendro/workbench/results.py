@@ -90,8 +90,9 @@ def stored_dating(
 def view_dating(session: Mapping[str, Any], stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """A stored result with its meaning for the present state of the sample.
 
-    ``stale`` says that a ring behind the result has changed. ``news`` says that
-    the sample now offers more than the result used.
+    ``stale`` says that a ring behind the result has changed. ``news`` says what
+    else the result does not know yet, and ``count_in_doubt`` that the ring count
+    was more certain at that time.
     """
     if not stored or "used" not in stored:
         return None
@@ -110,6 +111,7 @@ def _view(session: Mapping[str, Any], stored: Mapping[str, Any]) -> dict[str, An
     present = [(series.get(item["series"]), item) for item in stored["used"]]
     stale = any(now is None or now.digest != item["digest"] for now, item in present)
     ends = [(now, item["offset"]) for now, item in present if now is not None]
+    rings = None if stale else combine(session, stored["settings"]["without"])
     year = result["outer_ring_year"]
     if year is not None:  # Offsets count from the last ring of the reference path.
         year -= stored["newer_rings"]
@@ -124,7 +126,8 @@ def _view(session: Mapping[str, Any], stored: Mapping[str, Any]) -> dict[str, An
         "outside": _outside(stored),
         "likely_wood": _likely_wood(result),
         "stale": stale,
-        "news": "" if stale else _news(session, stored),
+        "count_in_doubt": _change_of_count(stored, rings) < 0,
+        "news": _news(session, stored, rings),
         "meaning": common_edge_meaning(session, ends, year, result["status"]) if ends else None,
     }
 
@@ -165,7 +168,7 @@ def confirmed_years(dating: Mapping[str, Any] | None) -> dict[str, int]:
     This needs a recommended date and a ring count without a likely error. A path
     counts when it is the reference or has the same ring count.
     """
-    if not dating or dating["stale"]:
+    if not dating or dating["stale"] or dating["count_in_doubt"]:
         return {}
     result = dating["result"]
     if result["status"] != "recommended" or has_count_error(result):
@@ -315,9 +318,17 @@ def _basis(stored: Mapping[str, Any], names: Mapping[str, str]) -> list[str]:
     return sentences
 
 
-def _news(session: Mapping[str, Any], stored: Mapping[str, Any]) -> str:
-    settings = stored["settings"]
-    now: Combination | None = combine(session, settings["without"])
+def _change_of_count(stored: Mapping[str, Any], now: Combination | None) -> int:
+    """Whether the ring count is more certain (above 0) or less certain (below 0) than in the result.
+
+    What the user said about it holds until a ring changes.
+    """
+    if now is None or stored["settings"]["by_hand"]:
+        return 0
+    return RING_COUNTS.index(now.ring_count) - RING_COUNTS.index(stored["settings"]["ring_count"])
+
+
+def _news(session: Mapping[str, Any], stored: Mapping[str, Any], now: Combination | None) -> str:
     if now is None:
         return ""
     before = {item["series"] for item in stored["used"]}
@@ -327,8 +338,9 @@ def _news(session: Mapping[str, Any], stored: Mapping[str, Any]) -> str:
         return (
             f"Path{'' if one else 's'} {listed(added)} {'is' if one else 'are'} not part of this result yet."
         )
-    if not settings["by_hand"] and RING_COUNTS.index(now.ring_count) > RING_COUNTS.index(
-        settings["ring_count"]
-    ):
-        return "The ring count is more certain now than when this result was calculated."
+    if change := _change_of_count(stored, now):
+        return (
+            f"The ring count is {'more' if change > 0 else 'less'} certain now than when this result was "
+            "calculated."
+        )
     return ""

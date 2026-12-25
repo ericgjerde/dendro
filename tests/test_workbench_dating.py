@@ -451,6 +451,28 @@ def test_reviewed_marks_and_a_second_path_make_the_ring_count_more_certain(engin
     assert view_dating(sample(measured(tree, 1)), by_hand)["news"] == ""
 
 
+def test_a_ring_count_that_is_in_doubt_again_takes_the_years_away(engine, tree):
+    rows = measured(tree, 1), measured(tree, 2)
+    dated = date(engine, sample(*rows))
+    assert (dated["label"], confirmed_years(dated)) == ("Dated", {"a": 1787, "b": 1787})
+    stored = {key: dated[key] for key in STORED}
+
+    # The user takes back the review of one path. No ring changes, so the result does not become old.
+    marks = [positions_of(row) for row in rows]
+    unsure = view_dating(session_with(path_with(marks[0]), path_with(marks[1], path_id="b", reviewed=False)), stored)
+    assert not unsure["stale"] and unsure["news"].startswith("The ring count is less certain now")
+    assert confirmed_years(unsure) == {}
+    # A new path shows one ring less.
+    more = view_dating(sample(*rows, measured(missing_mark(tree, 60), 3)), stored)
+    assert more["news"] == "Path C is not part of this result yet." and confirmed_years(more) == {}
+    # A new path that agrees changes nothing.
+    more = view_dating(sample(*rows, measured(tree, 3)), stored)
+    assert more["news"] == "Path C is not part of this result yet." and confirmed_years(more) == confirmed_years(dated)
+    # The user's own word holds until a ring changes.
+    by_hand = {**stored, "settings": {**stored["settings"], "by_hand": True}}
+    assert confirmed_years(view_dating(sample(rows[0], path_with(marks[1], path_id="b", reviewed=False)), by_hand))
+
+
 def test_only_paths_with_a_certain_count_get_years(engine, tree):
     paths = measured(tree, 1), measured(tree[:-3], 2), measured(missing_mark(tree, 60), 3), pattern(90, seed=5)
     view = date(engine, sample(*paths))
