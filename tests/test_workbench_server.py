@@ -310,6 +310,15 @@ def test_an_interrupted_upload_leaves_nothing_behind(client, small_scan):
     assert list((client.folder / "scans").iterdir()) == []
 
 
+def test_the_next_start_removes_an_upload_that_the_end_of_the_program_cut_off(client, small_scan):
+    scans = client.folder / "scans"
+    kept = [scans / "beam.tif", scans / ".hidden.tif", scans / "upload-1.tif"]
+    for path in (*kept, scans / ".upload-8e55715a63c61801.tif"):
+        path.write_bytes(small_scan.read_bytes())
+    Project(client.folder)
+    assert sorted(scans.iterdir()) == sorted(kept)
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
     [

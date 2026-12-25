@@ -14,6 +14,7 @@ or a result. Only old history versions are thinned out.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
@@ -58,6 +59,9 @@ class Project:
         self.folder = Path(folder).resolve()
         for name in FOLDERS:
             (self.folder / name).mkdir(parents=True, exist_ok=True)
+        for rest in (self.folder / "scans").glob(".upload-*"):
+            with contextlib.suppress(OSError):
+                rest.unlink()  # The program ended in the middle of this upload. The user has the original.
         self._file = self.folder / "project.json"
         self._lock = threading.RLock()
         self.notices: list[str] = []
