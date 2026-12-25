@@ -629,8 +629,9 @@ def _find_boundaries(
 def load_image(path: str | Path) -> np.ndarray:
     """Load an image file and return as numpy array.
 
-    The pixels come as they are stored: a rotation flag in the file (EXIF) is
-    ignored. Path coordinates refer to this array.
+    A rotation mark turns the pixels of a TIFF file. In JPEG and PNG files the
+    mark (EXIF) is ignored. Pillow treats the size of an image in the same way.
+    Path coordinates refer to this array.
     """
     if cv2 is None:
         raise ImportError("OpenCV required. Install with: pip install opencv-python")
@@ -642,6 +643,12 @@ def load_image(path: str | Path) -> np.ndarray:
             f"Could not load image: {path}. OpenCV reads at most 2**30 pixels. Crop the scan to the "
             "measured wood, or set the environment variable OPENCV_IO_MAX_IMAGE_PIXELS."
         ) from error
+    if img is None:
+        # imread gives up on a TIFF file that is marked as turned by 90 degrees. From memory OpenCV reads it.
+        try:
+            img = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        except (OSError, cv2.error):
+            img = None
     if img is None:
         raise ValueError(f"Could not load image: {path}")
 

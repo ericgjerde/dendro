@@ -18,6 +18,7 @@ from urllib.parse import quote
 import cv2
 import numpy as np
 import pytest
+from PIL import Image
 
 from dendro.imaging.session import atomic_write_bytes, file_sha256, path_length_px
 from dendro.reference.measurements import load_measurement_values
@@ -367,6 +368,37 @@ def test_tiles_strips_and_thumbnails_are_pictures(client, sample):
         assert cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) is not None
         assert headers["X-Content-Type-Options"] == "nosniff"
     client.call("GET", f"{scan}/tile/0/99/0", status=404)
+
+
+@pytest.mark.parametrize("bits", [8, 16])
+def test_a_scan_that_another_program_has_turned_can_be_measured(client, tmp_path, bits):
+    # Such a program leaves the pixels of a TIFF file as they are and sets a mark in its header.
+    pixels = np.random.default_rng(1).integers(0, 256, (40, 90), np.uint8)
+    turns = {
+        1: lambda image: image,
+        2: np.fliplr,
+        3: lambda image: np.rot90(image, 2),
+        4: np.flipud,
+        5: np.transpose,
+        6: lambda image: np.rot90(image, -1),
+        7: lambda image: np.rot90(image, 2).T,
+        8: np.rot90,
+    }
+    for mark, turned in turns.items():
+        path = tmp_path / f"turned-{mark}.tif"
+        stored = pixels if bits == 8 else pixels.astype(np.uint16) * 257
+        Image.fromarray(stored).save(path, tiffinfo={274: mark}, dpi=(600, 600))
+        upright = turned(pixels)
+        height, width = upright.shape
+
+        scan = client.upload(path)
+        opened = client.call("GET", f"/api/scans/{scan['id']}")
+
+        assert (scan["width"], scan["height"]) == (opened["width"], opened["height"]) == (width, height)
+        _, _, tile = client.send("GET", f"/api/scans/{scan['id']}/tile/0/0/0")
+        shown = cv2.imdecode(np.frombuffer(tile, np.uint8), cv2.IMREAD_UNCHANGED)
+        assert shown.shape == upright.shape
+        assert np.corrcoef(shown.ravel(), upright.ravel())[0, 1] > 0.99
 
 
 # --------------------------------------------------------------------------
