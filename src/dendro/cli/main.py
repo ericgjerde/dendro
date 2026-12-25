@@ -57,7 +57,45 @@ EXPECTED_POLICY_OUTCOME_CHOICES = click.Choice(list(EXPECTED_POLICY_OUTCOMES), c
 SAMPLE_ORIGIN_CHOICES = click.Choice(list(SAMPLE_ORIGINS), case_sensitive=False)
 
 
-@click.group()
+SECTIONS = {
+    "Date timbers": {
+        "workbench": "From a scan to a printed report, in your browser",
+        "date": "Date samples, each on its own",
+        "date-building": "Date all timbers of one building together",
+        "compare-radii": "Compare the ring counts of two radii of a timber",
+        "bank": "List the references, check or add a dated site",
+    },
+    "Measure without the workbench": {
+        "measure": "Mark the rings of a scan in a simple window",
+        "parse": "Summarize a file with ring widths",
+    },
+    "Earlier method, for comparison": {
+        "date-classic": "Rank years by the correlation with single sites",
+        "date-coeval": "Rank years for the average of aligned radii",
+        "audit-date": "Print a date with all diagnostics as JSON",
+        "infer-materials": "List kinds of wood by their best match",
+        "info": "List the downloaded references",
+        "download": "Download references from the NOAA archive",
+    },
+    "Test with scans of known date": {
+        "init-validation-suite": "Start a list of test scans",
+        "add-validation-case": "Add a scan to the list",
+        "validation-info": "Show what the list still lacks",
+        "validate-suite": "Date all test scans and compare with the known years",
+    },
+}
+
+
+class Sections(click.Group):
+    """Lists the commands by task."""
+
+    def format_commands(self, ctx, formatter):
+        for title, commands in SECTIONS.items():
+            with formatter.section(title):
+                formatter.write_dl(list(commands.items()))
+
+
+@click.group(cls=Sections)
 @click.version_option(version=__version__)
 def cli():
     """
@@ -452,7 +490,11 @@ def infer_materials(
     json_output: bool,
     top: int,
 ):
-    """Infer likely Walpole material groups from a scan, session, or measurement file."""
+    """List kinds of wood by their best match.
+
+    This is an experiment for a late-1700s house in Walpole. In tests it did
+    not identify the wood reliably, so it never confirms a kind of wood.
+    """
     reference_dir = Path(reference) if reference else DEFAULT_DATA_DIR / "reference"
     built_year_range_value = _parse_built_year_range_or_exit(built_year_range)
     if (era_start is None) != (era_end is None):

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from dendro.cli.main import cli
+from dendro.cli.main import SECTIONS, cli
 
 REF_DIR = Path(__file__).parent.parent / "data" / "reference"
 FIXTURE_DIR = Path(__file__).parent / "fixtures"
@@ -23,6 +23,15 @@ def known_sample_csv(tmp_path: Path) -> Path:
 @pytest.fixture
 def known_sample_expected() -> dict:
     return json.loads((FIXTURE_DIR / "expected" / "nh001_297031.expected.json").read_text())
+
+
+def test_the_help_names_every_command_once(runner: CliRunner):
+    listed = [name for commands in SECTIONS.values() for name in commands]
+    assert sorted(listed) == sorted(cli.commands)
+    text = runner.invoke(cli, ["--help"]).output
+    for commands in SECTIONS.values():
+        for name, task in commands.items():
+            assert f"{name} " in text and task in text
 
 
 @pytest.mark.skipif(not REF_DIR.exists(), reason="Reference data missing")
