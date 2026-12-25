@@ -204,6 +204,16 @@ def test_counting_errors_keep_the_total_width():
     assert np.mean(spoiled) == pytest.approx(20_000 * (0.006 + 2 * 0.004), rel=0.1)
 
 
+@pytest.mark.parametrize(("missed", "rings"), [(True, 59), (False, 61)])
+def test_an_error_near_the_bark_changes_one_of_the_last_ten_rings(missed, rings):
+    true = np.arange(1.0, 61.0)
+    for seed in range(200):
+        counted = study.miscount(true, missed, np.random.default_rng(seed))
+        assert len(counted) == rings
+        assert counted.sum() == pytest.approx(true.sum())
+        assert np.array_equal(counted[:50], true[:50])
+
+
 def test_pieces_use_every_ring_at_most_once():
     widths = np.arange(1, 341, dtype=float)
     found = list(study.pieces(1600, widths, np.random.default_rng(1)))

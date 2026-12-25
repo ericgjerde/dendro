@@ -46,7 +46,7 @@ An `automatic` count almost never gives an exact year. Check the marks first.
 
 A wrong count in the inner rings leaves a trace, because the rings before the error no longer fit. A wrong count in the last ten rings leaves almost none. The date then moves by a year without a warning.
 
-**So an exact year is only as good as the count of the last ten rings.** The 99 % allow for errors as rare as the table says. If one of these rings is in fact missing or counted twice, nearly every `recommended` year is wrong by one. Only a second look at the wood or a second radius can find such an error. `dendro compare-radii` compares two radii and shows where they differ. In 2 of 1,000 archive trees, both radii lack the same ring there.
+**So an exact year is only as good as the count of the last ten rings.** The 99 % allow for errors as rare as the table says. If one of these rings is in fact missing or counted twice, nearly every `recommended` year is wrong by one. Only a second look at the wood or a second radius can find such an error. `dendro compare-radii` compares two radii and shows where they differ. Both radii can lack the same ring, but that is rare.
 
 ### Rings without a width
 

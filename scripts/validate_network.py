@@ -238,6 +238,15 @@ def observe(widths: np.ndarray, version: str, rng: np.random.Generator | None = 
     return np.array(out)
 
 
+def miscount(rings: np.ndarray, missed: bool, rng: np.random.Generator) -> np.ndarray:
+    """One error among the last ten rings: two rings taken for one, or one ring taken for two."""
+    at = len(rings) - int(rng.integers(2, 11))
+    if missed:
+        return np.concatenate([rings[:at], [rings[at] + rings[at + 1]], rings[at + 2 :]])
+    share = rng.uniform(0.3, 0.7)
+    return np.concatenate([rings[:at], [rings[at] * share, rings[at] * (1 - share)], rings[at + 1 :]])
+
+
 def versions(part: str, name: str, first: int, widths, rng=None, chosen=VERSIONS) -> Iterator[Case]:
     widths, last = trimmed(first, widths)
     for version in chosen:
@@ -287,7 +296,13 @@ def stress_cases(site: Site) -> Iterator[Case]:
             "search of 150 wrong years": {"year_range": window([last], "wrong", rng)},
         }.items():
             yield Case(kind, name, widths, last, {"ring_count": "verified", **options})
-        yield Case("absent rings denied", name, widths[widths != 0], last, {"ring_count": "verified"})
+        rings = widths[widths != 0]
+        yield Case("absent rings denied", name, rings, last, {"ring_count": "verified"})
+        for kind, missed in (
+            ("ring missed near the bark", True),
+            ("ring counted twice near the bark", False),
+        ):
+            yield Case(kind, name, miscount(rings, missed, rng), last, {"ring_count": "reviewed"})
         yield Case("wrong direction", name, widths[::-1], None, {"ring_count": "verified"})
 
 
