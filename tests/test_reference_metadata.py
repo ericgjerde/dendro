@@ -337,12 +337,20 @@ def test_offline_rebuild_keeps_what_an_earlier_template_said(tmp_path: Path, mon
     assert (entry.site_name, entry.species, entry.state) == ("Ironbound Island", "TSCA", "ME")
     assert online.excluded_channels == {"cana651.rwl": "latewood density"}
 
-    # A changed file in the folder causes a rebuild. NOAA is not available now.
+    # Another file in the folder causes a rebuild. NOAA is not available now.
     monkeypatch.setattr("requests.get", lambda *a, **k: pytest.fail("no request is allowed"))
+    conflict = "The species is TSCA in the remote and PCRU in the embedded metadata."
+    assert conflict in entry.parser_warnings
+    (tmp_path / "vt999.rwl").write_text(rwl())
+    offline = ChronologyIndex(tmp_path)
+    assert offline.entries[0] == entry and len(offline) == 2
+    assert offline.excluded_channels == online.excluded_channels
+
+    # New content keeps the metadata of its site, but not the old warnings.
     (tmp_path / "me050.rwl").write_text(raw + rwl(length=80))
     offline = ChronologyIndex(tmp_path)
     entry = offline.entries[0]
-    assert len(offline) == 1 and entry.end_year == 1909
+    assert len(offline) == 2 and entry.end_year == 1909 and conflict not in entry.parser_warnings
     assert (entry.site_name, entry.species, entry.state) == ("Ironbound Island", "TSCA", "ME")
     assert entry.latitude == 44.39166 and entry.material_group == "hemlock"
     assert offline.excluded_channels == online.excluded_channels
@@ -366,3 +374,17 @@ def test_enrichment_adds_coordinates_to_an_index_without_them(tmp_path: Path):
     warnings = list(entry.parser_warnings)
     assert index.enrich_missing_metadata() == 0 and index.entries[0].parser_warnings == warnings
     assert json.loads(json.dumps(index._entry_to_dict(entry)))["latitude"] == 44.39166
+
+
+def test_tracked_manifest_has_positions_and_one_family_for_each_place():
+    from dendro.crossdating.matcher import CrossdateMatcher
+
+    index = ChronologyIndex()
+    index.load_manifest(Path(__file__).parents[1] / "data/reference/.dendro-reference-manifest.json")
+    assert len(index) == 151
+    for entry in index.entries:
+        assert 40.4 < entry.latitude < 47.5 and -79.8 < entry.longitude < -66.9, entry.site_id
+    # The matcher needs two families. Collections from one place must not count as two.
+    family = {e.site_id: CrossdateMatcher._normalize_reference_family(e.site_name) for e in index.entries}
+    assert family["ME017"] == family["ME018"] == family["ME050"]  # Ironbound Island
+    assert family["NY003"] == family["NY005"] == family["NY025"]  # Mohonk Lake

@@ -238,7 +238,7 @@ class ChronologyIndex:
         try:
             manifest = json.loads(manifest_path.read_text())
             raw_entries = manifest.get("entries", [])
-            digests = manifest.get("source_fingerprints", {})
+            digests = dict(manifest.get("source_fingerprints", {}))
             prior: dict[str, dict] = {
                 path: {"excluded": reason, "sha256": digests.get(path)}
                 for path, reason in manifest.get("excluded_channels", {}).items()
@@ -256,12 +256,12 @@ class ChronologyIndex:
                     path = path.relative_to(data_dir)
                 except ValueError:
                     continue
-            prior[str(path)] = raw_entry
+            prior[str(path)] = raw_entry | {"sha256": digests.get(str(path))}
         return prior
 
-    def _carry_forward_metadata(self, entry: ReferenceManifestEntry, prior: dict | None) -> None:
+    def _carry_forward_metadata(self, entry: ReferenceManifestEntry, prior: dict, *, unchanged: bool) -> None:
         """Fill metadata this scan could not resolve from the previous manifest entry."""
-        if not prior or entry.file_type not in {"rwl", "crn"}:
+        if entry.file_type not in {"rwl", "crn"}:
             return
         # A changed local sidecar is authoritative. Carrying old remote fields
         # forward here would make removal or correction of a field ineffective.
@@ -288,6 +288,9 @@ class ChronologyIndex:
         entry.material_group = infer_material_group_from_species(entry.species)
         if carried and prior.get("metadata_source"):
             entry.metadata_source = prior["metadata_source"]
+        if carried and unchanged:
+            # Some of these come from the comparison with the template.
+            entry.parser_warnings = list(dict.fromkeys([*prior.get("parser_warnings", []), *entry.parser_warnings]))
 
     def _load_cached_manifest(self, manifest_path: Path, data_dir: Path) -> bool:
         """Verify and hydrate one snapshot without decoding its master arrays twice."""
@@ -424,17 +427,18 @@ class ChronologyIndex:
         count = 0
         for filepath in self._reference_files(data_dir):
             relative = str(filepath.relative_to(data_dir))
+            digest = self._source_fingerprints[relative]
+            prior = (prior_metadata or {}).get(relative, {})
+            unchanged = prior.get("sha256") == digest
             resolved = None
             if filepath.suffix.lower() in {".rwl", ".crn"}:
                 file_type = filepath.suffix[1:].lower()
                 resolved = resolve_reference_metadata(filepath, file_type, allow_remote=allow_remote_metadata)
-                digest = self._source_fingerprints[relative]
                 channel = excluded_rwl_channel(digest, resolved.parameter_keywords)
                 # Without a template, the file header may not show what an earlier template did.
                 has_template = {"sidecar", "remote"} & set(resolved.source.split(","))
-                prior = (prior_metadata or {}).get(relative, {})
-                if not has_template and prior.get("sha256") == digest:
-                    channel = channel or prior["excluded"]
+                if unchanged and not has_template:
+                    channel = channel or prior.get("excluded", "")
                 if channel:
                     self.excluded_channels[relative] = channel
                     continue
@@ -445,8 +449,8 @@ class ChronologyIndex:
             if resolved and (floating := self._floating_years(entry, resolved)):
                 self.excluded_channels[relative] = floating
                 continue
-            if prior_metadata:
-                self._carry_forward_metadata(entry, prior_metadata.get(relative))
+            if prior:
+                self._carry_forward_metadata(entry, prior, unchanged=unchanged)
             self._add_entry(entry)
             count += 1
 

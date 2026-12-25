@@ -94,10 +94,12 @@ AUDITED_STATE_CORRECTIONS = {
     "30d849f0150119c0ffa07bd00cb85d63945ba77ca1fa8aaab79dafdc3a9405bb": "ME",  # Wonderland
     "6f1d4fb75a23ec995e293f975e9898426745bb07d839ac8022c297f9d53af659": "NY",  # Mohonk Preserve
 }
-# The title of ME050 has the malformed species "PIRUE", so manifests before version 5
-# have its file name as the site name. Its place is that of ME017 and ME018.
+# In manifests before version 5, these two did not have the name of the other files from their place.
 AUDITED_SITE_NAMES = {
+    # ME050, with ME017 and ME018. Its title has the malformed species "PIRUE", so it had its file name.
     "a900680c1e7b7810414f736a03d92f2dbb7eedc6b09da9aadc06f2c40f3c46ec": "Ironbound Island",
+    # NY025, with NY003 and NY005. Its title is "Mohonk Lake 1996 Update".
+    "c0a26a138edbf0abf63bf6374993135101cb774bfd43ac76e02369eedd3e52e1": "Mohonk Lake",
 }
 _AUDITED_CHANNELS = {
     "e50f9fc26c42ac7e373219b86dcdade64640f0b597f08e14ca243342eda90ffd": "earlywood density",  # ME005E
@@ -185,6 +187,10 @@ class ReferenceMetadata:
                 f"The position is {self.latitude:.2f}, {self.longitude:.2f} in the {self.source} "
                 f"and {other.latitude:.2f}, {other.longitude:.2f} in the {other.source} metadata."
             )
+        if None not in (self.elevation, other.elevation) and abs(self.elevation - other.elevation) > 100:
+            self.warnings.append(
+                f"The elevation is {self.elevation:g} m in the {self.source} and {other.elevation:g} m in the {other.source} metadata."
+            )
         # One source that names another channel is enough. NOAA's NY055E template has only the keyword "width".
         if _OTHER_CHANNEL.search(other.parameter_keywords) and not _OTHER_CHANNEL.search(self.parameter_keywords):
             self.parameter_keywords = other.parameter_keywords
@@ -196,7 +202,7 @@ class ReferenceMetadata:
         ):
             if getattr(self, name) in (None, ""):
                 setattr(self, name, getattr(other, name))
-        self.source = ",".join(filter(None, (self.source, other.source)))
+        self.source = ",".join(sorted(filter(None, (*self.source.split(","), other.source))))
         self.warnings.extend(other.warnings)
         return self
 
