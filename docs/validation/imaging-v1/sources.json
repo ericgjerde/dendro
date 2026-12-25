@@ -44,11 +44,11 @@
   ]
  },
  "hardwood": {
-  "title": "growth-ring-detection, the data of the paper with this DOI",
+  "title": "Automated tree ring detection of common Indiana hardwood species through deep learning: Introducing a new dataset of annotated images",
   "doi": "10.1016/j.inpa.2023.10.002",
   "url": "https://github.com/wufanyou/growth-ring-detection",
   "licence": "MIT",
-  "content": "532 radial strips, 128 pixels wide, from 136 cookies of 11 hardwood species of the eastern United States. The authors marked only clear ring edges. No published scale: 180 pixels per inch is an estimate from screw heads in the frame.",
+  "content": "532 radial strips, 128 pixels wide, from 136 discs of 11 hardwood species from Indiana, machined flat and sanded with 60 grit, photographs. The authors marked only clear ring edges. No published scale: 180 pixels per inch is an estimate from screw heads in the frame.",
   "files": [
    {
     "file": "data.zip",
@@ -98,12 +98,24 @@
   "doi": "10.5281/zenodo.7981462",
   "url": "https://zenodo.org/records/7981462",
   "licence": "CC BY 4.0",
-  "content": "14 complete cores of Picea abies with 1,577 ring widths measured by a person and dated to 2018.",
+  "content": "14 complete cores of Picea abies with 1,577 ring widths measured by a person and dated to 2018, and 11 complete cores with a dated number of rings (10 Larix decidua, 1 Pinus sylvestris). Stored after 4 x 4 averaging.",
   "files": [
    {
     "file": "RealWorldPiceaAbiesCores.zip",
     "bytes": 6713719262,
     "md5": "e1102ee20b740eb2c363de9ceb102f55",
+    "note": "Read by HTTP range, CRC-32 checked."
+   },
+   {
+    "file": "RealWorldLarixDeciduaCores.zip",
+    "bytes": 4374088703,
+    "md5": "0d3bc56793aa20557eb1393a9bc680b4",
+    "note": "Read by HTTP range, CRC-32 checked."
+   },
+   {
+    "file": "RealWorldPinusSilvestrisCores.zip",
+    "bytes": 7276052237,
+    "md5": "1e92a32dd84d19a148e44d660c7d1252",
     "note": "Read by HTTP range, CRC-32 checked."
    },
    {

@@ -1,15 +1,29 @@
 """Measure ring detection against published, human-drawn ring boundaries.
 
-    python scripts/validate_imaging.py orient --data DIR
-    python scripts/validate_imaging.py split --data DIR
-    python scripts/validate_imaging.py score --data DIR --split dev --detector baseline
-    python scripts/validate_imaging.py score --data DIR --split heldout --detector current
+    python scripts/fetch_imaging_data.py DIR                                    # download the images
+    python scripts/validate_imaging.py score --data DIR --split heldout --output rows.json
+    python scripts/validate_imaging.py score --data DIR --split dev --networks RUN --output rows.json
+    python scripts/validate_imaging.py report --rows rows.json --name heldout
+    python scripts/validate_imaging.py oblique --data DIR --split heldout
+    python scripts/validate_imaging.py whole --data DIR
+    python scripts/validate_imaging.py counts --data DIR
 
-``orient`` finds the pith in core images from the annotation. ``split`` assigns
-whole trees to development or held-out and was run once, before any tuning.
-``score`` samples radii on annotated discs and cores, runs a detector
-on each radius and matches the detections with the annotated boundaries. Images
-stay in DIR. Only small tables are written.
+``score`` samples radii on annotated discs and cores, runs a detector on each
+radius and matches the detections with the annotated boundaries. ``--detector
+baseline`` runs the method as released before this study, and ``classical`` the
+best method without a network. The networks that ship
+with Dendro were trained on the development images, so an honest score of that
+split needs networks from cross-validation: ``train_imaging.py train --fold``
+writes them, and ``--networks`` reads them. ``report`` writes the tables in
+docs/validation/imaging-v1.
+
+``oblique`` checks the angle correction, ``whole`` compares whole spruce cores
+with dated human widths, and ``counts`` compares ring totals on whole larch and
+pine cores.
+
+``orient`` and ``split`` ran once, before any tuning. ``orient`` finds the pith
+in core images from the annotation. ``split`` assigns whole trees to development
+or held-out. Images stay in DIR. Only small tables are written.
 
 See docs/imaging-validation.md for the sources, the split and the results.
 """
@@ -133,7 +147,7 @@ def _labelme_polygons(path: Path) -> list[np.ndarray]:
     return [np.asarray(s["points"], dtype=np.float64) for s in shapes if len(s["points"]) >= 3]
 
 
-def _seed(*parts: object) -> int:
+def seed_of(*parts: object) -> int:
     return int.from_bytes(hashlib.sha256("/".join(map(str, parts)).encode()).digest()[:4], "big")
 
 
@@ -145,7 +159,7 @@ def _disc_case(
     if not image.is_file():
         raise FileNotFoundError(image)
     centre = np.asarray(pith, dtype=np.float64)
-    offset = _seed(dataset, image_id) % 360
+    offset = seed_of(dataset, image_id) % 360
     span = max(float(np.hypot(*(r - centre).T).max()) for r in rings) * 1.5
     paths, truths, margins = [], [], []
     for k in range(RADII_PER_DISC):
@@ -436,6 +450,29 @@ def _tile_runs(tiles: list[dict]) -> list[list[dict]]:
     return runs
 
 
+def _padding(tile: dict) -> int:
+    """Black columns, in stored pixels, that the data set adds on the right of the last tile of a core."""
+    filled = np.flatnonzero(_read_image(tile["image"])[:, :, :3].max(axis=(0, 2)) > 8)
+    return int(tile["w"] / TILE_REDUCTION - 1 - filled[-1]) if len(filled) else 0
+
+
+def _stitch(run: list[dict], length: int) -> np.ndarray:
+    """Join the tiles of a run. Rounding can leave one empty column between two tiles; fill it from both sides."""
+    height = max(t["h"] for t in run) // TILE_REDUCTION + 1
+    canvas = np.zeros((height, length // TILE_REDUCTION + 1, 3), np.uint8)
+    covered = np.zeros(canvas.shape[1], dtype=bool)
+    for tile in run:
+        piece = _read_image(tile["image"])
+        x = round((tile["off"] - run[0]["off"]) / TILE_REDUCTION)
+        piece = piece[:height, : canvas.shape[1] - x, :3]
+        canvas[: piece.shape[0], x : x + piece.shape[1]] = piece
+        covered[x : x + piece.shape[1]] = True
+    for x in np.flatnonzero(~covered):
+        left, right = canvas[:, max(0, x - 1)], canvas[:, min(canvas.shape[1] - 1, x + 1)]
+        canvas[:, x] = left if x == canvas.shape[1] - 1 else (left.astype(np.uint16) + right) // 2
+    return canvas
+
+
 def _merge_intervals(intervals: list[tuple[float, float, int]]) -> list[tuple[float, float]]:
     """Join the pieces of one boundary that neighbouring tiles share."""
     merged: list[list] = []
@@ -451,9 +488,14 @@ def _merge_intervals(intervals: list[tuple[float, float, int]]) -> list[tuple[fl
     return sorted((lo, hi) for lo, hi, _ in merged)
 
 
-def spruce(data: Path, min_length_mm: float = 12.0, orient: bool = False) -> Iterator[Case]:
-    """Sanded or cut *Picea abies* cores, rebuilt from adjacent microscope tiles."""
-    known = {} if orient else load_parts()
+def spruce(
+    data: Path, min_length_mm: float = 12.0, orient: bool = False, parts: dict | None = None
+) -> Iterator[Case]:
+    """Sanded or cut *Picea abies* cores, rebuilt from adjacent microscope tiles.
+
+    ``parts`` gives the direction of growth in each run. By default it comes from ``core-radii.csv``.
+    """
+    known = parts if parts is not None else {} if orient else load_parts()
     small = data / "polacek_small"
     annotations = {}
     for part in ("train", "val"):
@@ -477,6 +519,8 @@ def spruce(data: Path, min_length_mm: float = 12.0, orient: bool = False) -> Ite
         for number, run in enumerate(_tile_runs(cores[core])):
             origin = run[0]["off"]
             length = max(t["off"] + t["w"] for t in run) - origin
+            padding = _padding(run[-1])
+            length -= padding * TILE_REDUCTION if padding > 3 else 0
             if length * TILE_PIXEL_MM < min_length_mm:
                 continue
             polygons = []
@@ -525,20 +569,10 @@ def spruce(data: Path, min_length_mm: float = 12.0, orient: bool = False) -> Ite
                 centres = [_outline_centre(p) for p, _ in polygons if np.ptp(p[:, 1]) > 0.2 * max(t["h"] for t in run)]
                 extra = {"edges": [e for c in centres if (e := _edge(c / TILE_REDUCTION))], "level": whole[1].T}
 
-            def load(run=run, origin=origin, length=length) -> np.ndarray:
-                height = max(t["h"] for t in run) // TILE_REDUCTION + 1
-                canvas = np.zeros((height, length // TILE_REDUCTION + 2, 3), np.uint8)
-                for tile in run:
-                    piece = _read_image(tile["image"])
-                    x = round((tile["off"] - origin) / TILE_REDUCTION)
-                    piece = piece[:height, : canvas.shape[1] - x, :3]
-                    canvas[: piece.shape[0], x : x + piece.shape[1]] = piece
-                return canvas
-
             if paths or orient:
                 yield Case(
                     "spruce", name, tree, "Picea abies", MM_PER_INCH / (TILE_PIXEL_MM * TILE_REDUCTION),
-                    load, paths, truths, margins, CORE_DPIS, extra=extra,
+                    lambda run=run, length=length: _stitch(run, length), paths, truths, margins, CORE_DPIS, extra=extra,
                 )
 
 
@@ -660,17 +694,64 @@ def load_split() -> dict[tuple[str, str], str]:
         return {(row["dataset"], row["tree"]): row["split"] for row in csv.DictReader(handle)}
 
 
+FOLDS = 4
+
+
+def training_folds() -> dict[tuple[str, str], int]:
+    """Deal the development trees of each source and species out to ``FOLDS`` groups, for cross-validation."""
+    groups = defaultdict(list)
+    with (STUDY / "split.csv").open(newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["split"] == "dev":
+                groups[row["dataset"], row["species"]].append(row["tree"])
+    folds = {}
+    for (dataset, species), names in groups.items():
+        # Species with few trees start at different folds, so that the folds get about the same size.
+        start = int(hashlib.sha256(species.encode()).hexdigest(), 16)
+        names.sort(key=lambda name: hashlib.sha256(f"fold/{dataset}/{name}".encode()).hexdigest())
+        folds.update({(dataset, name): (rank + start) % FOLDS for rank, name in enumerate(names)})
+    return folds
+
+
+def load_networks(files: list[Path]):
+    """Networks written by ``train_imaging.py train``, rounded as in the package."""
+    from dendro.imaging.ring_network import pack_model, unpack_model
+
+    if not files:
+        raise FileNotFoundError("no networks for this fold")
+    networks = []
+    for path in files:
+        with np.load(path) as stored:
+            networks.append({name: stored[name] for name in stored.files})
+    return unpack_model(pack_model(networks))
+
+
 # --------------------------------------------------------------------------- detectors
 
 
+def _released_profile(gray: np.ndarray, path: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Path sampling as released at aa02da4: means of 5 x 5 pixels around coordinates cut to whole numbers."""
+    distance = arc_length(path)
+    count = max(2, int(np.ceil(distance[-1])) + 1)
+    share = np.linspace(0, 1, count)
+    x, y = (np.trunc(np.interp(share, distance / distance[-1], path[:, k])).astype(np.intp) for k in (0, 1))
+    offsets = np.arange(-2, 3)
+    columns, rows = (x[:, None] + offsets)[:, None, :], (y[:, None] + offsets)[:, :, None]
+    height, width = gray.shape
+    valid = (columns >= 0) & (columns < width) & (rows >= 0) & (rows < height)
+    values = gray[np.clip(rows, 0, height - 1), np.clip(columns, 0, width - 1)]
+    profile = np.where(valid, values, 0).sum(axis=(1, 2), dtype=np.float64) / valid.sum(axis=(1, 2))
+    return profile, np.linspace(0.0, distance[-1], count)
+
+
 def baseline_detector(gray: np.ndarray, path: np.ndarray, dpi: float, **options) -> dict:
-    """The detector as released at aa02da4: one threshold relative to the largest gradient."""
+    """The detector as released at aa02da4: one threshold relative to the largest gradient.
+
+    This copy does not use the package, so later corrections there cannot move the baseline.
+    """
     from scipy.signal import find_peaks
 
-    from dendro.imaging.path_sampler import sample_along_path
-
-    sampled = sample_along_path(gray, [tuple(p) for p in path], dpi=dpi)
-    profile = sampled.intensities
+    profile, positions = _released_profile(gray, path)
     size = max(3, min(11, len(profile) // 100))
     size += size % 2 == 0
     padded = np.pad(profile, (size // 2, size - 1 - size // 2), mode="edge")
@@ -681,7 +762,7 @@ def baseline_detector(gray: np.ndarray, path: np.ndarray, dpi: float, **options)
         return float((s * s).sum() / s.sum()) if s.sum() > 0 else 0.0
 
     gradient = falling if steepness(falling) > steepness(rising) else rising
-    spacing = float(sampled.positions_mm[1] - sampled.positions_mm[0])
+    spacing = float(positions[1]) * MM_PER_INCH / dpi
     cutoff = (1.0 - options.get("sensitivity", 0.5)) * 0.5 + 0.05
     if gradient.max() <= 0:
         return {"positions": np.array([])}
@@ -689,7 +770,7 @@ def baseline_detector(gray: np.ndarray, path: np.ndarray, dpi: float, **options)
         gradient / gradient.max(), height=cutoff, prominence=cutoff * 0.4,
         distance=max(2, max(2, round(options.get("min_ring_width_mm", 0.1) / spacing))),
     )
-    return {"positions": sampled.positions_px[peaks]}
+    return {"positions": positions[peaks]}
 
 
 def current_detector(gray: np.ndarray, path: np.ndarray, dpi: float, **options) -> dict:
@@ -699,13 +780,97 @@ def current_detector(gray: np.ndarray, path: np.ndarray, dpi: float, **options) 
     return {
         "positions": np.array([b.position for b in result.boundaries]) * arc_length(path)[-1],
         "confidence": np.array([b.confidence for b in result.boundaries]),
-        "missed": np.array([i.missed_probability for i in result.intervals]),
+        "missed": np.array([i.missed_probability for i in result.intervals]),  # path ends included
+        "expected_missed": np.array([i.expected_missed for i in result.intervals]),
+        "length": arc_length(path)[-1],
         "corrected_mm": np.asarray(result.ring_widths_perpendicular),
         "direction": result.direction_agrees,
     }
 
 
-DETECTORS = {"baseline": baseline_detector, "current": current_detector}
+# The best method without a network. It uses the same aligned lanes. A random search on all
+# development images (3 x 500 draws, then 220 small changes for each start) found these settings.
+CLASSICAL_SCALES = (1.0, 2.0, 4.0, 8.0)
+CLASSICAL = {
+    "weights": (0.572, 0.152, 0.002, 0.003, 0.010, 0.060, 0.151, 0.050),  # each scale, near and far normalisation
+    "reach": 1729,  # samples on each side that set the usual strength of a boundary
+    "quantile": 0.995,
+    "cut": 0.381,  # accepted strength as a share of the usual one
+    "apart": 7,
+    "beta": 0.497,  # weight of the prior that neighbouring rings have similar widths
+    "cap": 2.774,
+}
+
+
+def brightness_edges(features: np.ndarray) -> np.ndarray:
+    """Change from bright to dark at each scale: the mean of the middle four of the eight lane groups."""
+    edges = []
+    for channel in features[:2]:
+        for scale in CLASSICAL_SCALES:
+            reach = max(2, math.ceil(3 * scale))
+            x = np.arange(-reach, reach + 1.0)
+            kernel = -x * np.exp(-0.5 * (x / scale) ** 2)
+            kernel = (kernel / np.abs(kernel).sum()).astype(np.float32)[None]
+            found = cv2.filter2D(channel, cv2.CV_32F, kernel, borderType=cv2.BORDER_REPLICATE)
+            edges.append(np.sort(found, axis=0)[2:6].mean(0))
+    return np.stack(edges)
+
+
+def classical_boundaries(edges: np.ndarray, settings: dict) -> np.ndarray:
+    """Pick the best sequence of edges. The second pass prefers rings as wide as their neighbours."""
+    from scipy.signal import find_peaks
+
+    strength = np.maximum(np.tensordot(np.asarray(settings["weights"], dtype=np.float32), edges, 1), 0.0)
+    count, reach, apart = len(strength), int(settings["reach"]), int(settings["apart"])
+    hop = max(1, reach // 4)
+    centres = np.minimum(np.arange(0, count + hop - 1, hop), count - 1)
+    usual = [np.quantile(strength[max(0, c - reach) : c + reach + 1], settings["quantile"]) for c in centres]
+    usual = np.interp(np.arange(count), centres, usual)
+    relative = strength / np.maximum(usual, 0.3 * np.median(usual) + 1e-6)
+    peaks, _ = find_peaks(np.concatenate([[-1.0], relative, [-1.0]]), distance=apart)
+    peaks = peaks[relative[peaks - 1] > 0.25 * settings["cut"]] - 1
+    if not len(peaks):
+        return peaks
+    gain = np.log(relative[peaks] / settings["cut"])
+    chosen, width = peaks, None
+    for _ in range(2):
+        score, back = gain.copy(), np.full(len(peaks), -1)
+        for j in range(1, len(peaks)):
+            before = slice(max(0, j - 40), j)
+            distance = (peaks[j] - peaks[before]).astype(float)
+            cost, start = 0.0, 0.0
+            if width is not None:
+                cost = settings["beta"] * np.minimum(np.log(distance / width[peaks[j]]) ** 2, settings["cap"])
+                start = settings["beta"] * settings["cap"]
+            total = np.where(distance >= apart, score[before] - cost + gain[j], -np.inf)
+            best = int(np.argmax(total))
+            if total[best] > gain[j] - start:
+                score[j], back[j] = total[best], before.start + best
+        j, kept = int(np.argmax(score)), []
+        while j >= 0:
+            kept.append(j)
+            j = back[j]
+        chosen = peaks[kept[::-1]]
+        if len(chosen) < 4:
+            break
+        gaps = np.diff(chosen)
+        local = [np.median(gaps[max(0, i - 4) : i + 5]) for i in range(len(gaps))]
+        width = np.interp(np.arange(count), (chosen[1:] + chosen[:-1]) / 2, local)
+    return chosen
+
+
+def classical_detector(gray: np.ndarray, path: np.ndarray, dpi: float, **options) -> dict:
+    from dendro.imaging.path_sampler import SamplePath
+    from dendro.imaging.strip import straighten
+
+    strip = straighten(gray, SamplePath.from_points([tuple(p) for p in path]), dpi, 0.1)
+    samples = classical_boundaries(brightness_edges(strip.features), CLASSICAL)
+    length = arc_length(path)[-1]
+    spacing = length / max(1, math.ceil(length))
+    return {"positions": np.clip((strip.factor * samples + (strip.factor - 1) / 2) * spacing, 0, length)}
+
+
+DETECTORS = {"baseline": baseline_detector, "classical": classical_detector, "current": current_detector}
 
 
 # --------------------------------------------------------------------------- scoring
@@ -769,28 +934,64 @@ def score_radius(truth: np.ndarray, detection: dict, window: tuple[float, float]
         row["boundary_scores"] = [
             (float(detection["confidence"][j]), int(j in to_truth)) for j in range(len(found)) if inside_found[j]
         ]
-        gaps = []
-        for j in range(len(found) - 1):
-            if inside_found[j] and inside_found[j + 1]:
-                inner = [i for i in missed if found[j] < truth[i] < found[j + 1]]
-                gaps.append((float(detection["missed"][j]), int(bool(inner))))
-        row["interval_scores"] = gaps
+        # Pieces between detected boundaries: (stated probability of a missed ring, missed rings).
+        # The pieces at the ends of the scored stretch are only partly scored, so they are kept apart.
+        edges = np.concatenate([[-np.inf], found, [np.inf]])
+        places = truth[missed]
+        row["interval_scores"], row["end_scores"] = [], []
+        for j, (start, stop) in enumerate(zip(edges[:-1], edges[1:], strict=True)):
+            if stop <= window[0] or start >= window[1]:
+                continue
+            whole = start >= window[0] and stop <= window[1]
+            hidden = int(((places > start) & (places < stop)).sum())
+            row["interval_scores" if whole else "end_scores"].append((float(detection["missed"][j]), hidden))
+        # Expected number of errors. A piece that is only partly scored counts with that share.
+        edges = np.concatenate([[0.0], found, [detection["length"]]])
+        inside = np.minimum(edges[1:], window[1]) - np.maximum(edges[:-1], window[0])
+        share = np.clip(inside, 0.0, None) / np.maximum(np.diff(edges), 1e-9)
+        row["stated_errors"] = float(
+            sum(1.0 - p for p, _ in row["boundary_scores"]) + np.sum(share * detection["expected_missed"])
+        )
     return row
 
 
-def _score_part(job: tuple) -> list[dict]:
-    """Score one share of a source. Each worker reads the annotations of the source once."""
-    dataset, side, part, parts, limit, data, detector, options, dpis = job
+@dataclass
+class Job:
+    """One share of the images of a source, for one worker process."""
+
+    dataset: str
+    side: str
+    part: int
+    parts: int
+    data: Path
+    detector: str
+    options: dict
+    limit: int | None = None
+    dpis: tuple[int, ...] | None = None
+    networks: Path | None = None  # networks from cross-validation: each tree gets those that did not see it
+
+
+def _share(job: Job) -> Iterator[tuple[Case, dict]]:
+    """Yield the images of a job with the detector options for each. Each worker reads the annotations once."""
     cv2.setNumThreads(1)
-    split = load_split()
-    chosen = (c for c in LOADERS[dataset](data) if c is not None and split.get((dataset, c.tree)) == side)
-    rows = []
+    split, folds, models = load_split(), training_folds(), {}
+    chosen = (c for c in LOADERS[job.dataset](job.data) if c is not None and split.get((job.dataset, c.tree)) == job.side)
     for number, case in enumerate(chosen):
-        if limit is not None and number >= limit:
+        if job.limit is not None and number >= job.limit:
             break
-        if number % parts == part:
-            rows.extend(score_case(case, detector, options, dpis))
-    return rows
+        if number % job.parts != job.part:
+            continue
+        options = dict(job.options)
+        if job.networks:
+            fold = folds[job.dataset, case.tree]
+            if fold not in models:
+                models[fold] = load_networks(sorted(job.networks.glob(f"fold{fold}-*.npz")))
+            options["model"] = models[fold]
+        yield case, options
+
+
+def _score_part(job: Job) -> list[dict]:
+    return [row for case, options in _share(job) for row in score_case(case, job.detector, options, job.dpis)]
 
 
 def to_gray(image: np.ndarray) -> np.ndarray:
@@ -890,6 +1091,10 @@ HEADLINE = (
     "radii", "annotated", "recall", "precision", "errors_per_100", "wide_errors_per_100", "abs_net_count_error",
     "zero_errors", "at_most_one", "wide_zero_errors", "wide_at_most_one", "width_error_median_rel",
 )
+PER_IMAGE = (
+    "radii", "annotated", "missed", "false", "recall", "precision", "errors_per_100", "net_count_error",
+    "abs_net_count_error", "zero_errors", "at_most_one", "width_error_median_rel", "wide_errors_per_100",
+)
 SHORT = ("radii", "annotated", "recall", "precision", "err/100", "err/100 w", "|net|", "zero", "<=1", "zero w", "<=1 w", "width err")
 
 
@@ -900,6 +1105,362 @@ def print_table(title: str, groups: dict[str, list[dict]]) -> None:
         print(f"{name[:30]:30s}" + "".join(
             f"{s[h]:10.3f}" if isinstance(s[h], float) else f"{s[h]:10d}" for h in HEADLINE
         ))
+
+
+# --------------------------------------------------------------------------- widths on oblique paths
+
+OBLIQUE_DEGREES = (-25.0, 25.0)
+MAX_OBLIQUITY_DEGREES = 45.0
+
+
+def oblique_paths(case: Case) -> Iterator[tuple[float, np.ndarray, list[tuple[float, np.ndarray]]]]:
+    """Turn each radius of a disc about its bark end. The angle with the rings then grows from 25 to 45 degrees."""
+    for path, truth in zip(case.paths, case.truth, strict=True):
+        start, centre = path[0], path[-1]
+        length = float(np.hypot(*(centre - start)))
+        for degrees in OBLIQUE_DEGREES:
+            angle, limit = math.radians(degrees), math.radians(MAX_OBLIQUITY_DEGREES)
+            inward = (centre - start) / length
+            turned = np.array([
+                inward[0] * math.cos(angle) - inward[1] * math.sin(angle),
+                inward[0] * math.sin(angle) + inward[1] * math.cos(angle),
+            ])
+            reach = length * (math.cos(angle) - abs(math.sin(angle)) / math.tan(limit))
+            oblique = np.rint(np.stack([start, start + reach * turned]))
+            marks = []
+            for _, ring in truth:
+                hits = crossings(oblique, ring)
+                if len(hits):
+                    marks.append((float(np.median(hits)), ring))
+            marks.sort(key=lambda item: item[0])
+            if len(marks) >= MIN_BOUNDARIES:
+                yield degrees, oblique, marks
+
+
+def _oblique_part(job: Job) -> list[dict]:
+    """Compare raw and corrected widths with the shortest distance between the annotated rings."""
+    rows = []
+    for case, options in _share(job):
+        gray = to_gray(case.load())
+        for degrees, path, marks in oblique_paths(case):
+            truth = np.array([m[0] for m in marks])
+            length = arc_length(path)[-1]
+            window = (max(6.0, 0.01 * length), length - 4.0)
+            detection = DETECTORS[job.detector](gray, path, case.dpi, **options)
+            row = score_radius(truth, detection, window, case.dpi)
+            found = np.asarray(detection["positions"], dtype=np.float64)
+            pairs = [p for p in match_boundaries(truth, found, tolerance_px(truth, case.dpi)) if truth[p[0]] >= window[0]]
+            widths = []
+            for (i, j), (i2, j2) in zip(pairs, pairs[1:], strict=False):
+                if i2 == i + 1 and j2 == j + 1:
+                    a, b = point_at(path, truth[i]), point_at(path, truth[i2])
+                    across = (distance_to_curve(a, marks[i2][1]) + distance_to_curve(b, marks[i][1])) / 2
+                    corrected = float(detection["corrected_mm"][j]) * case.dpi / MM_PER_INCH if "corrected_mm" in detection else None
+                    widths.append((across, float(found[j2] - found[j]), corrected))
+            row.update(
+                dataset=case.dataset, image=case.image_id, tree=case.tree, species=case.species, radius=len(rows),
+                dpi=0, degrees=degrees, across=widths,
+            )
+            rows.append(row)
+    return rows
+
+
+def oblique_summary(rows: list[dict]) -> dict:
+    """Median ratio to the true width, and median error, before and after the angle correction."""
+    out = {}
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["dataset"]].append(row)
+    for name, part in sorted(groups.items()):
+        table = np.array([w for r in part for w in r["across"] if w[2] is not None], dtype=np.float64).reshape(-1, 3)
+        true, raw, corrected = table.T
+        entry = {k: round(v, 4) if isinstance(v, float) else v for k, v in summarize(part).items() if k in HEADLINE}
+        if len(true):
+            entry |= {
+                "widths": len(true),
+                "raw_ratio": round(float(np.median(raw / true)), 4),
+                "corrected_ratio": round(float(np.median(corrected / true)), 4),
+                "raw_total_ratio": round(float(raw.sum() / true.sum()), 4),
+                "corrected_total_ratio": round(float(corrected.sum() / true.sum()), 4),
+                "raw_error": round(float(np.median(np.abs(raw / true - 1))), 4),
+                "corrected_error": round(float(np.median(np.abs(corrected / true - 1))), 4),
+            }
+        out[name] = entry
+    return out
+
+
+# --------------------------------------------------------------------------- whole cores with dated widths
+
+WHOLE_DPI = MM_PER_INCH / (TILE_PIXEL_MM * TILE_REDUCTION)
+SPLIT_COST = 5.0  # one missed or false boundary weighs as much as a width that differs by 46 %
+WIDTH_SPREAD = 0.12  # expected difference between two measurements of a ring, as a share
+WIDTH_COST_LIMIT = 6.0
+
+
+def dated_widths(data: Path) -> dict[str, np.ndarray]:
+    """Human ring widths in mm for each whole spruce core, youngest ring first."""
+    series = defaultdict(dict)
+    table = data / "polacek_eval/EvaluationRealWorldData/HumanVsCNNMeasurements.csv"
+    for line in table.read_text().splitlines()[1:]:
+        core, _, _, _, year, human, _ = (v.strip().strip('"') for v in line.split(","))
+        series[core][int(year)] = float(human)
+    return {core: np.array([w for _, w in sorted(values.items(), reverse=True)]) for core, values in series.items()}
+
+
+def align_widths(human: np.ndarray, found: np.ndarray, most: int = 3) -> dict:
+    """Align two width series from the bark inwards and count the boundaries that differ.
+
+    One human ring may correspond to several detected ones (false boundaries) and
+    the reverse (missed boundaries). Detected rings after the last human ring are
+    ignored, because the image continues past the measured wood.
+    """
+    a, b = np.concatenate([[0.0], np.cumsum(human)]), np.concatenate([[0.0], np.cumsum(found)])
+    n, m = len(human), len(found)
+    best = np.full((n + 1, m + 1), np.inf)
+    back = np.zeros((n + 1, m + 1, 2), dtype=np.int64)
+    best[0] = SPLIT_COST * np.arange(m + 1)  # boundaries before the outermost measured ring
+    steps = [(1, 1)] + [(k, 1) for k in range(2, most + 2)] + [(1, k) for k in range(2, most + 2)]
+    for i in range(1, n + 1):
+        for di, dj in steps:
+            if di > i or dj > m:
+                continue
+            ratio = np.log(np.maximum(b[dj:] - b[:-dj], 1e-6) / max(a[i] - a[i - di], 1e-6))
+            cost = np.minimum(0.5 * (ratio / WIDTH_SPREAD) ** 2, WIDTH_COST_LIMIT) + SPLIT_COST * (di + dj - 2)
+            total = best[i - di, : m + 1 - dj] + cost
+            better = total < best[i, dj:]
+            best[i, dj:][better] = total[better]
+            back[i, dj:][better] = (di, dj)
+    rest = best[:, m] + SPLIT_COST * (n - np.arange(n + 1))  # the detections end before the human series
+    i, j = n, int(np.argmin(best[n]))
+    if rest.min() < best[n, j]:
+        i, j = int(np.argmin(rest)), m
+    missed, false, pairs = n - i, 0, []
+    while i > 0:
+        di, dj = back[i, j]
+        missed, false = missed + di - 1, false + dj - 1
+        if di == dj == 1:
+            pairs.append((i - 1, j - 1))
+        i, j = i - di, j - dj
+    return {"missed": int(missed), "false": int(false + j), "pairs": pairs[::-1]}
+
+
+def wood_line(gray: np.ndarray, share: float) -> np.ndarray:
+    """Straight path from the left end of the wood to its right end. The holder around a core is dark."""
+    level = gray.mean(0)
+    wood = np.flatnonzero(level > 0.5 * np.median(level))
+    y = round(share * (gray.shape[0] - 1))
+    return np.array([[wood[0], y], [wood[-1], y]], dtype=np.float64)
+
+
+def _whole_part(job: tuple) -> list[dict]:
+    core, data, detector, options, dpi, human = job
+    cv2.setNumThreads(1)
+    gray = to_gray(_read_image(data / "polacek_whole" / f"{core}.png"))
+    factor = dpi / WHOLE_DPI if dpi else 1.0
+    gray, dpi = resized(gray, factor), WHOLE_DPI * factor
+    rows = []
+    for share in CORE_OFFSETS:
+        path = wood_line(gray, share)
+        detection = DETECTORS[detector](gray, path, dpi, **options)
+        edges = np.concatenate([[0.0], np.asarray(detection["positions"], dtype=np.float64)])
+        found = np.diff(edges) * MM_PER_INCH / dpi
+        aligned = align_widths(human, found)
+        pairs = np.array(aligned["pairs"], dtype=np.int64).reshape(-1, 2)
+        x, y = np.log(human[pairs[:, 0]]), np.log(np.maximum(found[pairs[:, 1]], 1e-6))
+        rows.append({
+            "core": core, "line": share, "dpi": round(dpi), "rings": len(human), "missed": aligned["missed"],
+            "false": aligned["false"], "paired": len(pairs),
+            "correlation": round(float(np.corrcoef(x, y)[0, 1]), 4) if len(pairs) > 5 else None,
+            "width_error": round(float(np.median(np.abs(np.expm1(y - x)))), 4) if len(pairs) else None,
+        })
+    return rows
+
+
+# Whole cores with a dated number of rings but without widths: species, rings according to
+# NonSpruceCnn.xlsx, and the x position of the pith, read from the image by eye. The source does
+# not say where each series ends near the pith, so a difference of a few rings means little.
+COUNTED_CORES = {
+    "00034004a": ("Larix decidua", 82, 28500),
+    "00034004b": ("Larix decidua", 77, 16200),
+    "00034012a": ("Larix decidua", 84, 16030),
+    "00034012b": ("Larix decidua", 86, 17500),
+    "00034050a": ("Larix decidua", 86, 12900),
+    "00034060a": ("Larix decidua", 80, 19000),
+    "00034060b": ("Larix decidua", 89, 18050),
+    "00034064a": ("Larix decidua", 93, 23000),
+    "00034064b": ("Larix decidua", 93, 21650),
+    "00037029b": ("Larix decidua", 208, 32000),
+    "00070040a": ("Pinus sylvestris", 95, 29400),
+}
+
+
+def _counts_part(job: tuple) -> dict:
+    core, data, detector, options = job
+    cv2.setNumThreads(1)
+    species, rings, pith = COUNTED_CORES[core]
+    gray = to_gray(_read_image(data / "polacek_other" / f"{core}.png"))
+    row = {"core": core, "species": species, "dated_rings": rings}
+    for share in CORE_OFFSETS:
+        path = wood_line(gray, share)
+        path[1, 0] = pith
+        row[f"found_at_{share}"] = len(DETECTORS[detector](gray, path, WHOLE_DPI, **options)["positions"])
+    return row
+
+
+# --------------------------------------------------------------------------- report
+
+CONFIDENCE_BINS = (0.0, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98, 1.0)
+MISSED_BINS = (0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0)
+REVIEW_RISKS = (0.5, 0.3, 0.2, 0.1, 0.05, 0.02)
+RATES = ("recall", "precision", "errors_per_100", "wide_errors_per_100", "zero_errors", "at_most_one")
+
+
+def tree_intervals(rows: list[dict], draws: int = 2000) -> dict[str, list[float]]:
+    """95 % intervals of the main rates. Whole trees are drawn, because the radii of one tree are alike."""
+    trees = defaultdict(list)
+    for row in rows:
+        trees[row["dataset"], row["tree"]].append(row)
+    if len(trees) < 5:
+        return {}
+    table = []
+    for part in trees.values():
+        errors = np.array([r["missed"] + r["false"] for r in part])
+        wide = sum(r["wide_missed"] + r["wide_false"] for r in part)
+        sums = [sum(r[k] for r in part) for k in ("annotated", "correct", "false")]
+        table.append([*sums, errors.sum(), wide, len(part), (errors == 0).sum(), (errors <= 1).sum()])
+    drawn = np.random.default_rng(0).integers(0, len(table), (draws, len(table)))
+    annotated, correct, false, errors, wide, count, zero, one = np.array(table, dtype=float)[drawn].sum(1).T
+    values = (
+        correct / annotated, correct / np.maximum(correct + false, 1), 100 * errors / annotated,
+        100 * wide / annotated, zero / count, one / count,
+    )
+    return {k: [round(float(q), 4) for q in np.percentile(v, (2.5, 97.5))] for k, v in zip(RATES, values, strict=True)}
+
+
+def reliability(pairs: list[tuple[float, float]], bins: tuple[float, ...]) -> dict:
+    """Compare stated probabilities with what was found, overall and in bins."""
+    stated, real = np.array(pairs, dtype=np.float64).reshape(-1, 2).T
+    real = np.minimum(real, 1.0)
+    if not len(stated):
+        return {"count": 0}
+    which = np.clip(np.searchsorted(bins, stated, side="right") - 1, 0, len(bins) - 2)
+    table = []
+    for k in range(len(bins) - 1):
+        inside = which == k
+        if inside.any():
+            table.append({
+                "from": bins[k], "to": bins[k + 1], "count": int(inside.sum()),
+                "stated": round(float(stated[inside].mean()), 4), "found": round(float(real[inside].mean()), 4),
+            })
+    positive, negative = stated[real == 1], stated[real == 0]
+    ranks = np.searchsorted(np.sort(negative), positive, "left") + np.searchsorted(np.sort(negative), positive, "right")
+    return {
+        "count": len(stated),
+        "stated": round(float(stated.mean()), 4),
+        "found": round(float(real.mean()), 4),
+        "calibration_error": round(sum(b["count"] * abs(b["stated"] - b["found"]) for b in table) / len(stated), 4),
+        # Probability that a real case is rated above another one: 0.5 is chance, 1 is perfect.
+        "ranking": round(float(ranks.mean() / 2 / len(negative)), 4) if len(positive) and len(negative) else None,
+        "bins": table,
+    }
+
+
+def review_effect(rows: list[dict]) -> list[dict]:
+    """What is left if a person corrects every place whose stated risk reaches a limit."""
+    table = []
+    annotated = sum(r["annotated"] for r in rows)
+    errors = sum(r["missed"] + r["false"] for r in rows)
+    for risk in REVIEW_RISKS:
+        places, left = 0, []
+        for row in rows:
+            gaps = row["interval_scores"] + row["end_scores"]
+            places += sum(1 - p >= risk for p, _ in row["boundary_scores"]) + sum(p >= risk for p, _ in gaps)
+            left.append(
+                sum(1 for p, real in row["boundary_scores"] if not real and 1 - p < risk)
+                + sum(hidden for p, hidden in gaps if p < risk)
+            )
+        left = np.array(left)
+        table.append({
+            "risk": risk,
+            "places_per_100_rings": round(100 * places / max(1, annotated), 2),
+            "errors_found": round(1 - float(left.sum()) / max(1, errors), 4),
+            "errors_per_100_left": round(100 * float(left.sum()) / max(1, annotated), 2),
+            "zero_errors_after": round(float((left == 0).mean()), 4),
+            "at_most_one_after": round(float((left <= 1).mean()), 4),
+        })
+    return table
+
+
+def expected_errors(rows: list[dict]) -> dict:
+    """Compare the number of errors that the detector expects on each radius with the number that it made."""
+    from scipy.stats import spearmanr
+
+    stated = np.array([r["stated_errors"] for r in rows])
+    real = np.array([r["missed"] + r["false"] for r in rows])
+    annotated = max(1, sum(r["annotated"] for r in rows))
+    varied = len(rows) > 2 and np.ptp(stated) > 0 and np.ptp(real) > 0
+    return {
+        "stated_per_100": round(100 * float(stated.sum()) / annotated, 2),
+        "found_per_100": round(100 * float(real.sum()) / annotated, 2),
+        "rank_correlation": round(float(spearmanr(stated, real).statistic), 3) if varied else None,
+    }
+
+
+def _wood(species: str) -> str:
+    for name, group in (
+        ("ring-porous", RING_POROUS | {"Gleditsia triacanthos"}), ("semi-ring-porous", SEMI_RING_POROUS),
+        ("diffuse-porous", DIFFUSE_POROUS),
+    ):
+        if species in group:
+            return name
+    return "conifer"
+
+
+def report(rows: list[dict], name: str) -> dict:
+    """Write one line per image and a summary with intervals, calibration and review tables."""
+    for row in rows:
+        row["group"] = f"{row['dataset']} @{row['dpi'] or 'stored'}"
+    keys = {
+        "all": lambda r: "all sources @stored" if not r["dpi"] else None,
+        "source": lambda r: r["group"],
+        "wood": lambda r: _wood(r["species"]) if not r["dpi"] else None,
+        "species": lambda r: r["species"] if r["dataset"] == "hardwood" else None,
+    }
+    summary: dict = {}
+    for label, key in keys.items():
+        groups = defaultdict(list)
+        for row in rows:
+            if key(row):
+                groups[key(row)].append(row)
+        print_table(f"{name} by {label}", dict(sorted(groups.items())))
+        summary[label] = {}
+        for group, part in sorted(groups.items()):
+            entry = {k: round(v, 4) if isinstance(v, float) else v for k, v in summarize(part).items()}
+            entry["interval_95"] = tree_intervals(part)
+            if label != "species" and "boundary_scores" in part[0]:
+                entry["boundary_confidence"] = reliability([p for r in part for p in r["boundary_scores"]], CONFIDENCE_BINS)
+                entry["missed_probability"] = reliability([p for r in part for p in r["interval_scores"]], MISSED_BINS)
+                entry["expected_errors"] = expected_errors(part)
+                entry["review"] = review_effect(part)
+            summary[label][group] = entry
+    images = defaultdict(list)
+    for row in rows:
+        images[row["dataset"], row["image"], row["tree"], row["species"], row["dpi"]].append(row)
+    with (STUDY / f"{name}-images.csv").open("w", newline="") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        writer.writerow(["dataset", "image", "tree", "species", "dpi", *PER_IMAGE])
+        for key, part in sorted(images.items()):
+            values = summarize(part)
+            writer.writerow([*key[:4], key[4] or "stored", *(round(values[c], 4) for c in PER_IMAGE)])
+    (STUDY / f"{name}.json").write_text(json.dumps(summary, indent=1) + "\n")
+    return summary
+
+
+def write_table(path: Path, rows: list[dict]) -> None:
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -919,8 +1480,31 @@ def main(argv: list[str] | None = None) -> int:
     score.add_argument("--workers", type=int, default=4)
     score.add_argument("--limit", type=int, default=None, help="Score only this many images per source")
     score.add_argument("--output", type=Path, default=None)
+    tilted = commands.add_parser("oblique", help="Check width correction on paths that cross the rings at 25 to 45 degrees")
+    tilted.add_argument("--split", choices=("dev", "heldout", "external"), required=True)
+    for command in (score, tilted):
+        command.add_argument(
+            "--networks", type=Path, default=None,
+            help="Folder with networks from train_imaging.py train --fold: each development tree is scored "
+            "with the networks that did not see it",
+        )
+    dated = commands.add_parser("whole", help="Count rings on whole spruce cores with dated human widths")
+    dated.add_argument("--dpis", default="0,1200", help="Comma-separated DPI values; 0 is the stored resolution")
+    counted = commands.add_parser("counts", help="Compare ring totals on whole larch and pine cores")
+    for command in (tilted, dated, counted):
+        command.add_argument("--data", type=Path, required=True)
+        command.add_argument("--detector", choices=sorted(DETECTORS), default="current")
+        command.add_argument("--sensitivity", type=float, default=0.5)
+        command.add_argument("--workers", type=int, default=4)
+        command.add_argument("--output", type=Path, default=None)
+    tables = commands.add_parser("report", help="Write the tables for a scored split")
+    tables.add_argument("--rows", type=Path, nargs="+", required=True, help="Files written by score --output")
+    tables.add_argument("--name", required=True, help="Name of the result files in docs/validation/imaging-v1")
     args = parser.parse_args(argv)
 
+    if args.command == "report":
+        report([row for path in args.rows for row in json.loads(path.read_text())], args.name)
+        return 0
     if args.command == "orient":
         with (STUDY / "core-radii.csv").open("w", newline="") as handle:
             writer = csv.writer(handle, lineterminator="\n")
@@ -948,11 +1532,53 @@ def main(argv: list[str] | None = None) -> int:
                 writer.writerow([dataset, tree, trees[dataset, tree], side])
         return 0
 
+    if getattr(args, "networks", None) and args.split != "dev":
+        parser.error("--networks is for the development split")
     options = {"sensitivity": args.sensitivity}
-    dpis = tuple(int(v) for v in args.dpis.split(",")) if args.dpis else None
     parts = max(1, min(4, args.workers))
+    if args.command == "oblique":
+        discs = ("urudendro1", "urudendro2") if args.split != "external" else ("urudendro4", "gleditsia")
+        jobs = [
+            Job(dataset, args.split, part, parts, args.data, args.detector, options, networks=args.networks)
+            for dataset in discs for part in range(parts)
+        ]
+        with ProcessPoolExecutor(max_workers=parts) as pool:
+            summary = oblique_summary([row for part in pool.map(_oblique_part, jobs) for row in part])
+        text = json.dumps(summary, indent=1)
+        print(text)
+        if args.output:
+            args.output.write_text(text + "\n")
+        return 0
+    if args.command == "counts":
+        jobs = [(core, args.data, args.detector, options) for core in COUNTED_CORES]
+        with ProcessPoolExecutor(max_workers=parts) as pool:
+            rows = list(pool.map(_counts_part, jobs))
+        for row in rows:
+            print("  ".join(f"{k} {v}" for k, v in row.items()))
+        if args.output:
+            write_table(args.output, rows)
+        return 0
+    dpis = tuple(int(v) for v in args.dpis.split(",")) if args.dpis else None
+    if args.command == "whole":
+        jobs = [
+            (core, args.data, args.detector, options, dpi, widths)
+            for core, widths in sorted(dated_widths(args.data).items()) for dpi in dpis
+        ]
+        with ProcessPoolExecutor(max_workers=parts) as pool:
+            rows = [row for part in pool.map(_whole_part, jobs) for row in part]
+        for dpi in sorted({r["dpi"] for r in rows}):
+            part = [r for r in rows if r["dpi"] == dpi]
+            errors = np.array([r["missed"] + r["false"] for r in part])
+            rings = sum(r["rings"] for r in part)
+            print(
+                f"{args.detector} at {dpi} DPI: {len({r['core'] for r in part})} cores, {len(part)} lines, {rings} rings, "
+                f"{100 * errors.sum() / rings:.1f} errors per 100 rings, {np.mean(errors == 0):.2f} of the lines without error"
+            )
+        if args.output:
+            write_table(args.output, rows)
+        return 0
     jobs = [
-        (dataset, args.split, part, parts, args.limit, args.data, args.detector, options, dpis)
+        Job(dataset, args.split, part, parts, args.data, args.detector, options, args.limit, dpis, args.networks)
         for dataset in args.datasets.split(",") if args.split == "external" or dataset in TUNED
         for part in range(parts)
     ]
