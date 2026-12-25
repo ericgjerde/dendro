@@ -354,6 +354,12 @@ export class Bench extends EventTarget {
     this.changePoints("Removed a point", (points) => points.toSpliced(index, 1));
   }
 
+  /** Leave out what the path crosses after its last mark, such as bark. The marks do not change. */
+  endAtLastMark() {
+    const last = this.path.boundaries.at(-1).position_px;
+    this.changePoints("Moved the end to the last mark", (points) => model.pointsUpTo(points, last));
+  }
+
   removePath(id) {
     const { name } = this.store.path(id);
     this.store.change(`Removed path ${name}`, (draft) => {

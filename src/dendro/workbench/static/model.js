@@ -59,6 +59,13 @@ export function pointAt(points, distance) {
   return { x: last.x + last.dx * along, y: last.y + last.dy * along, dx: last.dx, dy: last.dy };
 }
 
+/** The part of a path up to a position on it. */
+export function pointsUpTo(points, position) {
+  const { x, y } = pointAt(points, position);
+  const before = points.filter((_, index) => pathLength(points.slice(0, index + 1)) < position);
+  return [...before, [round(x), round(y)]];
+}
+
 /** Closest place on the path to a point: its position, its distance and its segment. */
 export function nearestOnPath(points, x, y) {
   let best = { position: 0, distance: Infinity, segment: 0 };
