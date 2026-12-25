@@ -123,6 +123,8 @@ input::placeholder { color: var(--ink-soft); opacity: 0.8; }
 .notice.info > .icon { display: none; }
 .notice.attention { background: var(--attention-wash); }
 .notice.attention > .icon { color: var(--attention); }
+.warnings { display: grid; gap: 0.6rem; }
+.warnings:empty { display: none; }
 
 /* Top of every page */
 .top { display: flex; align-items: center; gap: 1.1rem; min-height: 3.2rem; padding: 0.35rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }

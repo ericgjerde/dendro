@@ -46,12 +46,19 @@ function disagreement({ dpi, metadata_dpi: stated, source }) {
   return `The file says ${number(stated)} DPI, but ${other}. If the file is right, every width will be wrong by a factor of ${factor}.`;
 }
 
+/** What a coarse scan cannot show. A ring needs about 5 pixels. */
+function coarse(dpi) {
+  if (dpi >= 600) return "";
+  const width = ((5 * MM_PER_INCH) / dpi).toFixed(1);
+  return `This scan is coarse. Rings narrower than ${width} mm are easily missed on it. If you can, scan the wood again with 1,200 DPI.`;
+}
+
 function enteredScale({ store }) {
   const { scale } = store.session;
   const { width, height, dpi_x: across, dpi_y: down } = store.scan;
   const stated = scale.metadata_dpi;
   const size = h("p", { class: "note", "aria-live": "polite" });
-  const warning = h("div", {});
+  const warning = h("div", { class: "warnings" });
   const use = button("Use this value", () => save(numberIn(input)), { kind: "primary" });
   const input = h("input", {
     type: "text",
@@ -74,8 +81,8 @@ function enteredScale({ store }) {
       const mm = [width, height].map((pixels) => Math.round((pixels / dpi) * MM_PER_INCH)).join(" × ");
       size.textContent = `The scan is then ${inches} inches, or ${mm} mm. Compare this with the real piece of wood.`;
     } else size.textContent = "Enter a number from 10 to 50,000.";
-    const text = valid(dpi) ? disagreement({ dpi, metadata_dpi: stated, source: known ? scale.source : "entered" }) : "";
-    warning.replaceChildren(...(text ? [notice("attention", text)] : []));
+    const texts = valid(dpi) ? [disagreement({ dpi, metadata_dpi: stated, source: known ? scale.source : "entered" }), coarse(dpi)] : [];
+    warning.replaceChildren(...texts.filter(Boolean).map((text) => notice("attention", text)));
   }
 
   function save(dpi) {
