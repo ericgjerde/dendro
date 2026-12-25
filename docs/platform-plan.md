@@ -1,5 +1,7 @@
 # Dendro 0.3 modernization and research plan
 
+**This plan is history.** Version 0.4 carried out its stage 6 with [another method](network-engine.md) and added a [new ring detector](imaging-validation.md) and the [workbench](workbench.md). The [results](validation/network-1/README.md) show how far it reaches the goals below. Stage 7 is still open: nobody has yet tested the program with scans of dated house timbers.
+
 The [December assessment](codebase-assessment.md) sets the baseline. The product should return a defensible outer-ring year when the data support one, preserve competing dates when the evidence is ambiguous, and identify the next measurement that would help. Species identification, dating and a possible felling year are separate claims.
 
 ## December 2026 handoff

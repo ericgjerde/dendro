@@ -1,6 +1,6 @@
 # Ring detection on real wood
 
-**25 December 2026 | Dendro 0.3**
+**25 December 2026 | Dendro 0.4**
 
 On annotated images that were kept out of development, the new ring detector makes **28.7 errors per 100 rings**. The released detector makes 82.9 on the same images. An error is a missed ring or a false ring. Only 18 % of the held-out radii have no error at all, so **do not date from an unchecked ring count**. The detector now states how sure it is of each boundary and where a ring may be missing. With these values a person can check the weak places first.
 

@@ -1,6 +1,6 @@
 # Files of the ring detection study
 
-**25 December 2026 | Dendro 0.3**
+**25 December 2026 | Dendro 0.4**
 
 [Ring detection on real wood](../../imaging-validation.md) gives the results, the rules and the limits. This folder holds the files behind it.
 
