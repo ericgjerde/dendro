@@ -248,6 +248,7 @@ function checking({ bench }) {
   const { path, places, selection } = bench;
   const at = selection?.type === "mark" ? places.findIndex((place) => place.index === selection.index) : -1;
   if (!places.length) return badge("done", "No places left to check");
+  const onward = selection?.type === "mark" ? "Go to the next place" : "Go to the first place";
   const go = (action) => () => {
     action();
     bench.focusStrip();
@@ -263,7 +264,7 @@ function checking({ bench }) {
       "div",
       { class: "row" },
       at >= 0 && button("Looks right", go(() => bench.accept()), { kind: "primary", symbol: "check", key: "Enter" }),
-      button(at < 0 ? "Go to the first place" : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N" }),
+      button(at < 0 ? onward : "Skip", go(() => bench.next()), { kind: at < 0 && !needsNewSearch(path) ? "primary" : "", key: "N" }),
       at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N" }),
     ),
     whereRingsEnd(),
