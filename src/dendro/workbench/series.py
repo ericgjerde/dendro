@@ -6,11 +6,13 @@ import hashlib
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from itertools import pairwise
+from statistics import median
 from typing import Any
 
 import numpy as np
 
-from ..imaging.session import MM_PER_INCH, Ring, ring_widths, rings_along_path
+from ..imaging.session import MM_PER_INCH, Ring, path_length_px, ring_widths, rings_along_path
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +119,22 @@ def unmeasured_outside(path: Mapping[str, Any]) -> int | None:
     # With a mark on its other side, a gap with a known number is part of the series.
     beyond = [gap["rings"] for gap in outer if gap["end_px"] > marks[-1]]
     return max(counted, 1 + sum(rings - 1 for rings in beyond)) if beyond else counted
+
+
+def unmarked_wood_px(path: Mapping[str, Any]) -> float | None:
+    """Length of the path outside the last mark, when it can be one more ring.
+
+    The program finds the edge between two rings. The outer edge of the last
+    ring lies under the bark, so this ring is easy to forget, and the date is
+    then one year too early.
+    """
+    marks = [mark["position_px"] for mark in path["boundaries"][-11:]]
+    if len(marks) < 2 or path["edge"]["outer_edge"] not in ("bark", "waney"):
+        return None
+    if unmeasured_outside(path) != 0:
+        return None
+    rest = path_length_px(path["points"]) - marks[-1]
+    return rest if rest > max(3.0, 0.3 * median(outer - inner for inner, outer in pairwise(marks))) else None
 
 
 def sapwood_rings(path: Mapping[str, Any], series: Series) -> int | None:

@@ -184,8 +184,9 @@ function places(context, item) {
 }
 
 /** What the comparison means for the date. */
-function countText({ ring_count: count }, comparisons) {
+function countText({ ring_count: count, ring_count_note: note }, comparisons) {
   if (count === "verified") return "The ring count of this sample is confirmed on two paths.";
+  if (note) return `The ring count of this sample is not confirmed. ${note}`;
   if (count === "automatic") return "The ring count of this sample is not confirmed yet, because nobody checked every ring of these paths.";
   if (comparisons.every((item) => item.status === "agree")) return "The ring count is not confirmed for the last rings, because only one path reaches them.";
   return "The ring count of this sample is not confirmed yet.";

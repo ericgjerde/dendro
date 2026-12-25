@@ -7,19 +7,24 @@ give one answer. Only the table of shifts for the chart is computed here.
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import combinations
 from typing import Any
 
 import numpy as np
 
 from ..dating import CombinedRadii, RadiusComparison, combine_radii
 from ..dating.series import MIN_RINGS, standardize_widths
-from .series import Series, is_reviewed, sample_series
+from ..imaging.session import point_on_path
+from .series import Series, is_reviewed, mm_per_px, sample_series
 
 RING_COUNTS = ("automatic", "reviewed", "verified")  # From the least to the most certain.
 SHIFTS_SHOWN = 10
+# A ring can be absent on one side of a trunk only. Paths that end nearer to each other than this can both
+# miss it. The archive does not record how far such places extend, so the limit is a judgment.
+SAME_PLACE_MM = 20.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,10 +58,16 @@ class Combination:
     older_rings: int  # Rings before ring 1 of the reference.
     newer_rings: int  # Rings after its last ring.
     comparisons: tuple[RadiusComparison, ...]
+    ends_apart_mm: float  # Largest distance between the ends of the paths that show the last ring.
+    same_place: bool  # Only for this reason, the paths do not confirm the ring count.
 
     @property
     def used(self) -> list[Member]:
         return [member for member in self.members if member.used]
+
+    @property
+    def at_the_last_ring(self) -> list[Member]:
+        return _latest(self.members)
 
     @property
     def reference(self) -> Member:
@@ -119,16 +130,32 @@ def combine(session: Mapping[str, Any], without: Collection[str] = ()) -> Combin
             members.append(Member(item, result.status, result.offset, places))
         else:
             members.append(Member(item, "off" if item.key in without else problems[item.key] or "gap"))
-    reviewed = {path["id"] for path in session["paths"] if is_reviewed(path)}
-    checked = all(member.series.path_id in reviewed for member in members if member.used)
+    paths = {path["id"]: path for path in session["paths"]}
+    ends = [
+        point_on_path(paths[member.series.path_id]["points"], member.series.rings[-1].outer_px)
+        for member in _latest(members)
+    ]
+    apart = max((math.dist(*pair) for pair in combinations(ends, 2)), default=0.0) * mm_per_px(session)
+    checked = all(is_reviewed(paths[member.series.path_id]) for member in members if member.used)
+    ring_count = found.ring_count if checked else "automatic"
+    same_place = ring_count == "verified" and apart < SAME_PLACE_MM
     return Combination(
         members=tuple(members),
         widths=found.widths,
-        ring_count=found.ring_count if checked else "automatic",
+        ring_count="reviewed" if same_place else ring_count,
         older_rings=found.older_rings,
         newer_rings=found.newer_rings,
         comparisons=tuple(found.comparisons),
+        ends_apart_mm=apart,
+        same_place=same_place,
     )
+
+
+def _latest(members: Iterable[Member]) -> list[Member]:
+    """The members that show the last ring of all."""
+    used = [member for member in members if member.used]
+    last = max(member.offset for member in used)
+    return [member for member in used if member.offset == last]
 
 
 def measured_rings(widths: np.ndarray) -> int:

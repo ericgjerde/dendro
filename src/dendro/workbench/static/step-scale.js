@@ -95,7 +95,7 @@ function enteredScale({ store }) {
   if (!stated) {
     source = notice(
       "attention",
-      "This file does not state its DPI. Enter the value that was set in the scanner program, or measure a known distance below.",
+      "This file gives no DPI value that the program can use. Enter the value that was set in the scanner program, or measure a known distance below.",
     );
   } else if (SUSPECT.includes(Math.round(stated))) {
     source = notice(

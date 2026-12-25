@@ -11,7 +11,7 @@ dendro workbench walpole-house   # another project folder
 
 The program creates the folder when it does not exist. The browser opens by itself. If it does not, open the address that the terminal prints. This address holds a key for the present run, so copy all of it.
 
-To stop, press Ctrl+C in the terminal or use **Stop the workbench** at the end of the project page.
+To stop, press Ctrl+C in the terminal or use **Stop the workbench** at the end of the project page. A calculation that still runs then ends without a result.
 
 | Option | Meaning |
 | --- | --- |
@@ -44,10 +44,10 @@ Set the place and the possible years under **Project settings**. New projects st
 
 Each sample has seven steps. You can go back to a step at any time.
 
-1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%.
-2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish, then confirm the two ends. You can drag points, add points between them and delete them. Draw a second path, because two paths with the same ring count are the best protection against a missed ring.
+1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%. A file with different values across and down starts without a scale.
+2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish, then confirm the two ends. You can drag points, add points between them and delete them. Draw a second path, because two paths with the same ring count are the best protection against a missed ring. Let it end far from the first one, at least 20 mm.
 3. **Rings.** **Find the rings** places a mark at the outer edge of each ring and says how many wrong or missed marks to expect. Then [check the marks](#check-the-marks). If the rings look as if the two ends of the path are swapped, the program asks you to look at them again.
-4. **Outer edge.** Record what is at the bark end, whether the last ring is complete, and whether rings lie outside the last mark. These answers decide what the date means.
+4. **Outer edge.** Record what is at the bark end, whether the last ring is complete, and whether rings lie outside the last mark. These answers decide what the date means. If there is wood between the last mark and the end of the path, say whether it is one more ring or bark. Until then, the page names no cutting date.
 5. **Compare.** With two or more paths, this step shows their ring widths on one chart and says whether they have the same ring count. If not, it names the rings where one path has a ring more, or the path that ends earlier.
 6. **Date.** Choose the kind of wood if you know it: a species, a group such as oak, or only softwood or hardwood. The program compares the widths with all reference sites together. It dates the average of all paths that fit together, because random differences cancel out in the average. The verdict comes first, then the evidence.
 7. **Report.** Creates one HTML file that you can print, and files for other programs.
@@ -105,13 +105,17 @@ Brightness and contrast change only the picture. The measurement uses the origin
 
 The date belongs to the last ring on the sample. It is a cutting date only when you confirmed the bark edge. In every other case the page and the report say "not cut before". A waney edge, the rounded outer surface without bark, gives a "not cut before" date that is probably close to the cutting year.
 
+Three kinds of rings outside the last dated one count for the cutting year: rings that you counted without measuring them, rings in a gap with a known number, and a last ring that is not complete. If two paths disagree whether the last ring is complete, the page says so and gives the wider statement.
+
 **The exact year needs a safe ring count.** The page fills in how well the count is known. You can change the answer.
 
 | Ring count | When |
 | --- | --- |
-| Confirmed on two paths | All used paths are reviewed and have the same count, and two of them reach the last ring. |
+| Confirmed on two paths | All used paths are reviewed and have the same count. Two of them reach the last ring, and there they are at least 20 mm apart. |
 | Reviewed once | All used paths are reviewed. |
 | Automatic, not reviewed | The review of a path is not finished. The program then allows for 2 to 42 errors in 100 rings and almost never gives an exact year. |
+
+The distance matters because a ring can fail to grow on one side of a trunk. Two paths on that side then give the same wrong count. If the paths are on two cores from different sides of the tree, choose "Confirmed on two paths" yourself.
 
 If a ring is probably missing or counted twice, the page names the place. Click on it to see these rings on the strip. If a year outside your possible years fits better, the page says so and offers to search there.
 
@@ -148,9 +152,9 @@ Five timbers took 2.5 seconds in a test, and 30 timbers took about one minute. Y
 | `measurements/<sample>-ring-numbers.rwl` | Tucson file of an undated sample. Ring 1 has the year 1. |
 | `measurements/<sample>.session.json` | All measurements and settings |
 
-These files do not change when you correct the sample later. Create them again after a correction.
+These files do not change when you correct the sample later. Create them again after a correction. New files replace the old ones, and a Tucson file or an average that no longer applies is removed.
 
-The Tucson format has no sign for a ring without a width. A series with a gap is therefore written as two series with the correct years.
+The Tucson format has no sign for a ring without a width. A series with a gap is therefore written as two series with the correct years. A series name has eight characters in this format. The first five stand for the sample, such as NOBE1 for "north-beam-1", and the others for the path. Look at the names before you join the files of several samples.
 
 ## Limits
 
@@ -165,7 +169,7 @@ The Tucson format has no sign for a ring without a width. A series with a gap is
   | One edge missed, 2 rings from the bark | 0% | 27% | 51% | 22% |
 
   When it names a range of rings, the range is about 10 rings long. It held the missed edge in 91% of these pairs at 30 rings from the bark, in 82% at 10 rings and in 47% at 2 rings.
-- **A ring that is absent on every path** leaves no trace in the comparison.
+- **A ring that is absent on every path** leaves no trace in the comparison. The limit of 20 mm between two paths is a judgment, because the archive does not record how far such places extend around a trunk.
 - **A gap with an unknown number of rings** splits a path into two series. The program dates the longest series and does not use the other side of the gap.
 - **Large scans need memory.** A scan of 20,000 × 8,000 pixels with 16-bit color used 3.0 GB while it opened and 4.0 GB while the rings were found. On an M1 Max, opening took 5 seconds and finding the rings 4 to 5 seconds.
 - **Browsers.** The pages were tested in Chromium and WebKit, the engines of Chrome and Safari. The printed report was tested in Chromium only.

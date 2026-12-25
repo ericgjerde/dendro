@@ -50,8 +50,8 @@ dendro workbench my-house
 The program finds most rings, and it makes mistakes. On spruce cores it made 26 errors per 100 rings, on hardwood 44 ([tests](imaging-validation.md)). Go along the whole strip and check every mark.
 
 - **Look at the last 15 rings twice, at the highest zoom.** An error near the bark moves the cutting year, and the match with the references cannot show it.
-- Measure a second path, on the other core or on another radius. The **Compare** step names the rings where the two differ.
-- Record what is at the outer end: bark, bark edge or cut surface. Note also whether the last ring is complete.
+- Measure a second path, on the other core or on another radius. On one piece of wood, let it end as far from the first as the wood allows. The **Compare** step names the rings where the two differ.
+- Record what is at the outer end: bark, bark edge or cut surface. Note also whether the last ring is complete. If there is wood outside your last mark, the page asks whether it is one more ring or bark.
 
 ## 6. Date all timbers together
 

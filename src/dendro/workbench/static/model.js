@@ -425,3 +425,17 @@ export function replacePoints(path, points) {
   if (result.moved || result.dropped) path.reviewed = path.last_rings_checked = false;
   return result;
 }
+
+/** Let the path end at its last mark, because the wood outside it is bark. The marks and the review stay. */
+export function endAtLastMark(path) {
+  const end = path.boundaries.at(-1).position_px;
+  const { x, y } = pointAt(path.points, end);
+  const inside = path.points.findIndex((_, index) => index > 0 && pathLength(path.points.slice(0, index + 1)) >= end);
+  path.points = [...path.points.slice(0, inside), [x, y]];
+  if (path.detection) {
+    path.detection.missed = (path.detection.missed ?? [])
+      .filter((item) => item.start_px < end)
+      .map((item) => ({ ...item, end_px: Math.min(item.end_px, end) }));
+  }
+  if (path.sapwood_px !== null) path.sapwood_px = Math.min(path.sapwood_px, end);
+}

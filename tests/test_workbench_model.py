@@ -200,6 +200,35 @@ result = { extended, longer, start, shorter, bent, changed, turned };
     assert result["turned"]["points"][0] == [1000, 100]
 
 
+def test_a_path_can_end_at_its_last_mark():
+    """The wood outside it is bark. The user checked every mark, so the review stays."""
+    found = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10}
+    missed = [{"start_px": start, "end_px": start + 20, "probability": 0.2} for start in (100, 590, 700)]
+    path = {
+        **new_path("a", "A", [[0, 100], [300, 100], [300, 500], [900, 500]]),
+        "boundaries": [{"position_px": value, "checked": True} for value in (50, 150.25, 420, 600.5)],
+        "sapwood_px": 650,
+        "reviewed": True,
+        "last_rings_checked": True,
+        "detection": {**found, "missed": missed},
+    }
+    other = {**path, "boundaries": path["boundaries"][:3], "gaps": [{"start_px": 160, "end_px": 170, "rings": 1}]}
+    corner = {**path, "boundaries": [*path["boundaries"][:3], {"position_px": 700}]}
+    paths = [session_with([item])["paths"][0] for item in (path, other, corner)]
+    cut = run("result = data.map((path) => (model.endAtLastMark(path), path));", paths)
+
+    assert cut[0]["points"] == [[0, 100], [300, 100], [300, 400.5]]
+    assert cut[1]["points"] == [[0, 100], [300, 100], [300, 220]]
+    assert cut[2]["points"] == [[0, 100], [300, 100], [300, 500]]
+    assert [item["end_px"] for item in cut[0]["detection"]["missed"]] == [120, 600.5]
+    assert [item["sapwood_px"] for item in cut] == [600.5, 420, 650]
+    for before, after in zip(paths, cut):
+        for key in before.keys() - {"points", "sapwood_px", "detection"}:
+            assert after[key] == before[key], key
+        saved = session_with([after])["paths"][0]
+        assert path_length_px(saved["points"]) == pytest.approx(saved["boundaries"][-1]["position_px"])
+
+
 def test_places_to_check_name_weak_edges_and_unusual_widths():
     marks = [{"position_px": 100 + 20 * index, "confidence": 0.9, "source": "detected"} for index in range(20)]
     marks[4]["confidence"] = 0.3

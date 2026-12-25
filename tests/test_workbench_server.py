@@ -919,7 +919,8 @@ def measure(client: Client, scan: Path, name: str, *rows, wood="TSCA", **values)
     session["sample"]["wood"] = wood
     session["scale"]["confirmed"] = True
     session["paths"] = [
-        path_on([[0, 50 + 40 * index], [2990, 50 + 40 * index]], positions_of(row), path_id="abc"[index], **values)
+        # Each path ends at its last mark, as after a look at the wood outside it.
+        path_on([[0, 20 + 210 * index], [positions_of(row)[-1], 20 + 210 * index]], positions_of(row), path_id="ab"[index], **values)
         for index, row in enumerate(rows)
     ]
     save(client, session, 1)
@@ -1065,7 +1066,8 @@ def test_the_ring_under_the_bark_counts_for_the_cutting_year(tmp_path, house):
         return rings, last_ring, dated["result"]["outer_ring_year"], dated["meaning"]["headline"]
 
     rings, (warning,), year, headline = result()
-    assert (rings, year, headline) == (129, 1786, "Cut between autumn 1786 and spring 1787")
+    # The bark is recorded, but the year of cutting would be wrong by one. So the page does not name it yet.
+    assert (rings, year, headline) == (129, 1786, "Not cut before 1786")
     assert "the date will be one year too early" in warning
     # The step Outer edge adds a mark at the end of the path.
     edge = {"position_px": path_length_px(line)}
@@ -1301,6 +1303,35 @@ def test_a_failed_calculation_is_reported_in_words(house, blank_scan, monkeypatc
     assert (job["state"], job["message"]) == ("failed", "The memory is full.")
     assert "RuntimeError" in capfd.readouterr().err  # The terminal shows where it failed.
     assert house.call("GET", "/api/jobs/unknown", status=404)
+
+
+def test_an_export_replaces_the_files_that_no_longer_hold(house, blank_scan):
+    """Old years next to new ring numbers would look valid. Files of other samples stay."""
+    tree = 0.6 * World(seed=1).tree(1787, 130)
+    name = measure(house, blank_scan, "Sill", tree, 1.1 * tree)
+    assert measure(house, blank_scan, "Sill average", pattern(40)) == "sill-average"
+    folder = house.folder / "measurements"
+
+    def files(sample, kind):
+        return {Path(item["file"]).name for item in house.call("POST", f"/api/samples/{sample}/export", {"kind": kind})["files"]}
+
+    def kept():
+        return {path.name for path in folder.iterdir()}
+
+    others = files("sill-average", "csv") | files("sill-average", "tucson")
+    assert others == {"sill-average-a.csv", "sill-average-ring-numbers.rwl"}
+    assert files(name, "tucson") == {"sill-ring-numbers.rwl"}
+    date(house, name)
+    assert files(name, "tucson") == {"sill.rwl"} and kept() == {"sill.rwl", *others}
+    assert files(name, "csv") == {"sill-a.csv", "sill-b.csv", "sill-average.csv"}
+
+    # A correction takes the years back, and without path B there is no average.
+    session = house.call("GET", f"/api/samples/{name}")["session"]
+    session["paths"] = session["paths"][:1]
+    del session["paths"][0]["boundaries"][60]
+    save(house, session, session["revision"])
+    assert files(name, "tucson") == {"sill-ring-numbers.rwl"} and files(name, "csv") == {"sill-a.csv"}
+    assert kept() == {"sill-ring-numbers.rwl", "sill-a.csv", "sill-b.csv", *others}
 
 
 def test_exports_without_rings_are_refused(client, sample):

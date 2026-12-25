@@ -16,6 +16,7 @@ from .compare import Combination
 from .errors import WorkbenchError
 from .series import Series
 
+CODE_LENGTH = 5
 _RUN_LETTERS = string.ascii_lowercase + string.digits
 
 
@@ -66,8 +67,7 @@ def widths_tucson(sample_id: str, series: Sequence[tuple[Series, int | None]]) -
     without a width, so such a ring ends one block and the next block continues
     with the correct year under its own name.
     """
-    blocks = []
-    code = re.sub(r"[^A-Z0-9]", "", sample_id.upper())[:5] or "SAMPLE"
+    blocks, code = [], series_code(sample_id)
     for item, last_year in series:
         first_year = 1 if last_year is None else last_year - len(item.rings) + 1
         runs = _complete_runs(item.widths_mm)
@@ -79,6 +79,22 @@ def widths_tucson(sample_id: str, series: Sequence[tuple[Series, int | None]]) -
             name = f"{code}{item.path_id.upper()}{part}{run}"
             blocks.append(widths_to_tucson(widths, name, first_year + start + len(widths) - 1))
     return "\n".join(blocks) + "\n"
+
+
+def series_code(sample_id: str) -> str:
+    """Five characters for a sample, because a series name in Tucson format has only eight.
+
+    The number at the end stays, and the words share the rest: "north-beam-1" and "north-beam-2" become
+    NOBE1 and NOBE2. So the samples of a house keep different names when somebody joins their files.
+    """
+    words = re.findall(r"[A-Z]+|[0-9]+", sample_id.upper())
+    number = words.pop()[-CODE_LENGTH:] if words and words[-1].isdigit() else ""
+    shares = [0] * len(words)
+    for _ in range(CODE_LENGTH - len(number)):
+        free = [index for index, word in enumerate(words) if shares[index] < len(word)]
+        if free:
+            shares[min(free, key=lambda index: shares[index])] += 1
+    return "".join(word[:share] for word, share in zip(words, shares)) + number or "WOOD"
 
 
 def _complete_runs(widths: np.ndarray) -> list[tuple[int, np.ndarray]]:

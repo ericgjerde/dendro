@@ -9,11 +9,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .series import Series, sapwood_rings, unmeasured_outside
+from .series import Series, sapwood_rings, unmarked_wood_px, unmeasured_outside
 
 BUILDING_NOTE = (
     "A cutting date is not a building date. "
     "Builders often used fresh timber, but they also stored and reused it."
+)
+
+OPEN_END = (
+    "There is wood between the last mark and the end of the path, and it can be one more ring. "
+    "Until this is clear, the date is not a cutting date."
 )
 
 
@@ -59,7 +64,8 @@ def outer_ring_meaning(
                 f"{_rings(unmeasured).capitalize()} outside the last measured ring {_are(unmeasured)} counted."
             )
     count_known = series.is_outermost and unmeasured is not None
-    cutting = edge["outer_edge"] == "bark" and count_known
+    # Wood between the last mark and the bark can be one more ring.
+    cutting = edge["outer_edge"] == "bark" and count_known and unmarked_wood_px(path) is None
     sapwood = sapwood_rings(path, series)
     if sapwood and not cutting:
         reasons.append(
@@ -97,21 +103,34 @@ def common_edge_meaning(
 
     ``ends`` holds each series with its last ring, counted from one common ring,
     and ``year`` is the year of that ring. The path that shows the latest ring
-    decides, also when this ring has no width. At the same ring, a path with
-    bark goes before the others.
+    decides, also when this ring has no width. At the same ring, a path with a
+    cutting date goes before the others, and then one that shows whether the
+    last ring is complete. If two paths disagree about that, it is not known.
     """
     paths = {path["id"]: path for path in session["paths"]}
     order = ("unknown", "none", "waney", "bark")
-    found = []
+    found, says = [], {}
     for series, end in ends:
         path = paths[series.path_id]
         edge = path["edge"]["outer_edge"] if series.is_outermost else "unknown"
         # Rings that nobody can count are at least one.
         uncounted = series.is_outermost and unmeasured_outside(path) is None
         meaning = outer_ring_meaning(path, series, None if year is None else year + end, status)
-        rank = (end + meaning["beyond"] + uncounted, order.index(edge), end)
+        cutting, complete = meaning["kind"] == "cutting_date", path["edge"]["last_ring_complete"]
+        rank = (end + meaning["beyond"] + uncounted, cutting, order.index(edge), complete != "unknown", end)
         found.append((rank, series, meaning, edge in ("bark", "waney") and not uncounted))
-    (last, *_), chosen, meaning, _ = max(found, key=lambda item: item[0])
+        if cutting:
+            says.setdefault((rank[0], complete), series.name)
+    ((last, cutting, *_), chosen, meaning, _) = max(found, key=lambda item: item[0])
+    if cutting and (last, "yes") in says and (last, "no") in says:
+        path = paths[chosen.path_id]
+        path = {**path, "edge": {**path["edge"], "last_ring_complete": "unknown"}}
+        end = next(end for series, end in ends if series is chosen)
+        meaning = outer_ring_meaning(path, chosen, None if year is None else year + end, status)
+        meaning["reasons"].append(
+            f"On path {says[last, 'yes']} the last ring is recorded as complete, and on path {says[last, 'no']} as not "
+            "complete. Look at this ring on both paths."
+        )
     for (end, *_), series, _, at_the_surface in found:
         if at_the_surface and end < last:
             meaning["reasons"].append(
@@ -143,6 +162,8 @@ def _dated(edge: Mapping[str, Any], cutting: bool, count_known: bool, last: int)
     headline = f"Not cut before {last}"
     if not count_known:
         return headline, f"The tree was cut in {last} or later. This sample cannot say how much later."
+    if edge["outer_edge"] == "bark":
+        return headline, f"The tree was cut in {last} or later. {OPEN_END}"
     if edge["outer_edge"] == "waney":
         return headline, (
             f"The tree was cut in {last} or later. The rounded outer surface is there, so few or no rings are "
@@ -171,6 +192,8 @@ def _undated(edge: Mapping[str, Any], cutting: bool, count_known: bool) -> tuple
             headline,
             "The tree was cut in the year of the last dated ring or later. This sample cannot say how much later.",
         )
+    if outer_edge == "bark":
+        return headline, f"The bark edge is confirmed. {OPEN_END}"
     if outer_edge == "waney":
         return headline, (
             "The bark is gone, but the rounded outer surface of the tree is there. The tree was cut in the year of "

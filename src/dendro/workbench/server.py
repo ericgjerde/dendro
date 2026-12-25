@@ -637,6 +637,8 @@ class Workbench:
             if rings and len(rings.used) > 1:
                 last = dating["result"]["outer_ring_year"] if years and not dating["news"] else None
                 files["average"] = combined_csv(rings, last)
+            else:
+                (folder / f"{sample_id}-average.csv").unlink(missing_ok=True)
             return {
                 "files": [
                     self._write(folder / f"{sample_id}-{name}.csv", text.encode())
@@ -649,6 +651,9 @@ class Workbench:
                 "": [(item, years[item.key]) for item in series if item.key in years],
                 "-ring-numbers": [(item, None) for item in series if item.key not in years],
             }
+            for suffix, group in groups.items():
+                if not group:  # The older file shows years that no longer hold, or a sample without its years.
+                    (folder / f"{sample_id}{suffix}.rwl").unlink(missing_ok=True)
             return {
                 "files": [
                     self._write(

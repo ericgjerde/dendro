@@ -21,7 +21,7 @@ from dendro.reference.tucson_parser import parse_rwl_file
 from dendro.workbench import scans
 from dendro.workbench.compare import combine
 from dendro.workbench.errors import NotFound, ScanUnavailable, WorkbenchError
-from dendro.workbench.exports import combined_csv, widths_csv, widths_tucson
+from dendro.workbench.exports import combined_csv, series_code, widths_csv, widths_tucson
 from dendro.workbench.jobs import Jobs
 from dendro.workbench.meaning import outer_ring_meaning
 from dendro.workbench.scans import DETECTION, OpenScan, ScanCache, find_rings
@@ -181,6 +181,27 @@ def test_an_undated_sample_has_no_year(complete, words):
     assert result["year"] is None and words in result["text"]
 
 
+@pytest.mark.parametrize(
+    ("edge", "end", "kind"),
+    [
+        ("bark", 40, "cutting_date"),
+        ("bark", 42.9, "cutting_date"),  # The user did not hit the last mark exactly with the end of the path.
+        ("bark", 46, "not_before"),
+        ("waney", 46, "not_before"),
+    ],
+)
+def test_wood_between_the_last_mark_and_the_bark_leaves_the_cutting_year_open(edge, end, kind):
+    """It can be the last ring. The program must not name a cutting year that a forgotten mark would change."""
+    dated = meaning({"outer_edge": edge, "last_ring_complete": "yes"}, end=end)
+    later = meaning({"outer_edge": edge, "last_ring_complete": "yes"}, end=end, year=None, status="undated")
+    assert dated["kind"] == later["kind"] == kind
+    assert dated["headline"].startswith("Cut between" if kind == "cutting_date" else "Not cut before 1787")
+    if kind == "not_before":
+        assert "“not before”" in later["headline"]
+    for text in (dated["text"], later["text"]):
+        assert ("it can be one more ring" in text) == (edge == "bark" and kind == "not_before")
+
+
 def test_a_part_inside_an_unknown_gap_never_gives_a_cutting_date():
     session = session_with(
         path_with(
@@ -248,6 +269,20 @@ def test_tucson_keeps_the_years_on_both_sides_of_a_gap(tmp_path):
     assert [(block.start_year, block.end_year) for block in blocks] == [(1748, 1767), (1769, 1787)]
     values = np.concatenate([np.asarray(block.values, dtype=float) for block in blocks])
     np.testing.assert_allclose(values / values.mean(), np.delete(widths, 20) / np.delete(widths, 20).mean(), rtol=0.01)
+
+
+@pytest.mark.parametrize(
+    ("samples", "codes"),
+    [
+        (("north-beam-1", "north-beam-2", "north-beam-12"), ("NOBE1", "NOBE2", "NOB12")),
+        (("north-sill", "north-post", "sill"), ("NORSI", "NORPO", "SILL")),
+        (("joist12", "joist-7", "2nd-floor-joist"), ("JOI12", "JOIS7", "2NDFJ")),
+        (("scan-20240101", "7", "a"), ("40101", "7", "A")),
+    ],
+)
+def test_samples_keep_different_names_in_a_file_of_many(samples, codes):
+    """A series name has eight characters in Tucson format, and three of them are for the path."""
+    assert tuple(series_code(name) for name in samples) == codes
 
 
 def test_the_average_of_the_paths_has_its_own_file(tmp_path):
@@ -340,7 +375,7 @@ def test_rings_that_contradict_the_direction_are_an_open_point():
 )
 def test_wood_outside_the_last_mark_is_an_open_point(values, found):
     """The ring under the bark is easy to forget, and the date is then one year too early."""
-    session = session_with(path_with([1850, 1860, 1870, 1880], **values))
+    session = session_with(path_with([1850, 1860, 1870, 1880], end=1900, **values))
     points = [item for item in open_points(session) if item.get("last_ring")]
     assert len(points) == found
     if found:
@@ -348,7 +383,7 @@ def test_wood_outside_the_last_mark_is_an_open_point(values, found):
 
 
 def test_a_mark_at_the_end_of_the_path_leaves_no_open_point():
-    session = session_with(path_with([1880, 1890, 1899], edge={"outer_edge": "bark"}))
+    session = session_with(path_with([1880, 1890, 1899], end=1900, edge={"outer_edge": "bark"}))
     assert not [item for item in open_points(session) if item.get("last_ring")]
 
 

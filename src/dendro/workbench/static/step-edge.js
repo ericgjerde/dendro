@@ -1,6 +1,6 @@
 // Step 4: what lies at the outer end. This decides what a date can say.
 
-import { pathLength } from "./model.js";
+import { MIN_PATH_LENGTH, pathLength } from "./model.js";
 import { pathPicker } from "./step-rings.js";
 import { button, check, choices, h, live, notice, numberField } from "./ui.js";
 
@@ -124,7 +124,12 @@ function lastRing(context) {
   return notice(
     "attention",
     h("p", {}, text),
-    button("Add a mark at the end of the path", () => bench.addMark(pathLength(bench.path.points)), { symbol: "plus" }),
+    h(
+      "div",
+      { class: "row" },
+      button("Add a mark at the end of the path", () => bench.addMark(pathLength(bench.path.points)), { symbol: "plus" }),
+      bench.path.boundaries.at(-1).position_px >= MIN_PATH_LENGTH && button("End the path at the last mark", () => bench.endAtLastMark()),
+    ),
   );
 }
 

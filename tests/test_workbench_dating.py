@@ -157,6 +157,40 @@ def test_the_ring_count_is_confirmed_only_when_two_reviewed_paths_agree(tree):
     assert count(path_with(first), path_with(positions_of(pattern(100, 9)), path_id="b", reviewed=False)) == "reviewed"
 
 
+def test_two_paths_on_one_place_do_not_confirm_the_ring_count(tree):
+    """A ring that did not grow on one side of the trunk is absent on both, and both give the same wrong count."""
+    rows = [positions_of(measured(tree, seed)) for seed in (1, 2, 3)]
+    inner = positions_of(measured(tree[:-4], 3))
+
+    def confirmed(*others):
+        paths = [path_with(marks, path_id="bcd"[index], row=row) for index, (marks, row) in enumerate(others)]
+        session = session_with(path_with(rows[0], row=100), *paths)
+        found = describe_combination(session, combine(session))
+        # The comparison itself stays as it is.
+        assert {item["role"] for item in found["series"]} == {"reference", "agree"}
+        assert bool(found["ring_count_note"]) == (found["ring_count"] == "reviewed")
+        return found["ring_count"], found["ring_count_note"]
+
+    count, note = confirmed((rows[1], 180))
+    assert count == "reviewed" and note.startswith("Paths A and B show the same rings, but they end only 8 mm apart. A ")
+    assert confirmed((rows[1], 299))[0] == "reviewed" and confirmed((rows[1], 301))[0] == "verified"
+    # Two of three paths are enough, but both must show the last ring.
+    assert confirmed((rows[1], 180), (rows[2], 600))[0] == "verified"
+    count, note = confirmed((rows[1], 180), (inner, 600))
+    assert count == "reviewed" and "Paths A and B" in note
+    count, note = confirmed((rows[1], 180), (rows[2], 60))
+    assert count == "reviewed" and "Paths A, B and C" in note and "end only 12 mm apart" in note and "absent on all" in note
+
+
+def test_the_distance_counts_at_the_last_ring_and_not_at_the_ends_of_the_lines(tree):
+    """Both paths start at the pith. The lines go on into the bark and end far from each other."""
+    marks = positions_of(measured(tree, 1)), positions_of(measured(tree, 2))
+    last = max(row[-1] for row in marks)
+    fork = [[[0, 100], [last, 100], [last + 1, 900]], [[0, 100], [last + 1, 101]]]
+    paths = [path_with(row, path_id="ab"[index], points=fork[index]) for index, row in enumerate(marks)]
+    assert combine(session_with(*paths)).ring_count == "reviewed"
+
+
 # --------------------------------------------------------------------------
 # The comparison of the paths
 
@@ -233,6 +267,50 @@ def test_the_path_that_shows_the_latest_ring_decides(tree, first, second, headli
     meaning = common_edge_meaning(session, ends, 1787, "recommended")
     assert len(ends) == 2 and meaning["headline"] == headline
     assert [text for text in meaning["reasons"] if "reaches the outer edge" in text] == ([note] if note else [])
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "headline", "disagree"),
+    [
+        ("yes", "yes", "Cut between autumn 1787 and spring 1788", False),
+        # What was recorded on one path is enough, whichever comes first.
+        ("yes", "unknown", "Cut between autumn 1787 and spring 1788", False),
+        ("unknown", "yes", "Cut between autumn 1787 and spring 1788", False),
+        ("unknown", "no", "Cut during the growing season of 1787", False),
+        ("no", "unknown", "Cut during the growing season of 1787", False),
+        ("yes", "no", "Cut in 1787 or in the winter after it", True),
+        ("no", "yes", "Cut in 1787 or in the winter after it", True),
+    ],
+)
+def test_two_paths_with_the_same_last_ring_must_agree_whether_it_is_complete(tree, first, second, headline, disagree):
+    session = session_with(
+        *(
+            path_with(positions_of(measured(tree, seed)), path_id=name, edge={"outer_edge": "bark", "last_ring_complete": says})
+            for seed, name, says in ((1, "a", first), (2, "b", second))
+        )
+    )
+    ends = [(item.series, item.offset) for item in combine(session).used]
+    # The common ring is the last ring of the longer series. An unfinished ring is not part of a series.
+    year = 1787 - max(end for _, end in ends) - ("yes" not in (first, second) and "unknown" not in (first, second))
+    meaning = common_edge_meaning(session, ends, year, "recommended")
+    assert (meaning["headline"], meaning["year"], meaning["kind"]) == (headline, 1787, "cutting_date")
+    complete, growing = ("A", "B") if first == "yes" else ("B", "A")
+    note = f"On path {complete} the last ring is recorded as complete, and on path {growing} as not complete. Look at this ring on both paths."
+    assert (note in meaning["reasons"]) == disagree
+    assert not [text for text in meaning["reasons"] if "reaches the outer edge too" in text]
+
+
+def test_a_path_whose_last_ring_is_clear_goes_before_one_with_unmarked_wood(tree):
+    edge = {"outer_edge": "bark", "last_ring_complete": "yes"}
+    rows = [positions_of(measured(tree, seed)) for seed in (1, 2)]
+    open_end = path_with(rows[0], edge=edge, end=rows[0][-1] + 30)
+    for paths, headline in (
+        ([open_end], "Not cut before 1787"),
+        ([open_end, path_with(rows[1], path_id="b", edge=edge)], "Cut between autumn 1787 and spring 1788"),
+    ):
+        session = session_with(*paths)
+        ends = [(item.series, item.offset) for item in combine(session).used]
+        assert common_edge_meaning(session, ends, 1787, "recommended")["headline"] == headline
 
 
 # --------------------------------------------------------------------------

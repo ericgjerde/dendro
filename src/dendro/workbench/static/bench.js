@@ -317,6 +317,10 @@ export class Bench extends EventTarget {
     });
   }
 
+  endAtLastMark() {
+    this.edit("Removed the bark outside the last mark", model.endAtLastMark);
+  }
+
   finishPath() {
     const points = this.scanView.draft;
     if (points.length < 2 || model.pathLength(points) < model.MIN_PATH_LENGTH) {

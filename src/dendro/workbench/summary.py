@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from itertools import pairwise
-from statistics import median
 from typing import Any
 
 from ..dating import RadiusComparison
 from ..dating.report import describe_radii
-from ..imaging.session import path_length_px
-from .compare import Combination, combine, measured_rings, path_title, shift_table
+from .compare import SAME_PLACE_MM, Combination, combine, measured_rings, path_title, shift_table
 from .dating import page_words
 from .meaning import common_edge_meaning, outer_ring_meaning
-from .results import view_dating
+from .results import listed, view_dating
 from .series import (
     Series,
     count_kinds,
@@ -22,6 +19,7 @@ from .series import (
     mm_per_px,
     path_series,
     sapwood_rings,
+    unmarked_wood_px,
     unmeasured_outside,
 )
 
@@ -99,9 +97,23 @@ def describe_combination(
         ],
         "rings": len(combination.widths),
         "ring_count": combination.ring_count,
+        "ring_count_note": _same_place(combination),
         "problem": problems[combination.problem],
         "meaning": common_edge_meaning(session, [(item.series, item.offset) for item in combination.used]),
     }
+
+
+def _same_place(combination: Combination) -> str:
+    """Why paths with the same rings do not confirm the ring count, or an empty text."""
+    if not combination.same_place:
+        return ""
+    names = [item.series.name for item in combination.at_the_last_ring]
+    return (
+        f"Paths {listed(names)} show the same rings, but they end only {combination.ends_apart_mm:.0f} mm apart. "
+        f"A ring that did not grow at this place is absent on {'both' if len(names) == 2 else 'all of them'}. "
+        f"Draw a path to another part of the outer edge, at least {SAME_PLACE_MM:.0f} mm away. If these are cores "
+        "from different sides of the tree, choose “Confirmed on two paths” in the step Date."
+    )
 
 
 def describe_comparisons(session: Mapping[str, Any], combination: Combination | None) -> list[dict[str, Any]]:
@@ -192,23 +204,6 @@ def expected_errors(path: Mapping[str, Any]) -> str:
     return f"about {count} wrong or missed {'mark' if count == 1 else 'marks'}"
 
 
-def wood_outside_last_mark(session: Mapping[str, Any], path: Mapping[str, Any]) -> float | None:
-    """Width in mm of the wood between the last mark and the end of the path, when it can be a ring.
-
-    The program finds the edge between two rings. The outer edge of the last
-    ring lies under the bark, so this ring is easy to forget, and the date is
-    then one year too early.
-    """
-    scale, marks = mm_per_px(session), path["boundaries"]
-    if scale is None or len(marks) < 2 or path["edge"]["outer_edge"] not in ("bark", "waney"):
-        return None
-    if unmeasured_outside(path) != 0:
-        return None
-    rest = path_length_px(path["points"]) - marks[-1]["position_px"]
-    near = [outer["position_px"] - inner["position_px"] for inner, outer in pairwise(marks[-11:])]
-    return rest * scale if rest > max(3.0, 0.3 * median(near)) else None
-
-
 def open_points(
     session: Mapping[str, Any],
     combination: Combination | None,
@@ -277,11 +272,12 @@ def open_points(
             )
         if path["edge"]["outer_edge"] == "unknown":
             add("edge", f"Path {name}: the outer edge is not recorded.", path_id)
-        if (rest := wood_outside_last_mark(session, path)) is not None:
+        if scale["dpi"] and (rest := unmarked_wood_px(path)):
             add(
                 "edge",
-                f"Path {name}: there is {rest:.2f} mm of wood outside the last mark. If this is the last ring, "
-                "it is not counted yet, and the date will be one year too early.",
+                f"Path {name}: there is {rest * mm_per_px(session):.2f} mm of wood outside the last mark. If it is one "
+                "more ring, it is not counted yet, and the date will be one year too early. If it is bark, end the "
+                "path at the last mark.",
                 path_id,
                 last_ring=True,
             )

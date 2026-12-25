@@ -704,6 +704,17 @@ def path_length_px(points: Sequence[Sequence[float]]) -> float:
     return math.fsum(math.dist(first, second) for first, second in zip(points, points[1:]))
 
 
+def point_on_path(points: Sequence[Sequence[float]], distance_px: float) -> tuple[float, float]:
+    """The place on the scan at this distance from the first point."""
+    for (x, y), end in zip(points, points[1:]):
+        length = math.dist((x, y), end)
+        if distance_px < length:
+            share = distance_px / length
+            return x + share * (end[0] - x), y + share * (end[1] - y)
+        distance_px -= length
+    return points[-1][0], points[-1][1]
+
+
 def rings_along_path(path: Mapping[str, Any], mm_per_px: float) -> list[list[Ring]]:
     """Turn boundaries, gaps and absent marks into rings, innermost first.
 

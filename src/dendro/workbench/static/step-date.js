@@ -176,6 +176,7 @@ function form(context) {
       { class: "note" },
       values.ring_count ? `You changed this. Your measurements show: ${named(automatic)}.` : "This is filled in from your measurements. You can change it.",
     ),
+    rings?.ring_count_note && !values.ring_count && h("p", { class: "note" }, rings.ring_count_note),
   ];
 }
 
