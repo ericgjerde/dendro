@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from dendro.dating import NetworkModel, Timber, date_building
+from dendro.dating import NetworkModel, Timber, building, date_building
 from dendro.dating.report import building_to_dict
 from tests.dating_world import PLACE, World
 
@@ -106,6 +106,29 @@ def test_matching_timbers_without_references_get_no_calendar_date(world):
     assert all(item.status in ("undated", "candidate") for item in result.timbers)
     assert result.matches[0].offset in (30, -30)
     assert result.matches[0].probability > 0.99
+
+
+def test_a_group_from_an_unknown_region_gets_relative_dates_only(world, monkeypatch):
+    """Its timbers support each other, so each chance match with the references looks strong."""
+    elsewhere = World(seed=21)
+    ends = {"a": 1786, "b": 1788, "c": 1779, "d": 1786}
+    group = [
+        Timber(name, elsewhere.tree(year, 90, response=0.9), "TSCA", "verified")
+        for name, year in ends.items()
+    ]
+    model = NetworkModel(world.bank)
+    result = date_building(group, location=PLACE, model=model)
+    assert [item.status for item in result.timbers] == ["undated"] * 4
+    assert len(result.matches) == 6
+    for match in result.matches:
+        assert match.offset == ends[match.second] - ends[match.first]
+        assert match.probability > 0.99
+    # Without the prior for such groups, the best chance match gets more weight.
+    monkeypatch.setattr(building, "PRIOR_FOREIGN", 1e-12)
+    forced = date_building(group, location=PLACE, model=model)
+    assert max(item.placement_probability for item in forced.timbers) > 2 * max(
+        item.placement_probability for item in result.timbers
+    )
 
 
 @pytest.mark.parametrize("seed", range(4, 10))

@@ -7,7 +7,9 @@ its own can often be dated this way.
 
 The search places timbers one after another and keeps the best partial solutions
 (a beam search). Each timber may also stay unplaced, so a stray board does not
-force a wrong solution on the others.
+force a wrong solution on the others. A group that matches well within itself
+may also come from a place that the references do not describe. It then gets
+relative dates only.
 """
 
 from __future__ import annotations
@@ -42,6 +44,8 @@ SHARED_STAND = 0.92
 # Prior for the last ring of a timber near that of another one: (weight, years).
 # The remaining weight covers reused or much later timber.
 FELLING = ((0.45, 25), (0.35, 75))
+# Prior chance that timbers which match each other do not follow the references.
+PRIOR_FOREIGN = 0.5
 BEAM = 24
 SEEDS = 12
 # Placements this far below the best one (in log units) are not extended.
@@ -204,40 +208,40 @@ class _Placements:
             frontier = _promising(following, BEAM)
         return visited
 
-    def shift_groups(self, visited: dict[Key, float]) -> float:
-        """Try the best groups at every calendar position.
+    def shift_groups(self, visited: dict[Key, float]) -> dict[Key, float]:
+        """Try the best groups at every calendar position, and at none.
 
         Timbers can match each other well and the references badly. The search
         then sees only a few of the possible dates. This adds the best of the
-        others and returns the log weight of the rest.
+        others. For each group it returns the log odds of the dates that were
+        not visited, or of no date at all, against the date of the group.
         """
         count, stay = len(self.timbers), np.log(PRIOR_UNDATABLE)
-        seen, rest = set(), [-np.inf]
+        nowhere_prior = np.log(np.count_nonzero(self.allowed)) + np.log(PRIOR_FOREIGN / (1 - PRIOR_FOREIGN))
+        seen, left_open = set(), {}
         for key in sorted(visited, key=lambda key: (-visited[key], key)):
             relative = tuple((timber, last - key[0][1]) for timber, last in key)
             if len(key) < 2 or relative in seen:
                 continue
             seen.add(relative)
-            shifts, evidence = self._group_evidence(key)
+            shifts, evidence, nowhere = self._group_evidence(key)
             here = float(evidence[shifts == 0][0])
-            estimate = visited[key] + evidence - here
             unseen = np.ones(len(shifts), dtype=bool)
             for choice in np.argsort(-evidence, kind="stable")[:SEEDS]:
                 moved = tuple((timber, last + int(shifts[choice])) for timber, last in key)
                 visited[moved] = self.state(moved)[0] + (count - len(key)) * stay
             for choice, shift in enumerate(shifts):
                 unseen[choice] = tuple((timber, last + int(shift)) for timber, last in key) not in visited
-            if unseen.any():
-                rest.append(float(logsumexp(estimate[unseen])))
+            left_open[key] = float(logsumexp(np.append(evidence[unseen], nowhere + nowhere_prior))) - here
             if len(seen) == GROUPS:
                 break
-        return float(logsumexp(np.array(rest))) if len(rest) > 1 else -np.inf
+        return left_open
 
     def _group_evidence(self, key: Key):
         """Agreement of a group with the references for every shift that stays inside the search.
 
         The group moves as a whole, with the missing and extra rings that its
-        placement assumes.
+        placement assumes. The last value is for a place without references.
         """
         _, mean, covariance = self._states[()]
         years = mean.shape[1]
@@ -258,7 +262,7 @@ class _Placements:
                 total = slot.setdefault(int(item.species[species]), [0.0, 0.0])
                 total[0] += load**2 / (1 - load**2)
                 total[1] += load * item.signal[ring] / (1 - load**2)
-        evidence = np.zeros(len(shifts))
+        evidence, nowhere = np.zeros(len(shifts)), 0.0
         for year, slot in information.items():
             species = np.array(sorted(slot))
             precision = np.array([slot[s][0] for s in species])
@@ -274,9 +278,10 @@ class _Placements:
             blank = np.diag(1 / precision) + self.prior[np.ix_(species, species)]
             outside = -0.5 * (observed @ np.linalg.solve(blank, observed) + np.linalg.slogdet(blank)[1])
             evidence += np.where(inside, fit[np.clip(target, 0, years - 1)], outside)
-        return shifts, evidence
+            nowhere += float(outside)
+        return shifts, evidence, nowhere
 
-    def marginal(self, visited: dict[Key, float], unseen: float, timber: int):
+    def marginal(self, visited: dict[Key, float], left_open: dict[Key, float], timber: int):
         """Posterior over all calendar years for one timber, over all placements of the others."""
         others: dict[Key, float] = {}
         for key, weight in visited.items():
@@ -284,21 +289,26 @@ class _Placements:
             others[rest] = max(others.get(rest, -np.inf), weight)
         ranked = sorted(others, key=lambda key: (-others[key], key))[:MARGINAL]
         stay = np.log(PRIOR_UNDATABLE)
-        weights, curves = [], []
-        for rest in ranked:
-            weights.append(self.state(rest)[0] + (len(self.timbers) - 1 - len(rest)) * stay)
+
+        def curve(rest: Key) -> tuple[float, np.ndarray]:
+            weight = self.state(rest)[0] + (len(self.timbers) - 1 - len(rest)) * stay
             prior = with_outside(self.year_prior(rest), self.allowed) + np.log1p(-PRIOR_UNDATABLE)
-            curves.append(weights[-1] + self.view(rest, timber)[0] + prior)
-        blank = float(logsumexp(np.array(weights))) + stay
+            return weight, weight + self.view(rest, timber)[0] + prior
+
+        weights, curves = zip(*(curve(rest) for rest in ranked), strict=True)
         joint = np.array(curves)
-        total = np.logaddexp(np.logaddexp(float(logsumexp(joint)), blank), unseen)
+        # No date: this timber matches nothing, or its group has another date or none.
+        no_date = [weight + stay for weight in weights]
+        for key, odds in left_open.items():
+            last = dict(key).get(timber)
+            if last is not None:
+                rest = tuple(place for place in key if place[0] != timber)
+                no_date.append(float(curve(rest)[1][last]) + odds)
+        undated = float(logsumexp(np.array(no_date)))
+        total = np.logaddexp(float(logsumexp(joint)), undated)
         posterior = np.exp(logsumexp(joint, axis=0) - total)
         top = int(np.where(self.allowed, posterior, 0.0).argmax())
-        return (
-            posterior,
-            float(np.exp(np.logaddexp(blank, unseen) - total)),
-            ranked[int(joint[:, top].argmax())],
-        )
+        return posterior, float(np.exp(undated - total)), ranked[int(joint[:, top].argmax())]
 
 
 def _promising(scores: dict[Key, float], count: int) -> list[Key]:
@@ -384,17 +394,19 @@ def date_building(
     placements._views = {((), order.index(i)): view for ((), i), view in alone._views.items()}
 
     visited = placements.search()
-    unseen = placements.shift_groups(visited)
+    left_open = placements.shift_groups(visited)
     results: dict[int, SeriesDating] = {}
     for rank, position in enumerate(order):
         index = usable[position]
         results[index] = _timber_result(
-            placements, visited, unseen, rank, timbers[index], codes, model, place
+            placements, visited, left_open, rank, timbers[index], codes, model, place
         )
     for index, problem in problems.items():
         results[index] = _unusable(timbers[index], problem, allowed, place, bank)
     building = BuildingDating([results[index] for index in range(len(timbers))])
-    building.matches = _matches(placements, visited, unseen, [names[usable[position]] for position in order])
+    building.matches = _matches(
+        placements, visited, left_open, [names[usable[position]] for position in order]
+    )
     _add_support(building)
     return building
 
@@ -429,8 +441,8 @@ def _species_choice(species, bank: ReferenceBank, place) -> tuple[list[str], np.
     return codes, weights
 
 
-def _timber_result(placements, visited, unseen, rank, timber, codes, model, place) -> SeriesDating:
-    posterior, undatable, others = placements.marginal(visited, unseen, rank)
+def _timber_result(placements, visited, left_open, rank, timber, codes, model, place) -> SeriesDating:
+    posterior, undatable, others = placements.marginal(visited, left_open, rank)
     item = placements.timbers[rank]
     chosen = tuple(codes[i] for i in item.species)
     evidence = placements.view(others, rank)[0]
@@ -478,11 +490,12 @@ def _timber_result(placements, visited, unseen, rank, timber, codes, model, plac
     return result
 
 
-def _matches(placements, visited, unseen, names) -> list[TimberMatch]:
+def _matches(placements, visited, left_open, names) -> list[TimberMatch]:
     """Relative dates between timbers. They hold even when the calendar date is open."""
-    keys = list(visited)
-    weights = np.array([visited[key] for key in keys])
-    weights = np.exp(weights - np.logaddexp(float(logsumexp(weights)), unseen))
+    # A group keeps its relative dates at every calendar position and at none.
+    keys = [*visited, *left_open]
+    weights = np.array([*visited.values(), *(visited[key] + odds for key, odds in left_open.items())])
+    weights = np.exp(weights - float(logsumexp(weights)))
     offsets: dict[tuple[int, int], dict[int, float]] = {}
     for key, weight in zip(keys, weights, strict=True):
         for index, (first, last) in enumerate(key):
@@ -493,10 +506,10 @@ def _matches(placements, visited, unseen, names) -> list[TimberMatch]:
     for first, second in combinations(range(len(placements.timbers)), 2):
         pair = offsets.get((first, second), {})
         # Wood from elsewhere can match each other and no reference, so compare such pairs directly.
-        left_open = 1 - sum(pair.values())
-        if left_open > 0.01:
+        unsure = 1 - sum(pair.values())
+        if unsure > 0.01:
             for offset, probability in _compare_directly(placements, first, second).items():
-                pair[offset] = pair.get(offset, 0.0) + left_open * probability
+                pair[offset] = pair.get(offset, 0.0) + unsure * probability
         offset = max(sorted(pair), key=pair.get, default=0)
         if pair.get(offset, 0.0) < 0.5:
             continue

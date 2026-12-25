@@ -25,7 +25,7 @@ The year is always that of the **outermost measured ring**. It is the cutting ye
 
 **4. Probability.** Before the comparison, the chance that the sample cannot be dated at all is set to 50 %. The other half is spread evenly over the searched years, and 2 % of it covers years outside the search. Bayes' rule combines this with the evidence. If the rings fit a year outside your search much better, the result says so ([`single.py`](../src/dendro/dating/single.py)).
 
-**5. Several timbers.** Timbers of one building usually grew near each other. A dated timber therefore sharpens the expected signal for the next one. The engine tries many combinations and keeps the best ones. Each timber can stay undated, so a board from another region does not disturb the rest ([`building.py`](../src/dendro/dating/building.py)).
+**5. Several timbers.** Timbers of one building usually grew near each other. A dated timber therefore sharpens the expected signal for the next one. The engine tries many combinations and keeps the best ones. Each timber can stay undated, so a board from another region does not disturb the rest. Timbers that match each other but no reference get relative dates only: the years between their last rings ([`building.py`](../src/dendro/dating/building.py)).
 
 ## The ring count decides the exact year
 
@@ -58,6 +58,7 @@ A wrong count in the inner rings leaves a trace, because the rings before the er
 | Rings that follow a local disturbance | 10 % | gives the most honest probabilities among 2, 5 and 10 % |
 | Years between the fellings of one building | 45 % within 25 years, 35 % within 75 years, 20 % any time | assumption |
 | Chance that a sample cannot be dated | 50 % | assumption |
+| Chance that timbers which match each other do not follow the references | 50 % | assumption |
 
 These values were chosen with open sites. The blind test used other sites and a frozen engine.
 
