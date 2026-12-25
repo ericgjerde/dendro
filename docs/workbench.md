@@ -91,6 +91,7 @@ Press **?** for the complete list and for an explanation of the technical words.
 - A **gap** is a crack or a damaged zone. Its rings have no width. If you know how many rings it touches, enter the number and the count continues. If you do not, the two sides become separate series.
 - An **absent ring** did not grow at this place of the trunk, although it grew elsewhere. It counts as one year with the width 0.
 - The dots above the strip mark every 10th ring (one dot), 50th ring (two dots) and 100th ring (three dots).
+- The bars below the wood show the ring widths. The line below them shows the brightness of the wood along the path. It falls in dark wood and jumps up at a ring edge.
 
 Brightness and contrast change only the picture. The measurement uses the original pixel values.
 

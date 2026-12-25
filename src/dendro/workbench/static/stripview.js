@@ -87,6 +87,7 @@ export class StripView {
       .then(({ values }) => {
         if (line !== this.line) return;
         this.profile = values;
+        this.brightness = usualRange(values);
         this.surface.redraw();
       })
       .catch(() => {}); // The strip works without its brightness line.
@@ -684,7 +685,8 @@ export class StripView {
     const { top, height } = this.lanes.profile;
     const { profile } = this;
     if (!height || !profile.length) return;
-    const y = (value) => top + 4 + (1 - value / 1000) * (height - 8);
+    const [dark, light] = this.brightness;
+    const y = (value) => top + 4 + (1 - Math.min(Math.max((value - dark) / (light - dark), 0), 1)) * (height - 8);
     context.beginPath();
     let begun = false;
     const step = 1 / this.scale;
@@ -804,4 +806,13 @@ export class StripView {
     context.roundRect(from - 3, top + 1, Math.max(10, to - from + 6), height - 2, 5);
     context.stroke();
   }
+}
+
+/** The range of the brightness line. Specks and cracks do not count, and an even surface stays an almost even line. */
+function usualRange(values) {
+  const sorted = Float32Array.from(values).sort();
+  const at = (share) => sorted[Math.round(share * (sorted.length - 1))];
+  const [low, high] = [at(0.03), at(0.99)];
+  const room = Math.max(0, 100 - (high - low)) / 2;
+  return [low - room, high + room];
 }

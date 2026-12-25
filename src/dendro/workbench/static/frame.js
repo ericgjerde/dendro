@@ -89,6 +89,7 @@ const WORDS = [
   ["Reference site", "A place with many trees whose years are known. The program compares your rings with all sites together."],
   ["r and t", "Two numbers for the quality of a match. r is the correlation, from -1 to 1. t also counts the shared rings."],
   ["Dots above the rings", "One dot marks every 10th ring, two dots every 50th and three dots every 100th."],
+  ["Line below the rings", "The brightness of the wood along the path. It falls in dark wood and jumps up at a ring edge."],
 ];
 
 export function showHelp() {
