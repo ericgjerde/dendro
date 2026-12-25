@@ -157,7 +157,7 @@ The Tucson format has no sign for a ring without a width. A series with a gap is
 
 ## Limits
 
-- **Ring detection** was not tested on flatbed scans or building timber, and not on hemlock, red spruce or white pine. The [imaging validation](imaging-validation.md) lists the errors on other wood. All scans in the tests of the workbench are synthetic.
+- **Ring detection** was not tested on flatbed scans or building timber, and not on hemlock, red spruce or white pine. The [imaging validation](imaging-validation.md) lists the errors on other wood. All scans in the tests of the workbench are synthetic. In a trial by hand with eight images of real wood, five had enough rings for a date. The program gave none, which is right, because these trees did not grow in the Northeast. For a photo of a hardwood disc it advised to mark the rings by hand.
 - **Compare** can confirm a ring count but not prove it. This table shows what it said about 1,166 pairs of cores from 98 archive sites. Each pair comes from one tree and has 80 shared rings. For the lower rows, one ring edge was removed on one core. Pairs of paths on one section were not measured.
 
   | Ring count | Same count | Not certain | Counts or ends differ | No match |
