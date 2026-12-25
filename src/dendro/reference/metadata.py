@@ -16,12 +16,7 @@ from pathlib import Path
 
 import requests
 
-ITRDB_MEASUREMENTS_BASE = (
-    "https://www.ncei.noaa.gov/pub/data/paleo/treering/measurements/northamerica/usa/"
-)
-ITRDB_CHRONOLOGIES_BASE = (
-    "https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/"
-)
+from .noaa import fetch_file, folder_url
 
 # Species with a tree-ring study in North America in NOAA's catalog, 2026-12-23.
 SPECIES_CODES = """
@@ -53,6 +48,7 @@ STATE_NAMES = {
     "QUEBEC": "QC", "SASKATCHEWAN": "SK", "YUKON": "YT", "YUKON TERRITORY": "YT",
 }
 STATE_CODES = list(dict.fromkeys(STATE_NAMES.values()))
+US_STATE_CODES = STATE_CODES[:51]  # With DC. The provinces and territories of Canada follow.
 
 
 def _letters(text: str) -> str:
@@ -506,32 +502,27 @@ def load_local_sidecar(filepath: str | Path, file_type: str) -> ReferenceMetadat
 
 
 def is_canadian(site_code: str) -> bool:
-    """ITRDB codes of Canadian sites are "can716" or "cana042". A code such as "ca530" is a site in California."""
-    return bool(re.match(r"cana?\d", site_code, re.I))
+    """ITRDB codes of Canadian sites are "can716", "cana042" and "cana". The code "ca530" is a site in California."""
+    return bool(re.match(r"cana?(\d|$)", site_code, re.I))
 
 
 def remote_sidecar_url(site_id: str, file_type: str) -> str:
     """Return the NOAA sidecar URL for a site/file type pair."""
-    base = ITRDB_CHRONOLOGIES_BASE if file_type == "crn" else ITRDB_MEASUREMENTS_BASE
-    if is_canadian(site_id):
-        base = base.replace("/usa/", "/canada/")
-    return f"{base}{site_id.lower()}-{file_type}-noaa.txt"
+    folder = folder_url(file_type, "canada" if is_canadian(site_id) else "usa")
+    return f"{folder}{site_id.lower()}-{file_type}-noaa.txt"
 
 
-def fetch_remote_sidecar(site_id: str, file_type: str, timeout: int = 20) -> ReferenceMetadata:
+def fetch_remote_sidecar(site_id: str, file_type: str) -> ReferenceMetadata:
     """Fetch a NOAA sidecar text file and parse metadata from it."""
     url = remote_sidecar_url(site_id, file_type)
     metadata = ReferenceMetadata(site_id=site_id.upper())
 
     try:
-        response = requests.get(url, timeout=timeout)
-        if response.status_code != 200:
-            metadata.warnings.append(f"Remote metadata unavailable at {url}")
-            return metadata
-        return parse_noaa_template(response.text, site_id=site_id.upper(), source="remote").merge(
+        text = decode_text(fetch_file(url, waits=(1,)))
+        return parse_noaa_template(text, site_id=site_id.upper(), source="remote").merge(
             ReferenceMetadata(site_id=site_id.upper(), provenance_url=url)
         )
-    except requests.RequestException as exc:
+    except (requests.RequestException, ValueError) as exc:
         metadata.warnings.append(f"Could not fetch remote metadata: {exc}")
         return metadata
 

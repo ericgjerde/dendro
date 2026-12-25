@@ -68,8 +68,26 @@ def cli():
 
 
 @cli.command()
-@click.option("--states", "-s", default="me,nh,vt,ma,ct,ri,ny", help="State codes to download.")
+@click.option(
+    "--states",
+    "-s",
+    default=None,
+    help="Codes of US states to download, or canada. Default: me,nh,vt,ma,ct,ri,ny. With --near: all.",
+)
 @click.option("--species", "-p", default=None, help="Species codes to download.")
+@click.option(
+    "--near",
+    type=(click.FloatRange(-90, 90), click.FloatRange(-180, 180)),
+    default=None,
+    metavar="LATITUDE LONGITUDE",
+    help="Download the sites around this point, in degrees. West is negative.",
+)
+@click.option(
+    "--radius",
+    type=click.FloatRange(0, 2000, min_open=True),
+    default=None,
+    help="Distance from this point in km. Default: 100.",
+)
 @click.option("--output", "-o", type=click.Path(), default=None, help="Output directory.")
 @click.option(
     "--file-types",
@@ -77,8 +95,18 @@ def cli():
     help="Comma-separated file types to fetch. Supported values: rwl, crn.",
 )
 @click.option("--overwrite/--no-overwrite", default=False, help="Overwrite existing files.")
-def download(states: str, species: str | None, output: str | None, file_types: str, overwrite: bool):
-    """Download Northeast references and NOAA sidecar metadata."""
+@click.option("--workers", type=click.IntRange(1, 8), default=4, show_default=True, help="Requests at the same time.")
+def download(
+    states: str | None,
+    species: str | None,
+    near: tuple[float, float] | None,
+    radius: float | None,
+    output: str | None,
+    file_types: str,
+    overwrite: bool,
+    workers: int,
+):
+    """Download ITRDB references and NOAA sidecar metadata."""
     output_dir = Path(output) if output else DEFAULT_DATA_DIR / "reference"
     state_list = _parse_code_filter(states)
     species_list = _parse_code_filter(species)
@@ -86,6 +114,8 @@ def download(states: str, species: str | None, output: str | None, file_types: s
 
     if not requested_file_types:
         raise click.UsageError("Choose at least one file type (rwl or crn).")
+    if radius and not near:
+        raise click.UsageError("--radius needs --near.")
     try:
         downloaded = download_chronologies(
             output_dir=output_dir,
@@ -93,6 +123,8 @@ def download(states: str, species: str | None, output: str | None, file_types: s
             species=species_list,
             file_types=requested_file_types,
             overwrite=overwrite,
+            near=(*near, radius or 100) if near else None,
+            workers=workers,
         )
         index = ChronologyIndex(output_dir)
     except Exception as exc:
@@ -106,8 +138,16 @@ def download(states: str, species: str | None, output: str | None, file_types: s
         f"failed {len(downloaded.failed)}, skipped by index {len(index.skipped_files)}"
     )
     click.echo(f"Indexed {len(index)} reference chronologies")
-    if index.excluded_channels:
-        click.echo(f"Excluded {len(index.excluded_channels)} alternate measurement channels")
+    if downloaded.outdated:
+        click.echo(
+            f"Kept {len(downloaded.outdated)} cached files that differ from NOAA's current files. "
+            "To replace all files, use --overwrite"
+        )
+    floating = sum(reason.startswith("floating") for reason in index.excluded_channels.values())
+    if channels := len(index.excluded_channels) - floating:
+        click.echo(f"Excluded {channels} alternate measurement channels")
+    if floating:
+        click.echo(f"Excluded {floating} floating chronologies, which have no calendar years")
     if index.get_species():
         click.echo("Species: " + ", ".join(index.get_species()))
     if index.get_states():
