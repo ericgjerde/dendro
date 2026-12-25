@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..materials.catalog import SUPPORTED_MATERIAL_GROUPS, normalize_material_group
+from ..materials.inference import parse_built_year_range
 
 LOCAL_VALIDATION_SCHEMA_VERSION = 1
 DEFAULT_LOCAL_VALIDATION_SCOPE = "walpole_nh_late_1700s_house"
@@ -22,12 +23,10 @@ ARTIFACT_KEYS = ("scan_image", "measurement_session", "measurement_csv")
 
 
 def _normalize_year_range(raw_value: object) -> tuple[int, int]:
-    if isinstance(raw_value, (list, tuple)) and len(raw_value) >= 2:
-        return int(raw_value[0]), int(raw_value[1])
-    if isinstance(raw_value, str) and ":" in raw_value:
-        start, end = raw_value.split(":", 1)
-        return int(start.strip()), int(end.strip())
-    return DEFAULT_LOCAL_VALIDATION_BUILT_YEAR_RANGE
+    """Two years, or the default if there is no value. An unreadable value is an error."""
+    if isinstance(raw_value, (list, tuple)):
+        raw_value = ":".join(str(year) for year in raw_value)
+    return parse_built_year_range(raw_value) or DEFAULT_LOCAL_VALIDATION_BUILT_YEAR_RANGE
 
 
 def _slugify(value: str) -> str:
@@ -382,13 +381,64 @@ def add_local_validation_case(
         + "\n"
     )
 
-    suite_payload = json.loads(suite_file.read_text())
+    suite_payload = _read_object(suite_file)
     case_ids = list(suite_payload.get("case_ids", []))
     if normalized_case_id not in case_ids:
         case_ids.append(normalized_case_id)
     suite_payload["case_ids"] = sorted(case_ids)
     suite_file.write_text(json.dumps(suite_payload, indent=2))
     return case_file
+
+
+def _read_object(path: Path) -> dict:
+    """The JSON object of a suite or case file. The message names the file if it is damaged."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"{path} is damaged or not a validation file: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ValueError(f"{path} is damaged or not a validation file: expected a JSON object")
+    return payload
+
+
+def _case(
+    case_payload: dict, payload: dict, case_file: Path, root_dir: Path, case_id: str
+) -> LocalValidationCase:
+    """One case. The suite gives the values that the case leaves out."""
+    material_group = ""
+    if case_payload.get("known_material_group"):
+        material_group = normalize_material_group(str(case_payload["known_material_group"]))
+    artifacts = {
+        key: str(case_payload.get("artifacts", {}).get(key, f"artifacts/{key}"))
+        for key in ARTIFACT_KEYS
+    }
+    return LocalValidationCase(
+        suite_root=str(root_dir),
+        case_dir=str(case_file.parent),
+        case_file=str(case_file),
+        case_id=str(case_payload.get("case_id", case_id)),
+        label=str(case_payload.get("label", case_id)),
+        sample_origin=str(case_payload.get("sample_origin", "unknown")).strip().lower(),
+        expected_policy_outcome=_normalize_expected_policy_outcome(
+            str(case_payload.get("expected_policy_outcome", "supported_dateable"))
+        ),
+        known_species_name=str(case_payload.get("known_species_name", "")),
+        known_species_code=str(case_payload.get("known_species_code", "")).upper(),
+        known_material_group=material_group,
+        member_type=str(case_payload.get("member_type", "unknown")).strip().lower(),
+        town=str(case_payload.get("town", payload.get("town", DEFAULT_LOCAL_VALIDATION_TOWN))),
+        state=str(case_payload.get("state", payload.get("state", DEFAULT_LOCAL_VALIDATION_STATE))).upper(),
+        built_year_range=_normalize_year_range(
+            case_payload.get("built_year_range", payload.get("built_year_range", DEFAULT_LOCAL_VALIDATION_BUILT_YEAR_RANGE))
+        ),
+        true_outer_ring_year=int(case_payload["true_outer_ring_year"]) if case_payload.get("true_outer_ring_year") is not None else None,
+        cut_date=str(case_payload.get("cut_date", "") or ""),
+        has_bark_edge=bool(case_payload.get("has_bark_edge", False)),
+        scan_dpi=int(case_payload["scan_dpi"]) if case_payload.get("scan_dpi") is not None else None,
+        scale_included=bool(case_payload.get("scale_included", False)),
+        notes=tuple(str(item) for item in case_payload.get("notes", [])),
+        artifacts=artifacts,
+    )
 
 
 def load_local_validation_suite(path: str | Path) -> LocalValidationSuite:
@@ -398,10 +448,12 @@ def load_local_validation_suite(path: str | Path) -> LocalValidationSuite:
         raise FileNotFoundError(f"Suite file not found: {suite_file}")
 
     root_dir = suite_file.parent
-    payload = json.loads(suite_file.read_text())
+    payload = _read_object(suite_file)
     cases_dir_name = str(payload.get("cases_dir", "cases"))
     cases_dir = root_dir / cases_dir_name
-    case_ids = list(payload.get("case_ids", []))
+    case_ids = payload.get("case_ids", [])
+    if not isinstance(case_ids, list):
+        raise ValueError(f"{suite_file} has an invalid value: case_ids is not a list")
 
     if not case_ids and cases_dir.exists():
         case_ids = sorted(
@@ -414,57 +466,28 @@ def load_local_validation_suite(path: str | Path) -> LocalValidationSuite:
         case_file = cases_dir / case_id / "case.json"
         if not case_file.exists():
             continue
-        case_payload = json.loads(case_file.read_text())
-        material_group = ""
-        if case_payload.get("known_material_group"):
-            material_group = normalize_material_group(str(case_payload["known_material_group"]))
-        artifacts = {
-            key: str(case_payload.get("artifacts", {}).get(key, f"artifacts/{key}"))
-            for key in ARTIFACT_KEYS
-        }
-        cases.append(
-            LocalValidationCase(
-                suite_root=str(root_dir),
-                case_dir=str(case_file.parent),
-                case_file=str(case_file),
-                case_id=str(case_payload.get("case_id", case_id)),
-                label=str(case_payload.get("label", case_id)),
-                sample_origin=str(case_payload.get("sample_origin", "unknown")).strip().lower(),
-                expected_policy_outcome=_normalize_expected_policy_outcome(
-                    str(case_payload.get("expected_policy_outcome", "supported_dateable"))
-                ),
-                known_species_name=str(case_payload.get("known_species_name", "")),
-                known_species_code=str(case_payload.get("known_species_code", "")).upper(),
-                known_material_group=material_group,
-                member_type=str(case_payload.get("member_type", "unknown")).strip().lower(),
-                town=str(case_payload.get("town", payload.get("town", DEFAULT_LOCAL_VALIDATION_TOWN))),
-                state=str(case_payload.get("state", payload.get("state", DEFAULT_LOCAL_VALIDATION_STATE))).upper(),
-                built_year_range=_normalize_year_range(
-                    case_payload.get("built_year_range", payload.get("built_year_range", DEFAULT_LOCAL_VALIDATION_BUILT_YEAR_RANGE))
-                ),
-                true_outer_ring_year=int(case_payload["true_outer_ring_year"]) if case_payload.get("true_outer_ring_year") is not None else None,
-                cut_date=str(case_payload.get("cut_date", "") or ""),
-                has_bark_edge=bool(case_payload.get("has_bark_edge", False)),
-                scan_dpi=int(case_payload["scan_dpi"]) if case_payload.get("scan_dpi") is not None else None,
-                scale_included=bool(case_payload.get("scale_included", False)),
-                notes=tuple(str(item) for item in case_payload.get("notes", [])),
-                artifacts=artifacts,
-            )
-        )
+        case_payload = _read_object(case_file)
+        try:
+            cases.append(_case(case_payload, payload, case_file, root_dir, case_id))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError(f"{case_file} has an invalid value: {exc}") from exc
 
-    return LocalValidationSuite(
-        root_dir=str(root_dir),
-        suite_file=str(suite_file),
-        suite_id=str(payload.get("suite_id", _slugify(root_dir.name))),
-        name=str(payload.get("name", "Local Known-Date Scan Suite")),
-        scope=str(payload.get("scope", DEFAULT_LOCAL_VALIDATION_SCOPE)),
-        town=str(payload.get("town", DEFAULT_LOCAL_VALIDATION_TOWN)),
-        state=str(payload.get("state", DEFAULT_LOCAL_VALIDATION_STATE)).upper(),
-        built_year_range=_normalize_year_range(payload.get("built_year_range", DEFAULT_LOCAL_VALIDATION_BUILT_YEAR_RANGE)),
-        cases_dir=cases_dir_name,
-        notes=tuple(str(item) for item in payload.get("notes", [])),
-        cases=tuple(cases),
-    )
+    try:
+        return LocalValidationSuite(
+            root_dir=str(root_dir),
+            suite_file=str(suite_file),
+            suite_id=str(payload.get("suite_id", _slugify(root_dir.name))),
+            name=str(payload.get("name", "Local Known-Date Scan Suite")),
+            scope=str(payload.get("scope", DEFAULT_LOCAL_VALIDATION_SCOPE)),
+            town=str(payload.get("town", DEFAULT_LOCAL_VALIDATION_TOWN)),
+            state=str(payload.get("state", DEFAULT_LOCAL_VALIDATION_STATE)).upper(),
+            built_year_range=_normalize_year_range(payload.get("built_year_range", DEFAULT_LOCAL_VALIDATION_BUILT_YEAR_RANGE)),
+            cases_dir=cases_dir_name,
+            notes=tuple(str(item) for item in payload.get("notes", [])),
+            cases=tuple(cases),
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{suite_file} has an invalid value: {exc}") from exc
 
 
 def summarize_local_validation_suite(path: str | Path) -> dict:

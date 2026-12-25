@@ -134,8 +134,8 @@ def parse_built_year_range(raw_value: str | None) -> tuple[int, int] | None:
     text = str(raw_value).strip()
     delimiter = ":" if ":" in text else "-"
     parts = [part.strip() for part in text.split(delimiter, 1)]
-    if len(parts) != 2:
-        raise ValueError("Built year range must be START:END")
+    if len(parts) != 2 or not all(part.isdecimal() for part in parts):
+        raise ValueError(f"Built year range must be START:END, such as 1760:1800, and not {text!r}")
     start, end = int(parts[0]), int(parts[1])
     if end < start:
         raise ValueError("Built year range end must be greater than or equal to start")

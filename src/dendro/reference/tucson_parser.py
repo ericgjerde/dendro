@@ -736,13 +736,18 @@ def _parse_crn_header(lines: list[str]) -> dict:
 def load_measurements_csv(filepath: str | Path) -> pd.DataFrame:
     """Read widths without silently removing unindexed gaps or renaming duplicate columns."""
     filepath = Path(filepath)
-    with filepath.open(encoding="utf-8-sig", newline="") as stream:
-        headings = next(csv.reader(stream), [])
-        if not headings:
-            raise ValueError(f"Missing measurement CSV header in {filepath}")
-        stream.seek(0)
-        # Pandas auto-renames duplicate headings. Validate the original names instead.
-        df = pd.read_csv(stream, skip_blank_lines=False)
+    try:
+        with filepath.open(encoding="utf-8-sig", newline="") as stream:
+            headings = next(csv.reader(stream), [])
+            if not headings:
+                raise ValueError(f"Missing measurement CSV header in {filepath}")
+            stream.seek(0)
+            # Pandas auto-renames duplicate headings. Validate the original names instead.
+            df = pd.read_csv(stream, skip_blank_lines=False)
+    except UnicodeDecodeError:
+        raise ValueError(
+            f"{filepath.name} is not a CSV file in UTF-8. If it comes from a spreadsheet, save it as CSV UTF-8."
+        ) from None
     if len(headings) != len(df.columns) or not isinstance(df.index, pd.RangeIndex):
         raise ValueError(f"Unexpected column count in {filepath}")
     df.columns = headings
@@ -842,7 +847,7 @@ def load_measurement_session(filepath: str | Path) -> pd.DataFrame:
     filepath = Path(filepath)
     try:
         payload = json.loads(filepath.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         raise ValueError(f"Could not read measurement session {filepath}: {exc}") from exc
     if not isinstance(payload, dict):
         raise ValueError(f"Invalid measurement session {filepath}: expected a JSON object")

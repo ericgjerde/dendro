@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from dendro.cli.main import cli
@@ -162,3 +163,35 @@ def test_validation_info_reports_supported_and_unsupported_case_readiness(tmp_pa
     assert by_case["hemlock_firewood_001"]["status"] == "ready_for_full_validation"
     assert by_case["ash_firewood_001"]["status"] == "awaiting_artifacts"
     assert by_case["ash_firewood_001"]["known_material_group"] is None
+
+
+@pytest.mark.parametrize("command", ["validation-info", "validate-suite"])
+@pytest.mark.parametrize(
+    ("name", "content", "message"),
+    [
+        ("suite.json", "[1, 2, 3]", "expected a JSON object"),
+        ("suite.json", '{"case_ids": ', "damaged"),
+        ("suite.json", '{"case_ids": 5}', "case_ids is not a list"),
+        ("suite.json", '{"built_year_range": "old"}', "must be START:END"),
+        ("suite.json", '{"built_year_range": [1760]}', "must be START:END"),
+        ("cases/c1/case.json", '{"true_outer_ring_year": "old"}', "invalid value"),
+        ("cases/c1/case.json", '{"artifacts": []}', "invalid value"),
+    ],
+)
+def test_the_message_names_the_damaged_file(tmp_path, command, name, content, message):
+    runner = CliRunner()
+    suite_dir = tmp_path / "suite"
+    runner.invoke(cli, ["init-validation-suite", str(suite_dir)])
+    case = ["c1", "--species-name", "Eastern Hemlock", "--material-group", "hemlock"]
+    case += ["--true-outer-ring-year", "2025"]
+    added = runner.invoke(cli, ["add-validation-case", str(suite_dir), *case])
+    assert added.exit_code == 0, added.output
+    (suite_dir / name).write_text(content)
+    options = ["--reference", str(tmp_path)] if command == "validate-suite" else []
+
+    result = runner.invoke(cli, [command, str(suite_dir), *options])
+
+    assert result.exit_code == 1
+    assert message in result.output
+    assert Path(name).name in result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)

@@ -212,7 +212,8 @@ def test_bank_commands(world, tmp_path):
         (["date", "sill.csv", "--era-start", "1900", "--era-end", "1800"], "earliest year"),
         (["date", "short.csv"], "At least 20"),
         (["date", "broken.csv"], "broken.csv"),
-        (["date", "binary.csv"], "binary.csv is not a text file"),
+        (["date", "binary.csv"], "binary.csv is not a CSV file in UTF-8"),
+        (["date", "binary.txt"], "Could not load measurement series from binary.txt"),
         (["date", "scan.tif"], "scan.tif is an image. Measure its rings first"),
         (["date", "sill.csv", "--bank", "sill.csv"], "not a readable reference bank"),
         (["date-building", "-l", "NH"], "measurement files or a --table"),
@@ -225,7 +226,8 @@ def test_errors_are_short_and_clear(folder, monkeypatch, arguments, message):
     write_csv(folder / "short.csv", np.ones(8))
     (folder / "broken.csv").write_text("ring_index,width_mm\n1,abc\n2,1.0\n")
     write_rwl(folder / "own.rwl", {"A": (1800, np.ones(60))})
-    (folder / "binary.csv").write_bytes(b"\x92\x00\xff" * 50)
+    for name in ("binary.csv", "binary.txt"):
+        (folder / name).write_bytes(b"\x92\x00\xff" * 50)
     (folder / "scan.tif").write_bytes(b"II*\x00")
     if arguments[0].startswith("date") and "--bank" not in arguments:
         arguments = [*arguments, "--bank", "bank.npz"]
