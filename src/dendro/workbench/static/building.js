@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { topBar } from "./frame.js";
-import { relativeList, statusBadge } from "./step-date.js";
+import { BUILDING_NOTE, relativeList, statusBadge } from "./step-date.js";
 import { badge, button, h, live, notice, percent, plural, replace, when, working } from "./ui.js";
 
 const NAMED = 5; // Up to this many supporting timbers stand in the table. More would make every row high.
@@ -251,5 +251,6 @@ function timeline(rows) {
       ),
     ),
     known.length > 0 && h("p", { class: "note" }, "A bar with a thick end line stops at the bark edge. A bar with an open end does not show when the tree was cut. A striped bar is not certain."),
+    known.length > 0 && h("p", {}, BUILDING_NOTE),
   );
 }

@@ -12,7 +12,7 @@ const RING_COUNTS = [
 const BADGES = { recommended: "done", placed: "attention", candidate: "unsure", undated: "nothing" };
 const SHORT_LABELS = { recommended: "Dated", placed: "Within two years", candidate: "Not confirmed", undated: "No date" };
 const SHOWN_MATCHES = 5; // The relative dates of a large building beyond these stay closed.
-const BUILDING_NOTE =
+export const BUILDING_NOTE =
   "A cutting date is not a building date. Builders often used fresh timber, but they also stored and reused it.";
 
 export const statusBadge = (status, label) => badge(BADGES[status], label);
