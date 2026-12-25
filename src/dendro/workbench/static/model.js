@@ -214,7 +214,8 @@ export function lastRings(path) {
   return partFrom(path, path.boundaries.at(-1 - LAST_RINGS)?.position_px ?? 0, LAST_RINGS);
 }
 
-const whole = (share) => `${Math.round(share * 100)}%`;
+/** Cut and not rounded, like `percent` in ui.js, so that two texts about one mark name the same number. */
+const whole = (share) => `${Math.floor(share * 100)}%`;
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
