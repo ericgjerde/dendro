@@ -520,10 +520,13 @@ class Project:
                     "The saved file of this sample is damaged, and it cannot be recovered now: "
                     f"{exc.strerror or exc}. The earlier versions are still there."
                 ) from exc
-            return payload, (
-                f"The saved file of this sample was damaged. The version saved {_version_time(path):%Y-%m-%d %H:%M:%S} "
-                f"UTC was recovered from the history. The damaged file is kept as {kept.name}."
+            text = (
+                f"was damaged. The version saved {_version_time(path):%Y-%m-%d %H:%M:%S} UTC was recovered "
+                f"from the history. The damaged file is kept as {kept.name}."
             )
+            # The project page loads every sample first, so the page of the sample rarely gets this text.
+            self._tell(f"The saved file of {payload['sample']['name']} {text}")
+            return payload, f"The saved file of this sample {text}"
         raise WorkbenchError(
             f"This sample cannot be opened, and there is no earlier version. {problem}"
         ) from problem

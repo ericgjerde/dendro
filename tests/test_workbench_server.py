@@ -520,6 +520,16 @@ def test_a_damaged_session_is_recovered_from_the_history(client, sample):
     assert len(list((client.folder / "sessions" / "history" / "north-sill").glob("damaged-*.json"))) == 1
 
 
+def test_the_project_page_tells_about_a_recovered_sample(client, sample):
+    """This page opens first and loads every sample, so the recovery happens there."""
+    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
+    path = client.folder / "sessions" / "north-sill.session.json"
+    path.write_bytes(path.read_bytes()[:200])
+    for _ in range(2):
+        (notice,) = client.call("GET", "/api/project")["notices"]
+        assert notice.startswith("The saved file of North sill was damaged. The version saved ")
+
+
 def test_a_damaged_sample_waits_for_its_recovery_when_the_disk_is_full(client, sample, monkeypatch):
     save(client, with_marks(sample["session"], [10, 30, 55]), 1)
     path = client.folder / "sessions" / "north-sill.session.json"
