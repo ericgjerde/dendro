@@ -31,6 +31,7 @@ For best results:
 
 from __future__ import annotations
 
+import struct
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -652,7 +653,25 @@ def load_image(path: str | Path) -> np.ndarray:
     if img is None:
         raise ValueError(f"Could not load image: {path}")
 
+    # OpenCV turns such a picture around only when it has 8 bits. Otherwise it returns a negative.
+    if img.dtype != np.uint8 and _zero_is_white(path):
+        img = -img if img.dtype.kind == "f" else np.invert(img, out=img)
     return img
+
+
+def _zero_is_white(path: str | Path) -> bool:
+    """Whether the header of a TIFF file says that 0 stands for white."""
+    from PIL.TiffImagePlugin import PHOTOMETRIC_INTERPRETATION, ImageFileDirectory_v2
+
+    try:
+        with open(path, "rb") as file:  # Pillow's own reader refuses some files that OpenCV reads.
+            start = file.read(8)
+            tags = ImageFileDirectory_v2(start + file.read(8) if start[2:3] == b"+" else start)
+            file.seek(tags.next)
+            tags.load(file)
+        return tags.get(PHOTOMETRIC_INTERPRETATION) == 0
+    except (OSError, SyntaxError, ValueError, struct.error):  # Another format, or a damaged header.
+        return False
 
 
 def estimate_dpi(image_path: str | Path) -> int | None:

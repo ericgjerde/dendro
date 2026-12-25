@@ -1,6 +1,7 @@
 """Regression tests for imaging ring detection, Tucson export, and index integrity."""
 
 import json
+import struct
 import tracemalloc
 from pathlib import Path
 
@@ -152,6 +153,42 @@ def test_sample_along_path_rejects_invalid_dpi_and_image():
 def test_load_image_rejects_invalid_path(tmp_path: Path):
     with pytest.raises(ValueError, match="Could not load image"):
         ring_detector.load_image(tmp_path / "missing.tif")
+
+
+def _write_tiff(path: Path, planes: list[np.ndarray], photometric: int, order: str = "<") -> Path:
+    """Write 16-bit planes one after the other. Neither Pillow nor OpenCV writes such files."""
+    height, width = planes[0].shape
+    size = 2 * height * width
+    pixels = b"".join(plane.astype(f"{order}u2").tobytes() for plane in planes)
+    tags = {
+        256: [width], 257: [height], 258: [16] * len(planes), 259: [1], 262: [photometric],
+        273: [8 + index * size for index in range(len(planes))], 277: [len(planes)], 278: [height],
+        279: [size] * len(planes), 284: [2],
+    }  # fmt: skip
+    entries, lists = b"", b""
+    for tag, values in tags.items():
+        kind, code = (4, "I") if tag in (256, 257, 273, 278, 279) else (3, "H")
+        data = struct.pack(f"{order}{len(values)}{code}", *values)
+        if len(data) > 4:  # A longer list stands behind the pixels.
+            lists, data = lists + data, struct.pack(f"{order}I", 8 + len(pixels) + len(lists))
+        entries += struct.pack(f"{order}HHI", tag, kind, len(values)) + data.ljust(4, b"\0")
+    directory = struct.pack(f"{order}H", len(tags)) + entries + bytes(4)
+    start = {"<": b"II", ">": b"MM"}[order] + struct.pack(f"{order}HI", 42, 8 + len(pixels) + len(lists))
+    path.write_bytes(start + pixels + lists + directory)
+    return path
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+def test_load_image_does_not_return_a_negative(tmp_path: Path, order: str):
+    # In some gray files 0 means white. The detector looks for the change from light to dark wood,
+    # so in a negative it finds wrong edges and says that the path runs in the wrong direction.
+    light = np.linspace(2000, 60000, 48 * 64).reshape(48, 64).astype(np.uint16)
+
+    black = ring_detector.load_image(_write_tiff(tmp_path / "zero-is-black.tif", [light], 1, order))
+    white = ring_detector.load_image(_write_tiff(tmp_path / "zero-is-white.tif", [65535 - light], 0, order))
+
+    np.testing.assert_array_equal(black, light)
+    np.testing.assert_array_equal(white, light)
 
 
 def test_viewer_reports_actionable_headless_backend_error(monkeypatch):
