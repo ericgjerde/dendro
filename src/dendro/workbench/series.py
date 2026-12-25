@@ -94,6 +94,21 @@ def sample_series(session: Mapping[str, Any]) -> list[Series]:
     return [series for path in session["paths"] for series in path_series(session, path)]
 
 
+def unmeasured_outside(path: Mapping[str, Any]) -> int | None:
+    """Rings outside the last measured one, or None when nobody knows their number.
+
+    The user counts them for the outer edge, or a gap holds them. The same rings can be in both numbers.
+    """
+    counted = path["edge"]["unmeasured_outer_rings"]
+    marks = [mark["position_px"] for mark in path["boundaries"][-2:]]
+    outer = [gap for gap in path["gaps"] if marks and gap["end_px"] > marks[0]]
+    if counted is None or any(gap["rings"] is None for gap in outer):
+        return None
+    # With a mark on its other side, a gap with a known number is part of the series.
+    beyond = [gap["rings"] for gap in outer if gap["end_px"] > marks[-1]]
+    return max(counted, 1 + sum(rings - 1 for rings in beyond)) if beyond else counted
+
+
 def sapwood_rings(path: Mapping[str, Any], series: Series) -> int | None:
     """Rings outside the marked sapwood boundary, or None when it is not marked."""
     start = path["sapwood_px"]

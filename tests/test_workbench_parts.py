@@ -96,6 +96,29 @@ def test_only_a_confirmed_bark_edge_gives_a_cutting_date(edge, kind, headline):
     assert (result["kind"], result["headline"]) == (kind, headline)
 
 
+@pytest.mark.parametrize(
+    ("marks", "rings", "counted", "headline"),
+    [
+        # Nobody knows how many rings lie between the last measured ring and the bark.
+        ([10, 20, 30, 40], None, 0, "Not cut before 1787"),
+        ([10, 20, 30, 40, 90], None, 0, "Not cut before 1787"),
+        ([10, 20, 30, 40], 3, None, "Not cut before 1787"),
+        ([10, 20, 30, 40], 3, 0, "Cut between autumn 1790 and spring 1791"),
+        # The user can count the rings of the gap a second time, for the outer edge.
+        ([10, 20, 30, 40], 3, 3, "Cut between autumn 1790 and spring 1791"),
+        ([10, 20, 30, 40], 3, 5, "Cut between autumn 1792 and spring 1793"),
+        # With a mark on both sides, the rings of the gap are part of the dated series.
+        ([10, 20, 30, 40, 90], 3, 0, "Cut between autumn 1787 and spring 1788"),
+    ],
+)
+def test_a_gap_under_the_bark_holds_rings_that_count(marks, rings, counted, headline):
+    """Crushed or eaten sapwood is common in old timber. Its rings grew after the last measured one."""
+    edge = {"outer_edge": "bark", "last_ring_complete": "yes", "unmeasured_outer_rings": counted}
+    session = session_with(path_with(marks, edge=edge, gaps=[{"start_px": 45, "end_px": 85, "rings": rings}]))
+    (series,) = sample_series(session)
+    assert outer_ring_meaning(session["paths"][0], series, 1787, "recommended")["headline"] == headline
+
+
 def test_an_unfinished_ring_under_the_bark_moves_the_cutting_year():
     result = meaning({"outer_edge": "bark", "last_ring_complete": "no"})
     # Two complete rings are dated to 1787, so the unfinished ring grew in 1788.

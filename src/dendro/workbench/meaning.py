@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .series import Series, sapwood_rings
+from .series import Series, sapwood_rings, unmeasured_outside
 
 BUILDING_NOTE = (
     "A cutting date is not a building date. "
@@ -27,7 +27,7 @@ def outer_ring_meaning(
     result is the year of the outermost ring that is known to exist.
     """
     edge = path["edge"]
-    unmeasured = edge["unmeasured_outer_rings"]
+    unmeasured = unmeasured_outside(path)
     beyond, reasons = 0, []
     if not series.is_outermost:
         # The gap itself holds at least one ring.
@@ -97,8 +97,8 @@ def common_edge_meaning(
     chosen = min(outermost, key=lambda series: order.index(paths[series.path_id]["edge"]["outer_edge"]))
     meaning = outer_ring_meaning(paths[chosen.path_id], chosen, year, status)
     for series, end in ends:
-        edge = paths[series.path_id]["edge"]
-        surface = edge["outer_edge"] in ("bark", "waney") and edge["unmeasured_outer_rings"] == 0
+        path = paths[series.path_id]
+        surface = path["edge"]["outer_edge"] in ("bark", "waney") and unmeasured_outside(path) == 0
         if end < last and surface and series.is_outermost and not series.unfinished_ring:
             meaning["reasons"].append(
                 f"Path {series.name} reaches the outer edge too, but it ends {_rings(last - end)} before path "

@@ -21,7 +21,7 @@ from .dating import percent, wood_name
 from .meaning import BUILDING_NOTE
 from .results import confirmed_years
 from .scans import jpeg
-from .series import Series, path_series
+from .series import Series, path_series, unmeasured_outside
 from .summary import expected_errors, scale_text
 
 CHART_WIDTH = 720
@@ -125,7 +125,7 @@ def _edge(session: Mapping[str, Any], description: Mapping[str, Any]) -> str:
     rows = []
     for path in session["paths"]:
         edge = path["edge"]
-        unmeasured = edge["unmeasured_outer_rings"]
+        unmeasured = unmeasured_outside(path)
         rows.append(
             [
                 path["name"],
