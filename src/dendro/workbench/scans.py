@@ -24,7 +24,7 @@ import numpy as np
 from ..imaging.path_sampler import SamplePath, sample_along_path
 from ..imaging.ring_detector import detect_rings, load_image, to_grayscale
 from ..imaging.session import MIN_PATH_LENGTH_PX, file_sha256, path_length_px
-from .errors import NotFound, ScanUnavailable, WorkbenchError
+from .errors import NotFound, ScanUnavailable, WorkbenchError, sentence
 
 TILE_SIZE = 512
 MAX_CACHE_BYTES = 2_500_000_000
@@ -143,7 +143,7 @@ def find_rings(
             sensitivity=sensitivity,
         )
     except ValueError as exc:
-        raise WorkbenchError(f"Ring detection could not run: {exc}.") from exc
+        raise WorkbenchError(f"Ring detection could not run: {sentence(exc)}") from exc
     length = path_length_px(points)
     boundaries = []
     for boundary in reversed(result.boundaries):

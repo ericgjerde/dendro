@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 import traceback
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -43,7 +44,6 @@ from .errors import NotFound, ScanUnavailable, WorkbenchError, sentence
 from .exports import confirmed_years, widths_csv, widths_tucson
 from .jobs import Jobs
 from .project import Project, check_number, check_years
-from .references import describe_references
 from .report import build_report
 from .scans import OpenScan, ScanCache, find_rings, jpeg
 from .series import RING_COUNTS, Series, find_series, json_widths, ring_count_status, sample_series
@@ -198,7 +198,7 @@ class Workbench:
 
     @route("GET", "/references")
     def references(self, call: Call) -> dict[str, Any]:
-        return describe_references(self.reference_dir)
+        return engine.describe_references(self.reference_dir)
 
     @route("POST", "/quit")
     def quit(self, call: Call) -> dict[str, Any]:
@@ -432,7 +432,7 @@ class Workbench:
 
         def work(progress: Callable[[str], None]) -> dict[str, Any]:
             result = complete_result(engine.date_sample(request, self.reference_dir, progress))
-            self.project.save_dating(sample_id, _stored_dating(series, result))
+            self.project.save_dating(sample_id, _stored_dating(series, request, result))
             return {"status": result["status"]}
 
         return {"job": self.jobs.start(work)}
@@ -444,7 +444,7 @@ class Workbench:
     @route("POST", "/building")
     def date_building(self, call: Call) -> dict[str, Any]:
         """Date every measured sample of the project together."""
-        requests, chosen = [], []
+        chosen = []
         place, years = self.project.settings["place"], self.project.settings["years"]
         for sample_id in self.project.sample_ids():
             session, _ = self.project.load_sample(sample_id)
@@ -452,31 +452,33 @@ class Workbench:
             series = (stored and find_series(session, stored["series"])) or default_series(session)
             if series is None:
                 continue
-            used = stored["result"]["sample"] if stored else {}
+            used = stored.get("settings", {}) if stored else {}
             location = used.get("location") or (place["latitude"], place["longitude"])
-            requests.append(
-                _dating_input(
-                    session,
-                    series,
-                    session["sample"]["wood"] or None,
-                    *location,
-                    used.get("year_from") or years["from"],
-                    used.get("year_to") or years["to"],
-                    ring_count_status(session, series.path_id),
-                )
+            request = _dating_input(
+                session,
+                series,
+                session["sample"]["wood"] or None,
+                *location,
+                used.get("year_from") or years["from"],
+                used.get("year_to") or years["to"],
+                ring_count_status(session, series.path_id),
             )
-            chosen.append((sample_id, series))
+            chosen.append((sample_id, series, request))
+        requests = [request for _, _, request in chosen]
         if len(requests) < 2:
             raise WorkbenchError("Measure at least two samples first.")
+        name, uses = Counter(request.name for request in requests).most_common(1)[0]
+        if uses > 1:
+            raise WorkbenchError(f"{uses} samples have the name {name}. Give each sample its own name first.")
 
         def work(progress: Callable[[str], None]) -> dict[str, Any]:
             results = engine.date_building(requests, self.reference_dir, progress)
             rows = [
                 {
                     "sample_id": sample_id,
-                    **_stored_dating(series, complete_result({"supported_by": [], **result})),
+                    **_stored_dating(series, request, complete_result({"supported_by": [], **result})),
                 }
-                for (sample_id, series), result in zip(chosen, results, strict=True)
+                for (sample_id, series, request), result in zip(chosen, results, strict=True)
             ]
             atomic_write_json(self._building_file, {"at": utc_now(), "rows": rows})
             return {"timbers": len(rows)}
@@ -640,8 +642,22 @@ def _dating_input(
     )
 
 
-def _stored_dating(series: Series, result: Mapping[str, Any]) -> dict[str, Any]:
-    return {"at": utc_now(), "series": series.key, "digest": series.digest, "result": result}
+def _stored_dating(series: Series, request: engine.DatingInput, result: Mapping[str, Any]) -> dict[str, Any]:
+    """A result together with what was asked, whatever the engine repeats of it."""
+    return {
+        "at": utc_now(),
+        "series": series.key,
+        "digest": series.digest,
+        "settings": {
+            "rings": len(request.widths_mm),
+            "species": request.species,
+            "location": request.location and list(request.location),
+            "year_from": request.year_from,
+            "year_to": request.year_to,
+            "ring_count": request.ring_count,
+        },
+        "result": result,
+    }
 
 
 def _short_dating(dating: Mapping[str, Any] | None) -> dict[str, Any] | None:

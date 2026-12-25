@@ -15,13 +15,15 @@
     next_step              what the user should do next, or None
     alternatives           [{"year", "probability"}]
     posterior              [[year, probability], ...] or None
-    rings_to_check         [{"from_ring", "to_ring", "kind": "missing" | "extra", "probability", "years"}]
+    rings_to_check         [{"from_ring", "to_ring", "kind", "probability", "years"}], where kind is
+                           "missing" (a ring was missed), "extra" (a mark is no ring) or "count"
+                           (count these rings again); "count" may say how many rings
     local_support          [{"from_ring", "to_ring", "first_year", "support"}], positive supports the date
     evidence               [{"reference", "name", "species", "distance_km", "correlation", "t",
-                             "overlap", "first_year", "last_year"}], best first,
-                           with every reference that the summary counts
+                             "overlap", "first_year", "last_year"}], best first, with every
+                           reference that the summary counts; the years are those it covers
     warnings               [text]
-    sample                 what was dated
+    sample                 what was dated; the pages do not use it
     engine                 name and version
     supported_by           names of the timbers that support this one (dating a building only)
 

@@ -784,6 +784,10 @@ def test_building_dating_waits_for_the_engine_and_then_shows_one_row_per_timber(
 
     assert client.finish(client.call("POST", "/api/building", {})["job"])["state"] == "unavailable"
     assert client.call("GET", "/api/building") == {"at": None, "rows": []}
+    twin = client.call("POST", "/api/samples", {"scan_id": sample["scan"]["id"], "name": "Post"})["session"]
+    save(client, with_marks(twin, marks), 1)
+    assert "2 samples have the name Post" in client.call("POST", "/api/building", {}, status=400)["message"]
+    client.call("POST", f"/api/samples/{twin['sample']['id']}/remove", {})
 
     def date_building(samples, reference_dir, progress):
         assert [item.name for item in samples] == ["North sill", "Post"]
@@ -800,6 +804,10 @@ def test_building_dating_waits_for_the_engine_and_then_shows_one_row_per_timber(
         ("North sill", "Dated to within two years", ["Post"]),
         ("Post", "No date", []),
     ]
+    assert rows[0]["settings"] == {
+        "rings": len(marks) - 1, "species": None, "location": [43.08, -72.43],
+        "year_from": 1600, "year_to": 1900, "ring_count": "automatic",
+    }  # fmt: skip
     client.call("POST", "/api/samples/post/remove", {})
     assert len(client.call("GET", "/api/building")["rows"]) == 1
 

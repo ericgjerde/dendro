@@ -518,7 +518,8 @@ def test_adapter_dates_a_real_timber_without_its_own_site(references):
     assert "1787" in result["summary"] and result["probability"] is None
     assert result["evidence"] and all(item["reference"] != "VT013" for item in result["evidence"])
     best = result["evidence"][0]
-    assert best["t"] > 6 and best["last_year"] <= 1787 and best["first_year"] >= 1568
+    assert best["t"] > 6 and best["first_year"] <= 1787 <= best["last_year"]
+    assert best["overlap"] <= best["last_year"] - best["first_year"] + 1
     # The table shows every reference that the sentence counts.
     matches = sum(item["t"] >= dating.MATCH_T for item in result["evidence"])
     assert f"matches {matches} reference sites" in result["summary"]
@@ -689,7 +690,9 @@ def full_result(**values) -> dict:
             "alternatives": [{"year": 1788, "probability": 0.12}],
             "posterior": [[1786, 0.07], [1787, 0.81], [1788, 0.12]],
             "rings_to_check": [
-                {"from_ring": 20, "to_ring": 30, "kind": "missing", "probability": 0.12, "years": [1760, 1770]}
+                {"from_ring": 20, "to_ring": 30, "kind": "missing", "probability": 0.12, "years": [1760, 1770]},
+                {"from_ring": 5, "to_ring": 9, "kind": "extra", "count": 2, "probability": 0.4, "years": [1752, 1756]},
+                {"from_ring": 21, "to_ring": 40, "kind": "count", "probability": 0.19, "years": [1768, 1787]},
             ],
             "local_support": SUPPORT,
             "evidence": [
@@ -701,12 +704,12 @@ def full_result(**values) -> dict:
                     "correlation": 0.61,
                     "t": 9.1,
                     "overlap": 40,
-                    "first_year": 1748,
-                    "last_year": 1787,
+                    "first_year": 1570,
+                    "last_year": 1869,
                 }
             ],
             "warnings": ["The place is not known."],
-            "sample": {"rings": 40, "species": "TSCA", "ring_count": "reviewed", "year_from": 1600, "year_to": 1900},
+            "sample": {"name": "Beam", "rings": 40, "species": ["TSCA", "PCRU"], "search": "free"},
             "engine": "test engine 1",
             **values,
         }
@@ -719,7 +722,20 @@ def report_for(result: dict | None, *, name: str = "Beam") -> str:
     session = session_with(path, path_with(positions_of(widths), path_id="b"))
     session["sample"]["name"] = name
     series = find_series(session, "a")
-    stored = result and {"at": "2026-12-24T00:00:00Z", "series": "a", "digest": series.digest, "result": result}
+    stored = result and {
+        "at": "2026-12-24T00:00:00Z",
+        "series": "a",
+        "digest": series.digest,
+        "settings": {
+            "rings": 40,
+            "species": "TSCA",
+            "location": [43.08, -72.43],
+            "year_from": 1600,
+            "year_to": 1900,
+            "ring_count": "reviewed",
+        },
+        "result": result,
+    }
     scan = {**session["scan"], "file_name": "beam.tif"}
     return build_report(
         project={"name": "House & barn", "place": {"name": "Walpole"}, "years": {}},
@@ -748,8 +764,14 @@ def test_report_stands_alone_and_shows_everything():
         "Probability of exactly this year: 81%",
         "from 1786 to 1788",
         "A ring may be missing",
+        "About 2 marks may be too many",
+        "Count these rings again",
         "Guilford",
         "Eastern hemlock",
+        "1570 to 1869",
+        "1600 to 1900",
+        "43.08, -72.43",
+        "Reviewed once by a person",
         "The place is not known.",
         "254 DPI",
         "Bark edge present",

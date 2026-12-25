@@ -1,13 +1,15 @@
 """Adapter between the workbench and the dating engine. Replace the engine here.
 
 ``date_sample`` and ``date_building`` return the shape that ``contract.py``
-describes. The rest of the workbench does not know which engine is in use.
+describes, and ``describe_references`` says what the engine compares with. The
+rest of the workbench does not know which engine is in use.
 """
 
 from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +21,7 @@ from .. import __version__
 from ..analysis import analyze_sample
 from ..crossdating.matcher import POLICY_VERSION, CrossdateMatcher
 from ..materials.catalog import infer_material_group_from_species, material_group_species
+from .species import species_name
 
 ENGINE = f"dendro {__version__}, ranking policy {POLICY_VERSION}"
 # A t value of 3.5 is the usual sign of a real match. Below 2 it is noise.
@@ -39,6 +42,27 @@ class DatingInput:
     year_to: int
     ring_count: str  # "verified", "reviewed" or "automatic".
     bark_edge: bool
+
+
+def describe_references(reference_dir: Path) -> dict[str, Any]:
+    """Count the references for each species. A missing folder is a normal state.
+
+    ``folder`` is ``None`` for references that come with the program.
+    """
+    entries = (
+        CrossdateMatcher(reference_dir=reference_dir, allow_remote_metadata=False).index.entries
+        if reference_dir.is_dir()
+        else []
+    )
+    counts = Counter(entry.species for entry in entries if entry.species)
+    species = [{"code": code, "name": species_name(code), "count": count} for code, count in counts.items()]
+    return {
+        "folder": str(reference_dir),
+        "count": len(entries),
+        "first_year": min((entry.start_year for entry in entries), default=None),
+        "last_year": max((entry.end_year for entry in entries), default=None),
+        "species": sorted(species, key=lambda item: item["name"]),
+    }
 
 
 def date_sample(
@@ -70,7 +94,7 @@ def date_sample(
             supporting[item.reference_id] = item
     entries = {(entry.site_id, entry.file_type): entry for entry in matcher.index.entries}
     evidence = [
-        _evidence(item, entries.get((item.reference_id, item.reference_file_type)), sample)
+        _evidence(item, entries[item.reference_id, item.reference_file_type], sample)
         for item in sorted(supporting.values(), key=lambda item: -item.t_value)
         if item.t_value >= WEAK_T
     ]
@@ -235,12 +259,9 @@ def _species_codes(species: str | None) -> list[str] | None:
 
 
 def _evidence(candidate: Any, entry: Any, sample: DatingInput) -> dict[str, Any]:
-    first, last = candidate.proposed_start_year, candidate.outer_ring_year
     distance = None
-    if entry is not None:
-        first, last = max(first, entry.start_year), min(last, entry.end_year)
-        if sample.location and entry.latitude is not None and entry.longitude is not None:
-            distance = round(distance_km(sample.location, (entry.latitude, entry.longitude)), 1)
+    if sample.location and entry.latitude is not None and entry.longitude is not None:
+        distance = round(distance_km(sample.location, (entry.latitude, entry.longitude)), 1)
     return {
         "reference": candidate.reference_id,
         "name": ", ".join(part for part in (candidate.reference_name, candidate.reference_state) if part),
@@ -249,8 +270,8 @@ def _evidence(candidate: Any, entry: Any, sample: DatingInput) -> dict[str, Any]
         "correlation": round(float(candidate.correlation), 3),
         "t": round(float(candidate.t_value), 1),
         "overlap": int(candidate.overlap),
-        "first_year": int(first),
-        "last_year": int(last),
+        "first_year": int(entry.start_year),
+        "last_year": int(entry.end_year),
     }
 
 

@@ -18,9 +18,9 @@ import numpy as np
 from ..imaging.session import SOFTWARE
 from .charts import Line, line_chart, percent, probability_chart, support_chart
 from .meaning import BUILDING_NOTE, outer_ring_meaning
-from .references import species_name
 from .scans import jpeg
 from .series import Series, path_series
+from .species import species_name
 from .summary import last_years, scale_text
 
 CHART_WIDTH = 720
@@ -260,13 +260,13 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
         rows = [
             [
                 f"{item['from_ring']} to {item['to_ring']}",
-                "A ring may be missing" if item["kind"] == "missing" else "One mark may be too many",
+                _question(item),
                 f"{item['years'][0]} to {item['years'][1]}",
                 percent(item["probability"]),
             ]
             for item in result["rings_to_check"]
         ]
-        parts.append(_table(["Rings to check", "Question", "Years", "Probability"], rows))
+        parts.append(_table(["Rings to check", "Question", "Years", "Probability of an error"], rows))
     if result["evidence"]:
         parts.append(
             "<p>Each reference is a set of dated trees from one site. The correlation r shows how well the wide and "
@@ -294,7 +294,7 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
             "r",
             "t",
             "Shared years",
-            "Years compared",
+            "Years covered",
         ]
         parts.append(_table(head, rows, numbers=set(range(2, len(head) - 1))))
     if result["alternatives"]:
@@ -305,6 +305,16 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
         )
         parts.append(f"<p>Other years that were considered: {escape(others)}.</p>")
     return _section("Evidence", "".join(parts), css="evidence") if parts else ""
+
+
+def _question(check: Mapping[str, Any]) -> str:
+    """What to look for in these rings."""
+    number = check.get("count") or 1
+    if check["kind"] == "missing":
+        return "A ring may be missing" if number == 1 else f"About {number} rings may be missing"
+    if check["kind"] == "extra":
+        return "One mark may be too many" if number == 1 else f"About {number} marks may be too many"
+    return "Count these rings again"
 
 
 def _comparison(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, Any]]) -> str:
@@ -386,7 +396,7 @@ def _method(session: Mapping[str, Any], scan: Mapping[str, Any], dating: Mapping
                 )
             )
     if dating:
-        used = dating["result"]["sample"]
+        used = dating["settings"]
         location = used.get("location")
         rows += [
             ("Dated series", f"Path {dating['series_name'] or dating['series']}, {used.get('rings')} rings"),

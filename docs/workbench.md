@@ -129,11 +129,11 @@ The server uses only the Python standard library. The pages in `src/dendro/workb
 | `project.py` | The project folder, saving, history and recovery |
 | `scans.py` | Scans, picture tiles, the straightened strip and ring detection |
 | `series.py`, `compare.py`, `meaning.py`, `summary.py` | Ring series, comparison of paths, meaning of the outer edge, open points |
-| `contract.py`, `dating.py` | The shape of a dating result, and the adapter that fills it |
+| `contract.py`, `dating.py`, `species.py` | The shape of a dating result, the adapter that fills it, and the names of species |
 | `charts.py`, `report.py`, `exports.py` | Charts, the report and the other files |
 | `../imaging/session.py` | The session format, shared with `dendro measure` |
 
-**Replace the dating engine** in `dating.py`. It holds two functions, `date_sample` and `date_building`, which return the shape that `contract.py` describes. Nothing else knows which engine runs.
+**Replace the dating engine** in `dating.py`. The functions `date_sample` and `date_building` return the shape that `contract.py` describes. `describe_references` returns the number of references, their years and their species. Nothing else knows which engine runs.
 
 **Access.** The server listens on 127.0.0.1. Each call needs the random key of the run in the header `X-Dendro-Token`. The server also checks the headers `Host`, `Origin` and `Sec-Fetch-Site`, so another web page cannot use it. Files outside the project can be read only after the user entered their location, and only when they are images.
 

@@ -81,6 +81,7 @@ def view_dating(
     series = find_series(session, stored["series"])
     result = stored["result"]
     view = {
+        "settings": {},
         **stored,
         "label": STATUS_LABELS.get(result["status"], "No date"),
         "stale": series is None or series.digest != stored["digest"],

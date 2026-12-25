@@ -91,7 +91,7 @@ export const dateStep = {
 const seriesList = (store) => Object.values(store.description.paths).flatMap((path) => path.series);
 
 function startForm({ store, project }) {
-  const used = store.description.dating?.result.sample ?? {};
+  const used = store.description.dating?.settings ?? {};
   const [latitude, longitude] = used.location ?? [project.place.latitude, project.place.longitude];
   return {
     series: null,
@@ -185,7 +185,7 @@ function referenceText({ count, folder, first_year: first, last_year: last }) {
       h("p", {}, "Start the workbench with --reference and the folder that holds them."),
     );
   }
-  return h("p", { class: "note" }, `${plural(count, "reference")} from ${first} to ${last} in ${folder}`);
+  return h("p", { class: "note" }, `${plural(count, "reference")} from ${first} to ${last}${folder ? ` in ${folder}` : ", included in the program"}`);
 }
 
 async function start(context) {
@@ -300,6 +300,29 @@ function verdict(context, dating, probability, support) {
   ];
 }
 
+/** What to look for in some rings: the words of the link, and the explanation above the strip. */
+function question({ kind, count = 1, from_ring: from, to_ring: to }) {
+  const rings = from === to ? `ring ${from}` : `rings ${from} to ${to}`;
+  const several = count > 1;
+  if (kind === "missing") {
+    return [
+      `${several ? `About ${count} rings` : "A ring"} may be missing near ${rings}`,
+      several
+        ? `The dating would fit better with about ${count} more rings here. Look for missed or absent rings.`
+        : "The dating would fit better with one more ring here. Look for a missed or an absent ring.",
+    ];
+  }
+  if (kind === "extra") {
+    return [
+      `${several ? `About ${count} marks` : "One mark"} may be too many near ${rings}`,
+      several
+        ? `The dating would fit better with about ${count} rings less here. Look for false marks.`
+        : "The dating would fit better with one ring less here. Look for a false mark.",
+    ];
+  }
+  return [`Count ${rings} again`, "The dating cannot show whether the number of rings here is right. Count them again on the strip and on the wood."];
+}
+
 function ringsToCheck(context, dating) {
   return h(
     "section",
@@ -310,18 +333,12 @@ function ringsToCheck(context, dating) {
       "ul",
       { class: "links" },
       dating.result.rings_to_check.map((item) => {
-        const where = item.from_ring === item.to_ring ? `ring ${item.from_ring}` : `rings ${item.from_ring} to ${item.to_ring}`;
-        const missing = item.kind === "missing";
-        const what = missing ? "A ring may be missing" : "One mark may be too many";
-        const years = item.years?.length === 2 ? `, grown from ${item.years[0]} to ${item.years[1]}` : "";
-        const why = missing
-          ? "The dating would fit better with one more ring here. Look for a missed or an absent ring."
-          : "The dating would fit better with one ring less here. Look for a false mark.";
+        const [what, why] = question(item);
         return h(
           "li",
           {},
-          h("a", { href: context.link("rings", { series: dating.series, from: item.from_ring, to: item.to_ring, why }) }, `${what} near ${where}`),
-          h("span", { class: "note" }, ` ${percent(item.probability)} probable${years}`),
+          h("a", { href: context.link("rings", { series: dating.series, from: item.from_ring, to: item.to_ring, why }) }, what),
+          h("span", { class: "note" }, ` Probability of an error: ${percent(item.probability)}. Grown from ${item.years[0]} to ${item.years[1]}.`),
         );
       }),
     ),
@@ -331,12 +348,12 @@ function ringsToCheck(context, dating) {
 function evidence(rows, species) {
   const wood = (code) => species.find((item) => item.code === code)?.name ?? code;
   const located = rows.some((row) => row.distance_km !== null);
-  const columns = [["Reference"], ["Wood"], located && ["Distance", "number"], ["r", "number"], ["t", "number"], ["Shared years", "number"], ["Compared"]];
+  const columns = [["Reference"], ["Wood"], located && ["Distance", "number"], ["r", "number"], ["t", "number"], ["Shared years", "number"], ["Years covered"]];
   return h(
     "section",
     {},
     h("h3", {}, "Evidence"),
-    h("p", { class: "note" }, "References that support this year. r is the correlation: 1 is a perfect match. t also counts the shared years. One t above 3.5 can be chance, because many years are tried. Several high values at the same year are strong evidence."),
+    h("p", { class: "note" }, "The most important references for this year. r is the correlation: 1 is a perfect match. t also counts the shared years. One t above 3.5 can be chance, because many years are tried. Several high values at the same year are strong evidence."),
     h(
       "div",
       { class: "table-place", tabIndex: 0, role: "region", "aria-label": "Evidence" },

@@ -306,7 +306,7 @@ export class ProjectPage {
       { class: "foot" },
       references &&
         (references.count
-          ? h("p", {}, `${plural(references.count, "reference chronology", "reference chronologies")} from ${references.first_year} to ${references.last_year}, in `, h("span", { class: "path" }, references.folder))
+          ? h("p", {}, `${plural(references.count, "reference chronology", "reference chronologies")} from ${references.first_year} to ${references.last_year}, `, references.folder ? ["in ", h("span", { class: "path" }, references.folder)] : "included in the program")
           : h("p", {}, "There are no reference chronologies in ", h("span", { class: "path" }, references.folder), ". Samples can be measured but not dated.")),
       h("p", {}, "Project folder: ", h("span", { class: "path" }, project.folder), ". Copy this folder to make a backup."),
       h("p", {}, `${project.software}. It runs on this computer only. `, button("Stop the workbench", () => this.quit(), { kind: "small" })),
