@@ -22,6 +22,7 @@ import pytest
 from dendro.imaging.session import atomic_write_bytes, file_sha256, path_length_px
 from dendro.reference.measurements import load_measurement_values
 from dendro.workbench import dating
+from dendro.workbench.cli import RUN_FILE, _running_address
 from dendro.workbench.dating import DatingEngine
 from dendro.workbench.project import Project, safe_file_name
 from dendro.workbench.server import Workbench, WorkbenchServer
@@ -1211,6 +1212,24 @@ def test_the_command_serves_a_project_and_a_second_start_finds_it(tmp_path, run_
     rest = process.communicate(timeout=60)[0]
     assert "has stopped" in rest and process.returncode == 0
     assert not run_file.exists()
+
+
+def test_a_running_workbench_is_found_whatever_the_letter_case_of_its_folder(client, tmp_path):
+    """Two servers on one folder would overwrite the list of scans of each other."""
+    run = {"port": client.server.server_port, "token": client.server.token}
+    (client.folder / RUN_FILE).write_text(json.dumps(run))
+    assert _running_address(client.folder) == client.server.url
+    other = client.folder.with_name(client.folder.name.upper())
+    if not other.exists():
+        pytest.skip("this disk takes capitals and small letters for different names")
+    assert _running_address(other) == client.server.url
+
+
+def test_a_copied_project_is_not_taken_for_the_running_one(client, tmp_path):
+    run = {"port": client.server.server_port, "token": client.server.token}
+    (client.folder / RUN_FILE).write_text(json.dumps(run))
+    shutil.copytree(client.folder, tmp_path / "copy")
+    assert _running_address(tmp_path / "copy") is None
 
 
 def test_the_page_can_stop_the_server(client):

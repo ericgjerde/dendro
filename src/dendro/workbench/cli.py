@@ -109,7 +109,8 @@ def _running_address(folder: Path) -> str | None:
             connection.request("GET", "/api/status", headers={"X-Dendro-Token": token})
             reply = connection.getresponse()
             status = json.loads(reply.read())
-        if reply.status == 200 and Path(status["folder"]) == folder.resolve():
+        # On most Macs, House and house are one folder. The paths would differ.
+        if reply.status == 200 and os.path.samefile(status["folder"], folder):
             return f"http://127.0.0.1:{port}/#token={token}"
     except OSError, ValueError, KeyError, TypeError, http.client.HTTPException:
         pass
