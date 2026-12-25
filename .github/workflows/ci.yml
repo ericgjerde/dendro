@@ -69,7 +69,10 @@ jobs:
           cd "$RUNNER_TEMP"
           "$wheel_env/bin/dendro" --version
           "$wheel_env/bin/dendro" info --reference "$GITHUB_WORKSPACE/data/reference" --json > info.json
-          "$wheel_env/bin/dendro" date "$GITHUB_WORKSPACE/tests/fixtures/known_samples/nh001_297031.csv" --reference "$GITHUB_WORKSPACE/data/reference" --era-start 1500 --era-end 2000 --json > date.json
+          "$wheel_env/bin/dendro" date-classic "$GITHUB_WORKSPACE/tests/fixtures/known_samples/nh001_297031.csv" --reference "$GITHUB_WORKSPACE/data/reference" --era-start 1500 --era-end 2000 --json > classic.json
+          "$wheel_env/bin/dendro" workbench house --no-browser --port 8733 > workbench.log 2>&1 &
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-connrefused --output page.html http://127.0.0.1:8733/
+          kill $!
           WHEEL_ENV="$wheel_env" "$wheel_env/bin/python" - <<'PY'
           import json
           import os
@@ -77,11 +80,12 @@ jobs:
 
           import dendro
 
-          assert dendro.__version__ == "0.3.0"
+          assert dendro.__version__ == "0.4.0"
           assert Path(dendro.__file__).resolve().is_relative_to(Path(os.environ["WHEEL_ENV"]).resolve())
           info = json.loads(Path("info.json").read_text())
           assert info["entries"] > 0 and info["reference_fingerprint"]
-          report = json.loads(Path("date.json").read_text())
-          assert report["best_candidate"]["outer_ring_year"] == 1971
-          assert report["sample"]["bark_edge"] is False
+          classic = json.loads(Path("classic.json").read_text())
+          assert classic["best_candidate"]["outer_ring_year"] == 1971
+          assert classic["sample"]["bark_edge"] is False
+          assert "<title>Dendro workbench</title>" in Path("page.html").read_text()
           PY

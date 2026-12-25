@@ -1,7 +1,7 @@
 [project]
 name = "dendro"
 dynamic = ["version"]
-description = "Northeast-first assisted dendrochronology CLI for ranked ITRDB dating workflows"
+description = "Measure tree rings from scans and date timber from the northeastern United States"
 readme = "README.md"
 requires-python = ">=3.15"
 license = "MIT"
