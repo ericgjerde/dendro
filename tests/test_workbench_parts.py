@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 
 import cv2
@@ -440,6 +441,20 @@ def decode(data: bytes) -> np.ndarray:
 
 # --------------------------------------------------------------------------
 # Jobs
+
+
+def test_a_job_says_that_it_waits_for_another_one():
+    jobs, may_end = Jobs(), threading.Event()
+    try:
+        first = jobs.start(lambda progress: may_end.wait(20))
+        second = jobs.start(lambda progress: "answer")
+        waiting = jobs.get(second)
+        assert waiting["state"] == "waiting"
+        assert waiting["message"] == "Another calculation is running. This one starts after it."
+    finally:
+        may_end.set()
+        jobs._pool.shutdown(wait=True)
+    assert jobs.get(first)["state"] == "done" and jobs.get(second)["result"] == "answer"
 
 
 def test_jobs_report_progress_results_and_problems():

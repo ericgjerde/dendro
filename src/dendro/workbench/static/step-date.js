@@ -11,6 +11,7 @@ const RING_COUNTS = [
 ];
 const BADGES = { recommended: "done", placed: "attention", candidate: "unsure", undated: "nothing" };
 const SHORT_LABELS = { recommended: "Dated", placed: "Within two years", candidate: "Not confirmed", undated: "No date" };
+const SHOWN_MATCHES = 5; // The relative dates of a large building beyond these stay closed.
 const BUILDING_NOTE =
   "A cutting date is not a building date. Builders often used fresh timber, but they also stored and reused it.";
 
@@ -356,6 +357,9 @@ const ringsToCheck = (context, checks) =>
     ),
   );
 
+export const relativeList = (matches) =>
+  h("ul", { class: "relative" }, matches.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.probability)}`))));
+
 /** The result of a joint dating: who supports the date, and the years between the timbers. */
 const otherTimbers = ({ sentences, matches, warnings }) =>
   h(
@@ -363,7 +367,8 @@ const otherTimbers = ({ sentences, matches, warnings }) =>
     { class: "box" },
     h("h3", {}, "Other timbers of the building"),
     h("p", {}, sentences.join(" ")),
-    matches.length > 0 && h("ul", { class: "relative" }, matches.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.probability)}`)))),
+    matches.length > 0 && relativeList(matches.slice(0, SHOWN_MATCHES)),
+    matches.length > SHOWN_MATCHES && h("details", { class: "fold" }, h("summary", {}, `${matches.length - SHOWN_MATCHES} more`), relativeList(matches.slice(SHOWN_MATCHES))),
     warnings.length > 0 && notice("attention", ...warnings.map((text) => h("p", {}, text))),
     h("p", {}, h("a", { href: "#/building" }, "See all timbers together")),
   );

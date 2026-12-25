@@ -29,9 +29,12 @@ class Jobs:
         """Queue ``work``. It receives a function that reports progress as text."""
         job_id = secrets.token_hex(8)
         with self._lock:
+            busy = any(job["state"] in ("waiting", "running") for job in self._jobs.values())
             self._jobs[job_id] = {
                 "state": "waiting",
-                "message": "Waiting to start",
+                "message": "Another calculation is running. This one starts after it."
+                if busy
+                else "Starting",
                 "started": time.monotonic(),
             }
             while len(self._jobs) > KEPT_JOBS:

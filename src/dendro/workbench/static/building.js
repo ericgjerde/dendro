@@ -2,8 +2,10 @@
 
 import * as api from "./api.js";
 import { topBar } from "./frame.js";
-import { statusBadge } from "./step-date.js";
+import { relativeList, statusBadge } from "./step-date.js";
 import { badge, button, h, live, notice, percent, plural, replace, when, working } from "./ui.js";
+
+const NAMED = 5; // Up to this many supporting timbers stand in the table. More would make every row high.
 
 export class BuildingPage {
   static async open(root, project) {
@@ -97,6 +99,12 @@ function result({ rows, matches, left_out: missing, warnings, at }) {
   ];
 }
 
+const supporters = (names) => {
+  if (!names.length) return "No other timber";
+  const list = names.join(", ");
+  return names.length <= NAMED ? list : h("details", { class: "fold" }, h("summary", {}, plural(names.length, "timber")), h("p", { class: "note" }, list));
+};
+
 /** The years between the last rings of two timbers. No calendar year is needed for them. */
 function relativeDates(matches) {
   if (!matches.length) return h("section", {}, h("h2", {}, "Years between the timbers"), h("p", {}, "No two timbers match each other well enough for a relative date."));
@@ -106,7 +114,7 @@ function relativeDates(matches) {
     {},
     h("h2", {}, "Years between the timbers"),
     h("p", { class: "note" }, "These relative dates come from the rings of the timbers. They also hold when no calendar year is known. “Ends” means the last measured ring."),
-    h("ul", { class: "relative" }, needed.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.probability)}`)))),
+    relativeList(needed),
     h(
       "details",
       { class: "fold" },
@@ -235,7 +243,7 @@ function timeline(rows) {
                 found.outer_ring_year === null ? more : more.length > 0 && h("details", { class: "fold" }, h("summary", {}, "More"), more),
               ),
               h("td", {}, alone(found)),
-              h("td", {}, row.supported_by.length ? row.supported_by.join(", ") : "No other timber"),
+              h("td", {}, supporters(row.supported_by)),
             );
           }),
         ),

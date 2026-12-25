@@ -32,6 +32,7 @@ STATUS_LABELS = {
     "undated": "No date",
 }
 WIDER = 25  # Years to add on both sides of a better year outside the search.
+NAMED = 5  # Up to this many supporting timbers are named. A longer list is hard to read.
 LEFT_OUT = {
     "unmatched": "It does not fit path {reference}.",
     "gap": "A gap with an unknown number of rings separates it from path {reference}.",
@@ -239,7 +240,8 @@ def _company(stored: Mapping[str, Any]) -> dict[str, Any] | None:
     ]
     if (supporters := result.get("supported_by")) and result["status"] != "undated":
         one = len(supporters) == 1
-        sentences.append(f"{listed(supporters)} {'supports' if one else 'support'} this date.")
+        who = listed(supporters) if len(supporters) <= NAMED else f"{len(supporters)} of them"
+        sentences.append(f"{who} {'supports' if one else 'support'} this date.")
     if alone := result.get("alone"):
         sentences.append(
             f"Alone, this sample gives {alone['year']} with a probability of {percent(alone['probability'])}."

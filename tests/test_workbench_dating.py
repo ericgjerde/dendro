@@ -457,6 +457,22 @@ def test_timbers_of_one_building_support_each_other(engine):
     assert len(stray["company"]["sentences"]) == 2
 
 
+def test_many_supporting_timbers_are_counted_and_not_named(engine, tree):
+    session = sample(measured(tree, 1), name="Sill")
+    rings = combine(session)
+    request = DatingRequest("Sill", rings, "TSCA", rings.ring_count, False)
+    result = engine.date(request, PLACE, YEARS)
+
+    def sentences(supporters: int) -> list[str]:
+        result["supported_by"] = [f"Post {number}" for number in range(1, supporters + 1)]
+        together = {"timbers": 9, "matches": [], "warnings": []}
+        stored = stored_dating(request, result, place=PLACE, years=YEARS, by_hand=False, together=together)
+        return view_dating(session, stored)["company"]["sentences"]
+
+    assert sentences(5)[1] == "Post 1, Post 2, Post 3, Post 4 and Post 5 support this date."
+    assert sentences(6)[1] == "6 of them support this date."
+
+
 def test_timbers_of_one_tree_are_named(engine, tree):
     """They support the date only once, so every timber that they support must say it."""
     views, found = joint(
