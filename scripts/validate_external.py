@@ -25,8 +25,11 @@ from dendro.reference.tucson_parser import parse_rwl_file
 
 ROOT = Path(__file__).resolve().parents[1]
 STUDY = ROOT / "data/external_validation"
-SNAPSHOT = ROOT / "data/reference/.dendro-reference-manifest.json"
+REFERENCE_DIR = ROOT / "data/reference"
+# Each published study replays against its own frozen catalog. The live manifest
+# in REFERENCE_DIR can gain metadata or sites without changing either study.
 ORIGINAL_SNAPSHOT = STUDY / "reference-v1.json"
+CORRECTED_SNAPSHOT = STUDY / "reference-v2.json"
 DEFAULT_DIR = ROOT / "data/local_validation/external-v1"
 ERA = (1500, 2050)
 MIN_RINGS = 50
@@ -78,7 +81,7 @@ def asset(item: dict, cache: Path, fetch: bool) -> Path:
 def load_reference(catalog: dict, *, corrected: bool = False) -> ChronologyIndex:
     index = ChronologyIndex()
     lock = json.loads((STUDY / "corrections-v2.json").read_bytes()) if corrected else catalog
-    index.load_manifest(SNAPSHOT if corrected else ORIGINAL_SNAPSHOT, frozen=not corrected)
+    index.load_manifest(CORRECTED_SNAPSHOT if corrected else ORIGINAL_SNAPSHOT, frozen=True)
     if index.fingerprint != lock["reference_fingerprint"] or POLICY_VERSION != catalog["policy"]:
         raise ValueError("Reference snapshot or decision policy differs from the frozen baseline.")
     normalize = CrossdateMatcher._normalize_reference_family
@@ -181,7 +184,7 @@ def screen_history(samples: list[Sample]) -> dict:
     hashes = json.loads(ORIGINAL_SNAPSHOT.read_bytes())["source_fingerprints"]
     old_files = []
     for rel, expected in hashes.items():
-        path = SNAPSHOT.parent / rel
+        path = REFERENCE_DIR / rel
         if digest(path.read_bytes()) != expected:
             raise ValueError(f"Reference bytes changed for {rel}")
         old_files.append(path)
@@ -532,7 +535,7 @@ def main():
     if args.directory is None:
         args.directory = DEFAULT_DIR.with_name(f"external-{args.study}")
     inputs = args.inputs or args.directory / "inputs"
-    if any(path.resolve().is_relative_to(SNAPSHOT.parent.resolve()) for path in (args.directory, inputs)):
+    if any(path.resolve().is_relative_to(REFERENCE_DIR.resolve()) for path in (args.directory, inputs)):
         parser.error("Keep evaluation inputs outside the reference bank.")
     catalog = json.loads((STUDY / "collections.json").read_bytes())
     index = load_reference(catalog, corrected=args.study != "v1")

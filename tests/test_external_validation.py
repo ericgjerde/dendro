@@ -212,7 +212,8 @@ def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
     current = study.load_reference(catalog, corrected=True)
     migrated = study.ChronologyIndex()
     migrated.load_manifest(study.ORIGINAL_SNAPSHOT)
-    assert migrated.fingerprint == current.fingerprint != original.fingerprint
+    assert migrated.entries == current.entries and migrated.excluded_channels == current.excluded_channels
+    assert current.fingerprint != original.fingerprint
     assert not current.skipped_files
     with (study.ROOT / "docs/resources/reference-sources.csv").open() as stream:
         audit = {row["reference"]: row for row in csv.DictReader(stream)}
@@ -229,8 +230,23 @@ def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
     assert [e.site_id for e in current.search(species=["ACSA"])] == ["NY052"]
     assert {e.site_id for e in current.search(species=["ACSH"])} == {"NY048", "VT003", "VT004"}
     old = json.loads(study.ORIGINAL_SNAPSHOT.read_bytes())
-    new = json.loads(study.SNAPSHOT.read_bytes())
+    new = json.loads(study.CORRECTED_SNAPSHOT.read_bytes())
     assert new["source_fingerprints"] == old["source_fingerprints"]
+
+
+@pytest.mark.parametrize("corrected, entries", [(False, 165), (True, 151)])
+def test_replays_use_frozen_catalogs_and_ignore_the_live_manifest(corrected, entries, monkeypatch, tmp_path):
+    from dendro.reference import chronology_index
+
+    # A new manifest format and a missing live bank must not reach either study.
+    monkeypatch.setattr(chronology_index, "MANIFEST_FORMAT_VERSION", 99)
+    monkeypatch.setattr(study, "REFERENCE_DIR", tmp_path / "absent")
+    catalog = json.loads((study.STUDY / "collections.json").read_bytes())
+    lock = json.loads((study.STUDY / "corrections-v2.json").read_bytes()) if corrected else catalog
+    index = study.load_reference(catalog, corrected=corrected)
+    assert len(index) == entries
+    assert index.fingerprint == lock["reference_fingerprint"]
+    assert index.data_dir is None
 
 
 def test_corrected_study_is_paired_and_predictions_reproduce_report():
