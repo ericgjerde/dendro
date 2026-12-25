@@ -319,3 +319,12 @@ def test_offline_channel_record_is_covered_by_fingerprint(tmp_path):
     path.unlink()
     with pytest.raises(ValueError, match="fingerprint mismatch"):
         ChronologyIndex(tmp_path)
+
+
+def test_damaged_chronology_is_skipped(tmp_path):
+    decades = ["STNDRD19{}0{}".format(d, "".join(f"{1000 + i:>4}{12:>3}" for i in range(10))) for d in range(5)]
+    (tmp_path / "good.crn").write_text("\n".join(decades) + "\n")
+    (tmp_path / "gap.crn").write_text("\n".join(decades[:2] + decades[3:]) + "\n")
+    index = ChronologyIndex(tmp_path)
+    assert [entry.site_id for entry in index.entries] == ["GOOD"]
+    assert index.skipped_files == ("gap.crn",)

@@ -526,7 +526,10 @@ class ChronologyIndex:
         num_series = 0
 
         if file_type == "crn":
-            chronology = parse_crn_file(filepath)
+            try:
+                chronology = parse_crn_file(filepath)
+            except TucsonFormatError:
+                return None
             if chronology is None:
                 return None
             start_year = chronology.start_year

@@ -1,12 +1,12 @@
 """
-Property and fuzz tests for the RWL parser, with a fixed seed.
+Property and fuzz tests for the RWL and CRN parsers, with a fixed seed.
 
 The rule: a damaged file raises TucsonFormatError with its path and line, or
 gives only right widths on right years, or reports the doubtful reading in
 ``warnings``. It never raises another exception type.
 
-``render`` below writes RWL text on its own, so these tests do not depend on
-the production writer.
+``render`` and ``random_chronology`` below write Tucson text on their own, so
+these tests do not depend on the production writer.
 """
 
 import math
@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from dendro.reference.tucson_parser import TucsonFormatError, parse_rwl_file
+from dendro.reference.tucson_parser import TucsonFormatError, parse_crn_file, parse_rwl_file
 
 SEED = 20261224
 MARKERS = {0.01: 999, 0.001: -9999}
@@ -377,3 +377,120 @@ def test_full_decade_999_and_unknown_codes_are_reported(tmp_path):
     assert np.isnan(series[1952]) and np.isnan(series[1959]) and series[1960] == 120
     assert any("in 1959 is read as a stop marker" in warning for warning in rwl.warnings)
     assert any("uses -1, read as missing rings" in warning for warning in rwl.warnings)
+
+
+def random_chronology(rng: random.Random) -> tuple[str, dict[int, tuple[int, int]]]:
+    """A CRN file in the forms that NOAA has, and its index values with their numbers of samples."""
+    id_width = rng.choice([6, 6, 8])
+    series_id = random_id(rng, id_width)
+    start = rng.choice([rng.randint(-900, -1), rng.randint(0, 999), rng.randint(1000, 1900)])
+    years = range(start, start + rng.randint(1, 90))
+    truth = {year: (rng.randint(1, 3000), rng.randint(1, 150)) for year in years if rng.random() < 0.97}
+    decade_aligned, label = rng.random() < 0.3, rng.choice(["", "", "  STD", " AZ01234", "WA"])
+    lines = header(rng)
+    for decade in range(start - start % 10, years[-1] + 1, 10):
+        year = decade if decade_aligned else max(start, decade)
+        cells = (truth.get(year, (9990, 0)) for year in range(decade, decade + 10))
+        pairs = "".join(f"{value:>4}{depth:>3}" for value, depth in cells)
+        lines.append(f"{series_id:<{id_width}}{year:>4}{pairs}{label}")
+    if rng.random() < 0.3:
+        lines.append(f"ABC   {len(truth):>4}  .405  .449  .420 .98377 297.1000")
+    return "\n".join(lines) + "\n", truth
+
+
+def index_values(chronology) -> dict[int, tuple[float, int]]:
+    rows = zip(chronology.years, chronology.values, chronology.sample_depth)
+    return {int(year): (float(value), int(depth)) for year, value, depth in rows if not math.isnan(value)}
+
+
+def test_valid_chronologies_read_back_exactly(tmp_path):
+    rng = random.Random(SEED + 4)
+    path = tmp_path / "valid.crn"
+    for _ in range(600):
+        text, truth = random_chronology(rng)
+        chronology = parse_crn_file(write(path, text))
+        assert (index_values(chronology) if chronology else {}) == truth, text
+
+
+def test_damaged_chronology_gives_an_error_or_right_values(tmp_path):
+    rng = random.Random(SEED + 5)
+    path = tmp_path / "damaged.crn"
+    outcomes = {"error": 0, "right": 0, "shorter": 0}
+    for _ in range(3000):
+        text, truth = random_chronology(rng)
+        kind, damaged = damage(rng, text)
+        try:
+            chronology = parse_crn_file(write(path, damaged))
+        except TucsonFormatError as exc:
+            assert exc.path == path and f"line {exc.line}" in str(exc)
+            outcomes["error"] += 1
+            continue
+        values = index_values(chronology) if chronology else {}
+        assert values.items() <= truth.items(), (kind, damaged)
+        outcomes["right" if values == truth else "shorter"] += 1
+    assert outcomes["error"] > 1500 and outcomes["right"] > 500, outcomes
+
+
+def test_random_bytes_in_a_chronology_only_raise_the_format_error(tmp_path):
+    rng = random.Random(SEED + 6)
+    path = tmp_path / "noise.crn"
+    alphabet = b"  0123456789-9ABCxyz#.\t\n\r\x00\x1a\xe9\xff"
+    for _ in range(1500):
+        noise = bytes(rng.choice(alphabet) for _ in range(rng.randint(0, 300)))
+        path.write_bytes(CRN_LINE.encode() + b"\n" + noise if rng.random() < 0.5 else noise)
+        try:
+            parse_crn_file(path)
+        except TucsonFormatError as exc:
+            assert str(path) in str(exc)
+
+
+CRN_LINE = "STNDRD1950" + "".join(f"{1000 + i:>4}{12:>3}" for i in range(10))
+CRN_NEXT = CRN_LINE.replace("1950", "1960", 1)
+
+
+@pytest.mark.parametrize(("second", "reason"), [
+    # The files of all four chronologies of a site, such as co573e_crns.crn, repeat the ID.
+    (CRN_LINE, "the values start in 1950, but the line before ends in 1959. A file must have one chronology"),
+    (CRN_LINE.replace("1950", "1970", 1), "the values start in 1970, but the line before ends in 1959"),
+    (CRN_NEXT.replace("STNDRD", "RESID "), "the ID changes from 'STNDRD' to 'RESID'"),
+    (CRN_NEXT.replace("1004 12", "1004   "), "a value has no number of samples"),
+    (CRN_NEXT.replace("1004 12", "1004-12"), "'1004-12' is not a value with its number of samples"),
+    (CRN_NEXT.replace("1004", "1\x0004"), "is not a value with its number of samples"),
+    (CRN_NEXT + "9", "more than ten values"),
+    (CRN_NEXT.replace("1960", "19x0"), "cannot read this line of values"),
+    ("\t".join(CRN_NEXT.replace("1960", "1960 ", 1).split()), "cannot read this line of values"),
+    (CRN_NEXT[:15], "cannot read this line of values"),
+    (CRN_NEXT[:8], "cannot read this line of values"),
+])
+def test_each_fault_of_a_chronology_names_the_line_and_the_reason(tmp_path, second, reason):
+    path = write(tmp_path / "fault.crn", f"{CRN_LINE}\n{second}\n")
+    with pytest.raises(TucsonFormatError) as caught:
+        parse_crn_file(path)
+    assert caught.value.line == 2
+    assert str(caught.value).startswith(f"{path}, line 2: ") and reason in str(caught.value)
+
+
+def test_file_without_chronology_data(tmp_path):
+    for text in ("", "# only a comment\n", "ABC    1 Test Ridge    TSCA\nABC    2 New Hampshire\n"):
+        assert parse_crn_file(write(tmp_path / "empty.crn", text)) is None
+
+
+@pytest.mark.parametrize("header_line", [
+    "855TRWAA MAINE        RED SPRUCE        1097M 04502-07019          1776 1976    ",  # ME005
+    "ABC    2                                      04502-07019          1776 1976    ",
+    " ABC   1 Test Ridge",
+])
+def test_header_line_is_not_data(tmp_path, header_line):
+    chronology = parse_crn_file(write(tmp_path / "header.crn", f"{header_line}\n{CRN_LINE}\n"))
+    assert (chronology.start_year, chronology.end_year) == (1950, 1959)
+
+
+def test_missing_index_value_can_have_no_number_of_samples(tmp_path):
+    text = CRN_LINE.replace("1004 12", "9990   ")
+    values = index_values(parse_crn_file(write(tmp_path / "missing.crn", text)))
+    assert set(range(1950, 1960)) - values.keys() == {1954}
+
+
+def test_index_value_without_samples_is_missing(tmp_path):
+    text = CRN_LINE.replace("1004 12", "1004  0")
+    assert set(range(1950, 1960)) - index_values(parse_crn_file(write(tmp_path / "zero.crn", text))).keys() == {1954}

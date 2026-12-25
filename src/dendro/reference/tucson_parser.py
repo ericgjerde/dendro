@@ -481,22 +481,23 @@ def _parse_rwl_line(
 
 # CRN integers are written right-justified in their fixed-width fields.
 _CRN_INT_FIELD = re.compile(r" *-?\d+")
+_CRN_DEPTH_FIELD = re.compile(r" *\d+| +")
 _CRN_MISSING_VALUES = {9990, -999}
 
 # One CRN slot: (index value, sample depth), or None for padding/missing.
 type _CRNSlot = tuple[int, int] | None
 
 
-def _parse_crn_data_line(line: str, id_width: int) -> tuple[str, int, list[_CRNSlot], bool] | None:
+def _parse_crn_data_line(line: str, id_width: int) -> tuple[str, int, list[_CRNSlot], str] | None:
     """
     Split a CRN line under a fixed-column layout (``id_width`` is 6 or 8).
 
-    Returns ``(line_id, year, slots, clean)`` or None when the line is not a
+    Returns ``(line_id, year, slots, problem)`` or None when the line is not a
     data line under this layout (header, statistics trailer, comment, text).
     ``slots[i]`` is the i-th 7-char value/depth pair, None when it is padding
-    or missing. ``clean`` is True when every pair is a right-justified integer
-    pair and the line ends on a pair boundary, which is how a line read under
-    the correct layout looks.
+    or missing. ``problem`` is empty when every pair is blank or has
+    right-justified integers and the line ends on a pair boundary or with a
+    label such as "STD". A line read under the correct layout looks like that.
     """
     data_start = id_width + 4
     if line.startswith("#") or len(line) < data_start + 7:
@@ -513,34 +514,49 @@ def _parse_crn_data_line(line: str, id_width: int) -> tuple[str, int, list[_CRNS
         return None
 
     # Standard CRN has up to 10 value/depth pairs per line (7 chars each).
-    body = line[data_start:data_start + 70]
-    clean = len(line.rstrip()) <= data_start + 70 and len(body.rstrip()) % 7 == 0
+    body = line[data_start:data_start + 70].rstrip()
+    body += " " * (-len(body) % 7)
+    problem = "the line has more than ten values" if line[data_start + 70:data_start + 71].isdigit() else ""
     slots: list[_CRNSlot] = []
     numeric_pairs = 0
-    for pos in range(0, len(body) - 6, 7):
-        val_field = body[pos:pos + 4]
-        depth_field = body[pos + 4:pos + 7]
-        if not _CRN_INT_FIELD.fullmatch(val_field) or (
-            depth_field.strip() and not _CRN_INT_FIELD.fullmatch(depth_field)
-        ):
-            clean = False
+    has_depths = lacks_depth = False
+    for pos in range(0, len(body), 7):
+        pair = body[pos:pos + 7]
+        if not pair.strip():
+            slots.append(None)
+            continue
+        if not _CRN_INT_FIELD.fullmatch(pair[:4]) or not _CRN_DEPTH_FIELD.fullmatch(pair[4:]):
+            problem = problem or f"{pair.rstrip()!r} is not a value with its number of samples"
         try:
-            val = int(val_field.strip())
-            depth = int(depth_field.strip()) if depth_field.strip() else 1
+            val = int(pair[:4])
+            depth = 1 if pair[4:] == "   " else int(pair[4:])
         except ValueError:
-            # Blank or unreadable pair: keep the slot so later years do not shift.
+            # Unreadable pair: keep the slot so later years do not shift.
             slots.append(None)
             continue
         numeric_pairs += 1
+        has_depths |= pair[4:] != "   "
         if val in _CRN_MISSING_VALUES or depth <= 0:
             slots.append(None)
         else:
             slots.append((val, depth))
+            lacks_depth |= pair[4:] == "   "
 
     if not numeric_pairs:
         return None
+    if has_depths and lacks_depth:
+        problem = problem or "a value has no number of samples"
 
-    return line_id, int(year_field), slots, clean
+    return line_id, int(year_field), slots, problem
+
+
+def _has_crn_data(line: str, id_width: int) -> bool:
+    """Tell if a line is meant to have values. This is also true if it is too damaged to be split."""
+    if line.startswith("#") or line[6:9] in {" 1 ", " 2 ", " 3 "}:
+        return False
+    body = line[id_width:]
+    # Header lines have names. The line after the data has decimal numbers.
+    return sum(map(str.isdigit, body)) >= 10 and sum(map(str.isalpha, body)) < 3 and body.count(".") < 2
 
 
 def _score_crn_layout(lines: list[str], id_width: int) -> tuple[int, int, int] | None:
@@ -562,7 +578,7 @@ def _score_crn_layout(lines: list[str], id_width: int) -> tuple[int, int, int] |
         for prev, nxt in zip(parsed, parsed[1:])
         if nxt[1] == prev[1] - prev[1] % 10 + 10
     )
-    clean_lines = sum(1 for p in parsed if p[3])
+    clean_lines = sum(1 for p in parsed if not p[3])
     return decade_steps, clean_lines, len(parsed)
 
 
@@ -612,6 +628,10 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
     Supports standard ITRDB 6-char site-ID format (cols 1-6 ID, 7-10 year,
     11-80 ten 7-char value/depth pairs) as well as 8-char site-ID variants.
     Preserves exact calendar years across leading/internal `9990` missing codes.
+
+    Returns None if the file has no chronology data. Raises TucsonFormatError if
+    a data line is damaged or does not continue the line before it, for example
+    because the file has several chronologies.
     """
     filepath = Path(filepath)
 
@@ -622,22 +642,24 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
     year_to_val: dict[int, float] = {}
     year_to_depth: dict[int, int] = {}
     data_line_id: str | None = None
+    next_year: int | None = None
+    next_line = ""  # The ID and the year that the next data line must have
 
     layout = _detect_crn_layout(lines)
     if layout is None:
         return None
     id_width, _ = layout
 
-    for line in lines:
+    for number, line in enumerate(lines, 1):
         parsed = _parse_crn_data_line(line, id_width)
         if parsed is None:
+            # The rest of a file that was cut can be shorter than the ID and the year.
+            cut = next_line and line.strip() and (line.startswith(next_line) or next_line.startswith(line))
+            if cut or _has_crn_data(line, id_width):
+                raise TucsonFormatError("cannot read this line of values", path=filepath, line=number)
             continue
 
-        line_id, line_year, slots, _ = parsed
-        if data_line_id is None:
-            data_line_id = line_id
-        elif line_id != data_line_id:
-            continue
+        line_id, line_year, slots, problem = parsed
 
         # Slot 0 normally holds the year in the year field. A first line that
         # starts mid-decade comes in two forms:
@@ -649,6 +671,19 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
         offset = line_year % 10
         if offset and all(cell is None for cell in slots[:offset]):
             line_year -= offset
+
+        if not problem and data_line_id is not None:
+            if line_id != data_line_id:
+                problem = f"the ID changes from {data_line_id!r} to {line_id!r}"
+            elif line_year != next_year:
+                problem = f"the values start in {line_year}, but the line before ends in {next_year - 1}"
+            if problem:
+                problem += ". A file must have one chronology without missing lines"
+        if problem:
+            raise TucsonFormatError(problem, path=filepath, line=number)
+        data_line_id = line_id
+        next_year = line_year + (len(slots) if line_year % 10 else 10)
+        next_line = f"{line_id:<{id_width}}{next_year:>4}"
 
         for slot, cell in enumerate(slots):
             if cell is None:
