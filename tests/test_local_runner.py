@@ -89,9 +89,14 @@ def _analyzer(year: int | None, *, status: str | None = None, calls: list | None
 def _reference_dir(root: Path) -> Path:
     path = root / "references"
     path.mkdir(parents=True, exist_ok=True)
-    # A minimal fixed-width RWL sample that the real index can parse.
+    # A minimal RWL sample that the real index can parse: the year ends in
+    # column 12 and each line has ten widths.
     (path / "sample.rwl").write_text(
-        "SERIES 1900" + "".join(f"{value:6d}" for value in range(100, 130)) + "   999\n"
+        "".join(
+            f"SERIES  {1900 + first}" + "".join(f"{100 + first + i:6d}" for i in range(10)) + "\n"
+            for first in (0, 10, 20)
+        )
+        + "SERIES  1930   999\n"
     )
     return path
 

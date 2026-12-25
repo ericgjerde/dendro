@@ -29,7 +29,7 @@ from .metadata import (
     local_sidecar_path,
     resolve_reference_metadata,
 )
-from .tucson_parser import Chronology, RWLFile, parse_crn_file, parse_rwl_file
+from .tucson_parser import Chronology, RWLFile, TucsonFormatError, parse_crn_file, parse_rwl_file
 
 MANIFEST_FILENAME = ".dendro-reference-manifest.json"
 # Bump when the parser or the master-chronology conditioning changes what a
@@ -500,9 +500,12 @@ class ChronologyIndex:
             num_series = int(np.nanmax(chronology.sample_depth)) if len(chronology.sample_depth) else 1
             master = self._build_crn_master(chronology)
         else:
-            rwl = parse_rwl_file(filepath)
-            if not rwl.series:
+            # One damaged series must not remove the site. The entry records what was left out.
+            try:
+                rwl = parse_rwl_file(filepath, strict=False)
+            except TucsonFormatError:
                 return None
+            warnings.extend(rwl.warnings)
             start_year, end_year, num_years, num_series, master, build_warnings = self._build_rwl_entry(rwl)
             warnings.extend(build_warnings)
 
@@ -792,7 +795,7 @@ class ChronologyIndex:
             return parse_curated_chronology_file(filepath)
         if metadata.file_type == "crn":
             return parse_crn_file(filepath)
-        return parse_rwl_file(filepath)
+        return parse_rwl_file(filepath, strict=False)
 
     def save_manifest(self, filepath: str | Path):
         filepath = Path(filepath)
