@@ -64,11 +64,12 @@ export const dateStep = {
       return Boolean(rings && !rings.problem && context.references && !context.references.problem);
     };
     return live(
-      () => [ready(), store.description.dating?.at, Boolean(context.running)],
+      () => [ready(), store.description.dating?.at, store.description.dating?.stale, Boolean(context.running)],
       () => {
         const { dating } = store.description;
+        const done = dating && !dating.stale;
         const name = context.running ? "Dating" : dating?.together ? "Date this sample alone" : dating ? "Date again" : "Date this sample";
-        return ready() && button(name, () => start(context), { kind: "primary", disabled: Boolean(context.running) });
+        return ready() && button(name, () => start(context), { kind: done ? "" : "primary", disabled: Boolean(context.running) });
       },
     );
   },
