@@ -90,12 +90,18 @@ AUDITED_STATE_CORRECTIONS = {
     "30d849f0150119c0ffa07bd00cb85d63945ba77ca1fa8aaab79dafdc3a9405bb": "ME",  # Wonderland
     "6f1d4fb75a23ec995e293f975e9898426745bb07d839ac8022c297f9d53af659": "NY",  # Mohonk Preserve
 }
-# In manifests before version 5, these two did not have the name of the other files from their place.
+# In manifests before version 5, these did not have the name of the other files from the same place or trees.
 AUDITED_SITE_NAMES = {
     # ME050, with ME017 and ME018. Its title has the malformed species "PIRUE", so it had its file name.
     "a900680c1e7b7810414f736a03d92f2dbb7eedc6b09da9aadc06f2c40f3c46ec": "Ironbound Island",
     # NY025, with NY003 and NY005. Its title is "Mohonk Lake 1996 Update".
     "c0a26a138edbf0abf63bf6374993135101cb774bfd43ac76e02369eedd3e52e1": "Mohonk Lake",
+    # MA020, with MA016. NOAA has the same 31 series under two names.
+    "95994e74a514af2ac28629d37c5514a2d8ea15d76aa3f0dfde74880f0cb06b78": "Tekoa Mountain",
+    # ME034, with ME033, which has 15 of its 20 series.
+    "f7833cc89e38d3de9a9116b2bf3c4a66ae453ff1ca91c16927ab907adb0254d3": "Acadia National Park Regional",
+    # ME035, with ME033, which has 14 of its 20 series.
+    "3cff6d49529e1c9ae69b69489828a375bc98aa75cde8efae6c7d27383993e92d": "Acadia National Park Regional",
 }
 _AUDITED_CHANNELS = {
     "e50f9fc26c42ac7e373219b86dcdade64640f0b597f08e14ca243342eda90ffd": "earlywood density",  # ME005E

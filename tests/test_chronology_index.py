@@ -1,10 +1,15 @@
 """Tests for the persisted reference manifest."""
 
+import itertools
 import json
 import os
 import time
 from pathlib import Path
 
+import numpy as np
+import pytest
+
+from dendro.reference import chronology_index
 from dendro.reference.chronology_index import MANIFEST_FORMAT_VERSION, ChronologyIndex
 
 
@@ -227,7 +232,7 @@ def test_skipped_files_are_exposed_and_subset_rebuilds_lookups_and_fingerprint(t
     first_path = state_dir / "nh001.rwl"
     second_path = state_dir / "nh002.rwl"
     _write_rwl(first_path)
-    _write_rwl(second_path)
+    _write_rwl(second_path, start_year=1901)  # Other rings. Files with the same rings are one site.
     (state_dir / "nh001-rwl-noaa.txt").write_text(
         "# Fritts - First Pond - TSCA - ITRDB NH001\n"
     )
@@ -328,3 +333,115 @@ def test_damaged_chronology_is_skipped(tmp_path):
     index = ChronologyIndex(tmp_path)
     assert [entry.site_id for entry in index.entries] == ["GOOD"]
     assert index.skipped_files == ("gap.crn",)
+
+
+def _write_site(folder: Path, code: str, name: str, series: dict[str, tuple[int, list[int]]], marker: int = 999) -> None:
+    """A file with some series, which have a first year and widths, and a template with the site name."""
+    lines = []
+    for series_id, (start, widths) in series.items():
+        values = [*widths, marker]
+        first = 0
+        while first < len(values):
+            count = 10 - (start + first) % 10
+            lines.append(f"{series_id:<8}{start + first:4d}" + "".join(f"{v:6d}" for v in values[first:first + count]))
+            first += count
+    (folder / f"{code}.rwl").write_text("\n".join(lines) + "\n")
+    _write_template(folder / f"{code}-rwl-noaa.txt", name)
+
+
+def _write_template(path: Path, name: str) -> None:
+    path.write_text(f"#   Site_Name: {name}\n#   Tree_Species_Code: QURU\n")
+
+
+def _widths(seed: int, count: int = 70) -> list[int]:
+    return np.random.default_rng(seed).integers(20, 400, count).tolist()
+
+
+def _site_names(folder: Path) -> dict[str, str]:
+    return {Path(entry.filepath).name: entry.site_name for entry in ChronologyIndex(folder).entries}
+
+
+def test_files_with_the_same_rings_are_one_site(tmp_path: Path):
+    """NOAA has the 31 oaks of MA016 under another site name in MA020. They cannot confirm each other."""
+    _write_site(tmp_path, "ma016", "Tekoa Mountain", {"A1": (1893, _widths(1)), "A2": (1901, _widths(2))})
+    # The regional file has other IDs, more series, 7 more years of one series, and the unit 0.001 mm.
+    regional = {"R1": (1886, _widths(9, 7) + _widths(1)), "R2": (1901, _widths(3)), "R3": (1905, _widths(4))}
+    regional = {key: (start, [10 * width for width in widths]) for key, (start, widths) in regional.items()}
+    _write_site(tmp_path, "ma020", "Hampden County", regional, marker=-9999)
+    with (tmp_path / "ma020.rwl").open("a") as file:
+        file.write("R4      1900   100   1x0 -9999\n")  # A damaged series does not stop the comparison.
+    # The same widths in other years, and other widths in the same years, are other trees.
+    _write_site(tmp_path, "ma021", "Moved Hill", {"A1": (1903, _widths(1))})
+    _write_site(tmp_path, "ma022", "Other Hill", {"A1": (1893, _widths(5))})
+    # The chronology of MA016 has no series, but it comes from the same trees. Its template can have another name.
+    values = "".join(f"{900 + 10 * i:4d}  2" for i in range(10))
+    (tmp_path / "ma016.crn").write_text(f"TEK01 1900{values}\nTEK01 1910{values}\n")
+    _write_template(tmp_path / "ma016-crn-noaa.txt", "Mount Tekoa")
+
+    index = ChronologyIndex(tmp_path)
+    entries = {Path(entry.filepath).name: entry for entry in index.entries}
+    assert {name: entry.site_name for name, entry in entries.items()} == {
+        "ma016.crn": "Hampden County", "ma016.rwl": "Hampden County", "ma020.rwl": "Hampden County",
+        "ma021.rwl": "Moved Hill", "ma022.rwl": "Other Hill",
+    }
+    assert entries["ma016.rwl"].parser_warnings == [
+        "The site name was 'Tekoa Mountain'. It is 'Hampden County' now, because files with these names have the same rings."
+    ]
+    assert not any("site name" in text for text in entries["ma020.rwl"].parser_warnings)
+    assert ChronologyIndex(tmp_path).entries == index.entries  # From the saved manifest
+
+
+@pytest.mark.parametrize("codes", list(itertools.permutations(["ma001", "ma002", "ma003"])))
+def test_a_chain_of_copies_is_one_site(tmp_path: Path, codes):
+    """The first and the last file have no common series. The order of the files does not matter."""
+    a, b, c, d = ((1893, _widths(seed)) for seed in range(4))
+    for code, name, series in zip(codes, ("Large", "Middle", "Small"), ({"1": a, "2": b, "3": c}, {"4": a, "5": d}, {"6": d})):
+        _write_site(tmp_path, code, name, series)
+    assert set(_site_names(tmp_path).values()) == {"Large"}
+
+
+def test_what_counts_as_the_same_rings(tmp_path: Path):
+    """The rule needs the same 30 years from the start of a decade, with 25 widths that are not all equal."""
+    gap = [-999] * 29
+    pairs = {
+        "same": ((1891, _widths(1, 39)), (1891, _widths(1, 39))),  # 1900 to 1929
+        "short": ((1891, _widths(2, 38)), (1891, _widths(2, 38))),
+        "break": ((1900, [150, *gap, *_widths(3)]), (1900, [80, *gap, *_widths(4)])),
+        "constant": ((1900, [100] * 40), (1900, [150] * 40)),
+    }
+    for number, (name, (one, two)) in enumerate(pairs.items()):
+        _write_site(tmp_path, f"ma{number}01", f"{name} 1", {"A": one})
+        _write_site(tmp_path, f"ma{number}02", f"{name} 2", {"B": two})
+    names = _site_names(tmp_path)
+    assert {name for number, name in enumerate(pairs) if names[f"ma{number}01.rwl"] == names[f"ma{number}02.rwl"]} == {"same"}
+
+
+def test_enrichment_keeps_copies_in_one_site(tmp_path: Path):
+    for code in ("ma016", "ma020"):
+        _write_site(tmp_path, code, code, {"A1": (1893, _widths(1))})
+        (tmp_path / f"{code}-rwl-noaa.txt").write_text("")
+    index = ChronologyIndex(tmp_path)
+    _write_template(tmp_path / "ma016-rwl-noaa.txt", "Tekoa Mountain")
+    _write_template(tmp_path / "ma020-rwl-noaa.txt", "Hampden County")
+    assert index.enrich_missing_metadata() > 0
+    assert [entry.site_name for entry in index.entries] == ["Tekoa Mountain"] * 2
+
+    # A manifest can also be used without the raw files.
+    for entry in index.entries:
+        entry.species = ""
+        Path(entry.filepath).unlink()
+    assert index.enrich_missing_metadata() > 0
+
+
+def test_rebuild_from_an_older_manifest_corrects_the_audited_names(tmp_path: Path, monkeypatch):
+    """An offline rebuild keeps the names of the old manifest. NY025 was "Mohonk Lake 1996 Update" there."""
+    _write_rwl(tmp_path / "ny025.rwl")
+    index = ChronologyIndex(tmp_path)
+    index.entries[0].site_name, index.entries[0].metadata_source = "Mohonk Lake 1996 Update", "embedded,remote"
+    index.save_manifest(index.manifest_path)
+    manifest = json.loads(index.manifest_path.read_text())
+    index.manifest_path.write_text(json.dumps(manifest | {"format_version": MANIFEST_FORMAT_VERSION - 1}))
+
+    digest = manifest["source_fingerprints"]["ny025.rwl"]
+    monkeypatch.setitem(chronology_index.AUDITED_SITE_NAMES, digest, "Mohonk Lake")
+    assert ChronologyIndex(tmp_path).entries[0].site_name == "Mohonk Lake"

@@ -212,8 +212,14 @@ def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
     current = study.load_reference(catalog, corrected=True)
     migrated = study.ChronologyIndex()
     migrated.load_manifest(study.ORIGINAL_SNAPSHOT)
-    # Migration also gives two entries the site name of the other collections from their place.
-    corrected = {"ME050": ("me050", "Ironbound Island"), "NY025": ("Mohonk Lake 1996 Update", "Mohonk Lake")}
+    # Migration also gives five entries the site name of the other collections from the same place or trees.
+    corrected = {
+        "ME050": ("me050", "Ironbound Island"),
+        "NY025": ("Mohonk Lake 1996 Update", "Mohonk Lake"),
+        "MA020": ("Tekoa Mountain Wildlife Management Area", "Tekoa Mountain"),
+        "ME034": ("Acadia National Park Stand 6", "Acadia National Park Regional"),
+        "ME035": ("Acadia National Park Stand 8", "Acadia National Park Regional"),
+    }
     for entry in current.entries:
         if entry.site_id in corrected:
             frozen, name = corrected[entry.site_id]
