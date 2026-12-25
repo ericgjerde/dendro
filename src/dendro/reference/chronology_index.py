@@ -495,7 +495,8 @@ class ChronologyIndex:
 
         for group in set(united.values()):
             members = [entry for entry in self.entries if entry.site_name in group]
-            name = max(members, key=lambda entry: entry.num_series).site_name
+            # A file without a site name has its own code as the name, which says less.
+            name = max(members, key=lambda entry: (entry.site_name != Path(entry.filepath).stem, entry.num_series)).site_name
             for entry in members:
                 if entry.site_name != name:
                     entry.parser_warnings.append(

@@ -391,6 +391,15 @@ def test_files_with_the_same_rings_are_one_site(tmp_path: Path):
     assert ChronologyIndex(tmp_path).entries == index.entries  # From the saved manifest
 
 
+def test_site_name_is_better_than_a_file_code(tmp_path: Path):
+    """An old download can have the measurements without a name, and the chronology with one."""
+    _write_site(tmp_path, "ma016", "", {"A1": (1893, _widths(1)), "A2": (1901, _widths(2)), "A3": (1905, _widths(3))})
+    values = "".join(f"{900 + 10 * i:4d}  2" for i in range(10))
+    (tmp_path / "ma016.crn").write_text(f"TEK01 1900{values}\nTEK01 1910{values}\n")
+    _write_template(tmp_path / "ma016-crn-noaa.txt", "Tekoa Mountain")
+    assert _site_names(tmp_path) == {"ma016.crn": "Tekoa Mountain", "ma016.rwl": "Tekoa Mountain"}
+
+
 @pytest.mark.parametrize("codes", list(itertools.permutations(["ma001", "ma002", "ma003"])))
 def test_a_chain_of_copies_is_one_site(tmp_path: Path, codes):
     """The first and the last file have no common series. The order of the files does not matter."""
