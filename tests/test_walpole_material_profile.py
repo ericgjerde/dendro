@@ -40,7 +40,7 @@ def test_species_and_group_lookup_cover_walpole_target_materials():
     assert profile.material_group_for_species("QUSP") == "oak"
     assert profile.material_group_for_species("QUPR") == "oak"
     assert profile.material_group_for_species("QURU") == "oak"
-    assert profile.material_group_for_species("CADE") == "chestnut"
+    assert profile.material_group_for_species("CADE") is None  # incense cedar
     assert profile.material_group_for_species("CADN") == "chestnut"
     assert profile.material_group_for_species("american chestnut") == "chestnut"
     assert "QUSP" in profile.group("oak").species_codes

@@ -23,14 +23,16 @@ SHRINKAGE = 300.0
 NEIGHBORS = 60
 
 _CONIFER_GENERA = {"AB", "CH", "JU", "LA", "PC", "PI", "PS", "TA", "TH", "TS"}
+# Conifers whose first two letters also stand for broadleaved trees.
+_CONIFER_CODES = {"CADE", "CANO", "MEGL", "SEGI"}
 _RING_POROUS_GENERA = {"CA", "FR", "QU", "RO", "UL"}
-_RING_POROUS_CODES = {"CYAL", "CYGL", "CYLA", "CYOV", "CYTO", "SAAL"}
+_RING_POROUS_CODES = {"CYAL", "CYGL", "CYLA", "CYOV", "CYTE", "CYTO", "SAAL"}
 
 
 def wood_group(species: str) -> str:
     """Broad anatomical group: conifer, ring-porous or diffuse-porous."""
     code = species.upper()
-    if code[:2] in _CONIFER_GENERA:
+    if code[:2] in _CONIFER_GENERA or code in _CONIFER_CODES:
         return "conifer"
     if code[:2] in _RING_POROUS_GENERA or code in _RING_POROUS_CODES:
         return "ring-porous"

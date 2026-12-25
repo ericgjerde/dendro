@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 
 from dendro.dating import NetworkModel, ReferenceBank, date_series
+from dendro.dating.model import wood_group
 from dendro.dating.report import to_dict
 from dendro.dating.series import standardize_widths
 from dendro.dating.single import classify, resolve_search, resolve_species
-from dendro.dating.species import GROUPS, NAMES
+from dendro.dating.species import GROUPS, NAMES, species_codes
 from dendro.reference.metadata import SPECIES_CODES
 from tests.dating_world import PLACE, World
 
@@ -164,8 +165,18 @@ def test_unknown_species_and_place(world, model):
 
 
 def test_species_without_references_uses_relatives(world, model):
-    result = date_series(world.tree(1789, 150), model=model, species="CADE", location=PLACE)
+    result = date_series(world.tree(1789, 150), model=model, species="CADN", location=PLACE)
     assert any("no reference for American chestnut" in warning for warning in result.warnings)
+
+
+def test_trees_that_share_letters_keep_their_own_wood():
+    """The wood group follows from the first two letters of the code, with these exceptions."""
+    wood = {code: wood_group(code) for code in ("CADE", "CANO", "MEGL", "SEGI", "CADN", "CYTE")}
+    assert wood == dict.fromkeys(("CADE", "CANO", "MEGL", "SEGI"), "conifer") | {
+        "CADN": "ring-porous",
+        "CYTE": "ring-porous",
+    }
+    assert species_codes("chestnut") == ("CADN",)
 
 
 def test_species_can_be_names_codes_or_groups(world, model):

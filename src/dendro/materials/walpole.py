@@ -265,7 +265,7 @@ WALPOLE_PROFILE_V1_DATA: dict[str, Any] = {
             "display_name": "American chestnut",
             "support_status": "required_coverage",
             "context_weight": 0.10,
-            "species_codes": ("CADE", "CADN"),
+            "species_codes": ("CADN",),
             "aliases": ("chestnut", "american chestnut", "castanea dentata"),
             "notes": (
                 "Historically likely in the region and required for Walpole support "
@@ -365,14 +365,6 @@ WALPOLE_PROFILE_V1_DATA: dict[str, Any] = {
             "mapping_quality": "direct",
             "notes": "Grouped with Walpole oak because the profile operates at the material-group level.",
             "citations": ("usfs_eastern_region_tree_species_codes",),
-        },
-        {
-            "species_code": "CADE",
-            "material_group": "chestnut",
-            "label": "american chestnut",
-            "mapping_quality": "direct",
-            "notes": "Required Walpole support group with no local reference corpus yet.",
-            "citations": ("unh_native_trees", "harvard_forest_chestnut_history"),
         },
         {
             "species_code": "CADN",
