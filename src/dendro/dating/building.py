@@ -56,6 +56,9 @@ MARGINAL = 16
 MAX_SPECIES = 6
 # A dated partner counts as support from this t value. Chance reaches it about once in 100.
 SUPPORT_T = 2.5
+# Two cores of one tree correlate this well in 1 of 7 cases, two trees of one site in 1 of 400.
+SAME_TREE_R = 0.80
+SAME_TREE_RINGS = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -408,6 +411,7 @@ def date_building(
         placements, visited, left_open, [names[usable[position]] for position in order]
     )
     _add_support(building)
+    _add_same_trees(building)
     return building
 
 
@@ -559,3 +563,13 @@ def _add_support(building: BuildingDating) -> None:
             if timber.name in (match.first, match.second) and match.t >= SUPPORT_T
         ]
         timber.supported_by = [name for name in partners if name in placed]
+
+
+def _add_same_trees(building: BuildingDating) -> None:
+    """Name timbers that may come from one tree. They are not independent evidence."""
+    for match in building.matches:
+        if match.correlation >= SAME_TREE_R and match.overlap >= SAME_TREE_RINGS:
+            building.warnings.append(
+                f"{match.first} and {match.second} match so closely (r = {match.correlation:.2f}) that they may "
+                f"come from one tree. In that case they support the date only once."
+            )

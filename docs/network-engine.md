@@ -31,11 +31,13 @@ The year is always that of the **outermost measured ring**. It is the cutting ye
 
 The engine can place a sample and still not know whether you counted each ring once. `--ring-count` states how far the count can be trusted.
 
-| Value | Use it when | Chance of an error in the count that the engine assumes |
+| Value | Use it when | Errors that the engine expects |
 | --- | --- | --- |
-| `verified` | two radii give the same count, or an expert has crossdated them | 5 % |
-| `reviewed` | one person counted one radius carefully (default) | 30 % |
-| `automatic` | nobody checked the detector's boundaries | 70 % |
+| `verified` | two radii give the same count, or an expert has crossdated them | in 5 of 100 samples, then 6 in 1,000 rings |
+| `reviewed` | one person counted one radius carefully (default) | in 30 of 100 samples, then 1 in 100 rings |
+| `automatic` | nobody checked the detector's boundaries | in every sample, 2 to 42 in 100 rings, as [measured](imaging-validation.md) |
+
+An `automatic` count almost never gives an exact year. Check the marks first.
 
 A wrong count in the inner rings leaves a trace, because the rings before the error no longer fit. A wrong count in the last ten rings leaves almost none. The date then moves by a year without a warning.
 

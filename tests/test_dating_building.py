@@ -82,6 +82,19 @@ def test_an_unusable_timber_does_not_block_the_others(world, model):
     assert record["timbers"][1]["warnings"] == result.timbers[1].warnings
 
 
+def test_timbers_that_may_come_from_one_tree_are_named(world, model):
+    rng = np.random.default_rng(4)
+    tree = world.tree(1788, 110)
+    timbers = [
+        Timber("joist a", tree[-90:] * np.exp(0.08 * rng.normal(size=90)), "TSCA", "verified"),
+        Timber("joist b", tree[:-3] * np.exp(0.08 * rng.normal(size=107)), "TSCA", "verified"),
+        timber(world, "sill", 1786, 120),
+    ]
+    notes = date_building(timbers, location=PLACE, model=model).warnings
+    assert len(notes) == 1
+    assert "joist a" in notes[0] and "joist b" in notes[0] and "one tree" in notes[0]
+
+
 def test_order_does_not_matter(world, model):
     timbers = [timber(world, "a", 1786, 90), timber(world, "b", 1780, 60), timber(world, "c", 1783, 60)]
     first = date_building(timbers, location=PLACE, model=model)
