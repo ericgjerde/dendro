@@ -378,6 +378,13 @@ def test_strip_follows_a_bent_path_and_marks_what_lies_outside():
     assert strip[0, 300] == 128  # 256 pixels above row 100 there is no scan.
 
 
+def test_strip_beside_a_very_long_scan_is_empty():
+    scan = OpenScan(np.zeros((60, 40_000), dtype=np.uint8))  # OpenCV maps from at most 32,767 pixels.
+    points = [[100, 0], [100, 59]]
+    assert np.any(decode(scan.strip_tile(points, 0, 0, 0)) == 0)
+    assert np.all(decode(scan.strip_tile(points, 0, 0, 1)) == 128)  # 156 to 667 pixels left of the scan.
+
+
 def test_reduced_levels_line_up_with_the_scan():
     image = np.zeros((1000, 3001), dtype=np.uint8)
     image[:, 1600:] = 255
