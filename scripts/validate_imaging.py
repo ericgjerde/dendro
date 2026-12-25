@@ -1214,7 +1214,9 @@ def align_widths(human: np.ndarray, found: np.ndarray, most: int = 3) -> dict:
 
     One human ring may correspond to several detected ones (false boundaries) and
     the reverse (missed boundaries). Detected rings after the last human ring are
-    ignored, because the image continues past the measured wood.
+    ignored, because the image continues past the measured wood. ``outside`` is
+    the part of ``false`` that lies in the bark or at the outer edge of the
+    outermost measured ring. A mark at that edge is right, but it still counts as false.
     """
     a, b = np.concatenate([[0.0], np.cumsum(human)]), np.concatenate([[0.0], np.cumsum(found)])
     n, m = len(human), len(found)
@@ -1243,7 +1245,7 @@ def align_widths(human: np.ndarray, found: np.ndarray, most: int = 3) -> dict:
         if di == dj == 1:
             pairs.append((i - 1, j - 1))
         i, j = i - di, j - dj
-    return {"missed": int(missed), "false": int(false + j), "pairs": pairs[::-1]}
+    return {"missed": int(missed), "false": int(false + j), "outside": int(j), "pairs": pairs[::-1]}
 
 
 def wood_line(gray: np.ndarray, share: float) -> np.ndarray:
@@ -1271,7 +1273,7 @@ def _whole_part(job: tuple) -> list[dict]:
         x, y = np.log(human[pairs[:, 0]]), np.log(np.maximum(found[pairs[:, 1]], 1e-6))
         rows.append({
             "core": core, "line": share, "dpi": round(dpi), "rings": len(human), "missed": aligned["missed"],
-            "false": aligned["false"], "paired": len(pairs),
+            "false": aligned["false"], "outside": aligned["outside"], "paired": len(pairs),
             "correlation": round(float(np.corrcoef(x, y)[0, 1]), 4) if len(pairs) > 5 else None,
             "width_error": round(float(np.median(np.abs(np.expm1(y - x)))), 4) if len(pairs) else None,
         })
@@ -1295,6 +1297,10 @@ COUNTED_CORES = {
     "00070040a": ("Pinus sylvestris", 95, 29400),
 }
 
+# Beside the pith these cores run along the rings, and wood rays cross the path instead. The x position
+# where this starts was read from the marks of the new detector, after the score.
+RAYS_FROM = {"00034004a": 25400, "00034004b": 13700, "00037029b": 28400, "00070040a": 26600}
+
 
 def _counts_part(job: tuple) -> dict:
     core, data, detector, options = job
@@ -1305,7 +1311,13 @@ def _counts_part(job: tuple) -> dict:
     for share in CORE_OFFSETS:
         path = wood_line(gray, share)
         path[1, 0] = pith
-        row[f"found_at_{share}"] = len(DETECTORS[detector](gray, path, WHOLE_DPI, **options)["positions"])
+        detection = DETECTORS[detector](gray, path, WHOLE_DPI, **options)
+        marks = path[0, 0] + np.asarray(detection["positions"], dtype=np.float64)
+        row[f"found_at_{share}"] = len(marks)
+        row[f"before_rays_at_{share}"] = int((marks < RAYS_FROM.get(core, pith)).sum())
+        if "confidence" in detection:
+            stated = np.sum(1.0 - detection["confidence"]) + np.sum(detection["expected_missed"])
+            row[f"stated_errors_at_{share}"] = round(float(stated), 1)
     return row
 
 
@@ -1314,6 +1326,7 @@ def _counts_part(job: tuple) -> dict:
 CONFIDENCE_BINS = (0.0, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98, 1.0)
 MISSED_BINS = (0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0)
 REVIEW_RISKS = (0.5, 0.3, 0.2, 0.1, 0.05, 0.02)
+STATED_SHARES = (0.0, 0.05, 0.1, 0.2, 0.4, 0.7)
 RATES = ("recall", "precision", "errors_per_100", "wide_errors_per_100", "zero_errors", "at_most_one")
 
 
@@ -1408,6 +1421,25 @@ def expected_errors(rows: list[dict]) -> dict:
     }
 
 
+def radii_by_stated_errors(rows: list[dict]) -> list[dict]:
+    """Group radii by the expected number of errors per detected boundary, and count the real errors."""
+    share = [r["stated_errors"] / max(1, r["detected"]) for r in rows]
+    table = []
+    for low, high in zip(STATED_SHARES, (*STATED_SHARES[1:], math.inf), strict=True):
+        part = [r for r, s in zip(rows, share, strict=True) if low <= s < high]
+        if part:
+            errors = np.array([r["missed"] + r["false"] for r in part])
+            annotated = max(1, sum(r["annotated"] for r in part))
+            table.append({
+                "from": low, "to": high if math.isfinite(high) else None, "radii": len(part),
+                "stated_per_100": round(100 * sum(r["stated_errors"] for r in part) / annotated, 2),
+                "found_per_100": round(100 * float(errors.sum()) / annotated, 2),
+                "zero_errors": round(float((errors == 0).mean()), 4),
+                "at_most_one": round(float((errors <= 1).mean()), 4),
+            })
+    return table
+
+
 def _wood(species: str) -> str:
     for name, group in (
         ("ring-porous", RING_POROUS | {"Gleditsia triacanthos"}), ("semi-ring-porous", SEMI_RING_POROUS),
@@ -1444,6 +1476,7 @@ def report(rows: list[dict], name: str) -> dict:
                 entry["missed_probability"] = reliability([p for r in part for p in r["interval_scores"]], MISSED_BINS)
                 entry["expected_errors"] = expected_errors(part)
                 entry["review"] = review_effect(part)
+                entry["by_stated_errors"] = radii_by_stated_errors(part)
             summary[label][group] = entry
     images = defaultdict(list)
     for row in rows:

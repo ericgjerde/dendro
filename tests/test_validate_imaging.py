@@ -233,6 +233,13 @@ def test_expected_errors_are_compared_with_the_errors_that_were_made():
         {"annotated": 10, "missed": 4, "false": 0, "stated_errors": 3.5},
     ]
     assert V.expected_errors(rows) == {"stated_per_100": 9.0, "found_per_100": 12.0, "rank_correlation": 1.0}
+    for row, detected in zip(rows, (20, 20, 6), strict=True):
+        row["detected"] = detected
+    table = V.radii_by_stated_errors(rows)
+    assert [(t["from"], t["to"], t["radii"]) for t in table] == [(0.0, 0.05, 1), (0.05, 0.1, 1), (0.4, 0.7, 1)]
+    assert [t["found_per_100"] for t in table] == [0.0, 10.0, 40.0]
+    assert [t["stated_per_100"] for t in table] == [0.0, 5.0, 35.0]
+    assert [t["zero_errors"] for t in table] == [1.0, 0.0, 0.0]
 
 
 def test_report_writes_tables(tmp_path, monkeypatch, capsys):
@@ -261,6 +268,8 @@ def test_width_alignment_counts_missed_and_false_rings():
     beyond = edges[-1] + np.cumsum(rng.uniform(0.5, 2, 6))  # wood after the last measured ring
     clean = V.align_widths(human, np.diff(np.concatenate([[0.0], edges, beyond])))
     assert (clean["missed"], clean["false"], len(clean["pairs"])) == (0, 0, 90)
+    bark = V.align_widths(human, np.diff(np.concatenate([[0.0, 3.1, 7.4], 7.4 + edges, 7.4 + beyond])))
+    assert (bark["missed"], bark["false"], bark["outside"]) == (0, 2, 2)
     fewer = np.delete(edges, [10, 40, 41, 70])
     extra = np.sort(np.append(fewer, [edges[20] + 0.4 * human[21], edges[60] + 0.5 * human[61]]))
     changed = V.align_widths(human, np.diff(np.concatenate([[0.0], extra, beyond])))
