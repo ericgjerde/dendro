@@ -13,7 +13,7 @@ For best results:
 - Scan at 1200+ DPI (2400+ preferred)
 - Sand surface to 400+ grit
 - Ensure good lighting and no reflections
-- Mark a clear radial path from pith to bark
+- Mark a clear radial path from bark to pith
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .path_sampler import SamplePath, _directional_gradient, _smooth_profile, sample_along_path
+from .path_sampler import SamplePath, _directional_gradient, _pick_peaks, _smooth_profile, sample_along_path
+from .scan_checks import DpiCheck, check_contrast, check_dpi, read_dpi
 
 try:
     import cv2
@@ -52,6 +53,7 @@ class DetectionResult:
     path_length_mm: float  # Total path length in mm
     dpi: int
     warnings: list[str]
+    dpi_check: DpiCheck | None = None  # Comparison with the resolution stored in the file
 
 
 def detect_rings(
@@ -69,7 +71,8 @@ def detect_rings(
         image_path: Path to the scanned image (TIFF, PNG, JPG).
         path_points: List of (x, y) points defining the measurement path
                     from bark (outer) to pith (inner).
-        dpi: Scanner resolution in dots per inch.
+        dpi: Scanner resolution in dots per inch. The result carries a warning
+            when the image file states another resolution.
         min_ring_width_mm: Minimum expected ring width.
         max_ring_width_mm: Maximum expected ring width.
         sensitivity: Detection sensitivity (0-1). Higher = more boundaries.
@@ -140,6 +143,12 @@ def detect_rings(
 
     # Generate warnings
     warnings = []
+    dpi_check = check_dpi(image_path, dpi)
+    if not dpi_check.ok:
+        warnings.append(dpi_check.message)
+    contrast = check_contrast(profile)
+    if contrast.low:
+        warnings.append(contrast.message)
     if len(ring_widths) < 10:
         warnings.append(f"Only {len(ring_widths)} rings detected. "
                        "Consider adjusting sensitivity or path.")
@@ -157,7 +166,35 @@ def detect_rings(
         path_length_mm=path_length_mm,
         dpi=dpi,
         warnings=warnings,
+        dpi_check=dpi_check,
     )
+
+
+_DISPLAY_BLOCK = 1 << 20  # image values that are converted at a time
+
+
+def _display_range(gray: np.ndarray, blocks: list[slice]) -> tuple[float, float]:
+    """The 0.5th and 99.5th percentile of the finite values, or the full range if these are equal."""
+    if gray.dtype in (np.uint16, np.int16):
+        # Count the 65,536 possible values. A sorted copy of a large scan would need gigabytes.
+        lowest = int(np.iinfo(gray.dtype).min)
+        counts = np.zeros(1 << 16, dtype=np.int64)
+        for rows in blocks:
+            counts += np.bincount(gray[rows].ravel().astype(np.int32) - lowest, minlength=1 << 16)
+        total = np.cumsum(counts)
+        ranks = np.array([0.005, 0.995]) * (gray.size - 1)
+        below, above = (np.searchsorted(total, f(ranks), side="right") + lowest for f in (np.floor, np.ceil))
+        low, high = below + (ranks - np.floor(ranks)) * (above - below)
+        if high <= low:
+            low, high = np.flatnonzero(counts)[[0, -1]] + lowest
+        return float(low), float(high)
+    finite = gray[np.isfinite(gray)].astype(np.float64)
+    if not finite.size:
+        return 0.0, 0.0
+    low, high = np.percentile(finite, (0.5, 99.5))
+    if high <= low:
+        low, high = finite.min(), finite.max()
+    return float(low), float(high)
 
 
 def _to_uint8(gray: np.ndarray) -> np.ndarray:
@@ -171,18 +208,20 @@ def _to_uint8(gray: np.ndarray) -> np.ndarray:
     gray = np.asarray(gray)
     if gray.dtype == np.uint8:
         return gray
-    g = np.asarray(gray, dtype=np.float64)
-    finite = np.isfinite(g)
-    if not np.any(finite):
-        return np.zeros(g.shape, dtype=np.uint8)
-    g_min, g_max = (float(v) for v in np.percentile(g[finite], (0.5, 99.5)))
-    if g_max <= g_min:
-        g_min, g_max = float(np.min(g[finite])), float(np.max(g[finite]))
-    if g_max <= g_min:
-        return np.zeros(g.shape, dtype=np.uint8)
-    scaled = np.clip((g - g_min) / (g_max - g_min), 0.0, 1.0) * 255.0
-    scaled[~finite] = 0.0
-    return np.rint(scaled).astype(np.uint8)
+    result = np.zeros(gray.shape, dtype=np.uint8)
+    if not gray.size:
+        return result
+    rows = max(1, _DISPLAY_BLOCK // gray[:1].size)
+    blocks = [slice(start, start + rows) for start in range(0, len(gray), rows)]
+    low, high = _display_range(gray, blocks)
+    if high <= low:
+        return result
+    for block in blocks:
+        values = gray[block].astype(np.float64)
+        scaled = np.clip((values - low) / (high - low), 0.0, 1.0) * 255.0
+        scaled[~np.isfinite(values)] = 0.0
+        result[block] = np.rint(scaled)
+    return result
 
 
 def to_grayscale(image: np.ndarray) -> np.ndarray:
@@ -194,6 +233,8 @@ def to_grayscale(image: np.ndarray) -> np.ndarray:
         return image
     if image.ndim != 3:
         raise ValueError("Expected a grayscale or color image array")
+    if image.shape[2] in (1, 2):  # gray, or gray with transparency
+        return image[:, :, 0]
     if image.shape[2] == 3:
         return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     if image.shape[2] == 4:
@@ -210,13 +251,12 @@ def to_display_image(image: np.ndarray) -> np.ndarray:
         raise ImportError("OpenCV required")
     if image.ndim != 3:
         raise ValueError("Expected a grayscale or color image array")
-    if image.shape[2] == 3:
-        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    elif image.shape[2] == 4:
-        rgb = cv2.cvtColor(image, cv2.COLOR_BGRA2RGBA)
-    else:
+    if image.shape[2] in (1, 2):
+        return _to_uint8(image[:, :, 0])
+    if image.shape[2] not in (3, 4):
         raise ValueError(f"Unsupported image channel count: {image.shape[2]}")
-    return _to_uint8(rgb)
+    order = cv2.COLOR_BGR2RGB if image.shape[2] == 3 else cv2.COLOR_BGRA2RGBA
+    return cv2.cvtColor(_to_uint8(image), order)
 
 
 def _enhance_contrast(gray: np.ndarray) -> np.ndarray:
@@ -250,7 +290,7 @@ def _sample_path(
     return sampled.intensities, sampled.path.total_length_px
 
 
-def _calculate_gradient(profile: np.ndarray) -> np.ndarray:
+def _calculate_gradient(profile: np.ndarray, spacing_mm: float | None = None) -> np.ndarray:
     """
     Calculate a directional gradient profile for annual ring boundary detection.
 
@@ -258,11 +298,16 @@ def _calculate_gradient(profile: np.ndarray) -> np.ndarray:
     bright earlywood of one polarity (unlike ``abs(gradient)``, which
     double-counts both sides of every latewood band). The polarity rule and the
     edge-padded smoothing are shared with ``path_sampler``.
+
+    With ``spacing_mm`` the smoothing covers 0.1 mm of wood at any resolution.
+    Without it the smoothing follows the length of the profile, so the same wood
+    looks different on a longer path.
     """
     if len(profile) < 3:
         return np.zeros_like(profile, dtype=np.float64)
 
-    kernel_size = max(3, min(11, len(profile) // 100))
+    span = len(profile) // 100 if spacing_mm is None else int(round(0.1 / spacing_mm))
+    kernel_size = max(3, min(11 if spacing_mm is None else 51, span))
     if kernel_size % 2 == 0:
         kernel_size += 1
 
@@ -287,25 +332,7 @@ def _find_boundaries(
     Returns:
         List of boundary positions (pixel indices).
     """
-    from scipy.signal import find_peaks
-
-    grad_max = float(np.max(gradient)) if len(gradient) else 0.0
-    if grad_max <= 0.0:
-        return []
-
-    grad_norm = gradient / grad_max
-    # Higher sensitivity => lower peak height requirement.
-    sensitivity = float(np.clip(threshold, 0.05, 0.99))
-    height_cutoff = (1.0 - sensitivity) * 0.5 + 0.05
-    min_dist = max(2, int(min_distance))
-
-    peaks, _ = find_peaks(
-        grad_norm,
-        height=height_cutoff,
-        prominence=height_cutoff * 0.4,
-        distance=min_dist,
-    )
-    return [int(p) for p in peaks]
+    return [int(p) for p in _pick_peaks(np.asarray(gradient), min_distance, max_distance, threshold)]
 
 
 def _boundary_confidence(gradient: np.ndarray, position: int) -> float:
@@ -341,11 +368,21 @@ def _calculate_widths(
 
 
 def load_image(path: str | Path) -> np.ndarray:
-    """Load an image file and return as numpy array."""
+    """Load an image file and return as numpy array.
+
+    The pixels come as they are stored: a rotation flag in the file (EXIF) is
+    ignored. Path coordinates refer to this array.
+    """
     if cv2 is None:
         raise ImportError("OpenCV required. Install with: pip install opencv-python")
 
-    img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    try:
+        img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    except cv2.error as error:
+        raise ValueError(
+            f"Could not load image: {path}. OpenCV reads at most 2**30 pixels. Crop the scan to the "
+            "measured wood, or set the environment variable OPENCV_IO_MAX_IMAGE_PIXELS."
+        ) from error
     if img is None:
         raise ValueError(f"Could not load image: {path}")
 
@@ -356,18 +393,17 @@ def estimate_dpi(image_path: str | Path) -> int | None:
     """
     Try to read DPI from image metadata.
 
-    Returns None if DPI cannot be determined.
+    Returns None if DPI cannot be determined, or if the horizontal and vertical
+    values differ. ``scan_checks.check_dpi`` compares the value with a given one
+    and explains a difference.
     """
     try:
-        from PIL import Image
-        with Image.open(image_path) as img:
-            dpi = img.info.get('dpi')
-            if dpi:
-                return int(dpi[0])
-    except Exception:
-        pass
-
-    return None
+        stored = read_dpi(image_path)
+    except (OSError, ValueError):
+        return None
+    if stored is None or abs(stored[0] - stored[1]) > 0.005 * max(stored):
+        return None
+    return round(stored[0])
 
 
 def preprocess_for_rings(

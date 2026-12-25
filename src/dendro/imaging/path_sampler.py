@@ -8,6 +8,7 @@ to ring width measurements.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -109,11 +110,24 @@ def sample_along_path(
         image: Grayscale image array.
         path: SamplePath object or list of (x, y) points.
         dpi: Image resolution in dots per inch.
-        sample_width: Width of sampling band perpendicular to path.
+        sample_width: Side of the square that is averaged around each sample, in
+            pixels. Even values count as the next odd number. The square is
+            aligned with the image and not with the path.
 
     Returns:
         ProfileSample with intensity values and position info.
     """
+    return _sample_profile(image, path, dpi, sample_width)
+
+
+def _sample_profile(
+    image: np.ndarray,
+    path: SamplePath | list[tuple[int, int]],
+    dpi: float,
+    sample_width: int = 5,
+    to_gray: Callable[[np.ndarray], np.ndarray] | None = None,
+) -> ProfileSample:
+    """``sample_along_path``, with color images when ``to_gray`` converts them."""
     if not np.isfinite(dpi) or dpi <= 0:
         raise ValueError("DPI must be finite and positive")
     if (
@@ -128,7 +142,7 @@ def sample_along_path(
         path = SamplePath.from_points(path)
 
     image = np.asarray(image)
-    if image.ndim != 2:
+    if image.ndim != 2 and to_gray is None:
         raise ValueError("Path sampling requires a grayscale image")
     if image.size == 0:
         raise ValueError("Cannot sample an empty image")
@@ -148,33 +162,7 @@ def sample_along_path(
     if n_samples < 10:
         raise ValueError("Path too short for sampling")
 
-    # Get interpolated sample positions
-    sample_points = path.interpolate(n_samples)
-
-    # Average each local box in NumPy chunks. This keeps scan-size memory use
-    # bounded and avoids a Python iteration for every path sample, which is
-    # especially costly on long 2400+ DPI scans.
-    centers = np.trunc(sample_points).astype(np.intp)
-    offsets = np.arange(-(sample_width // 2), sample_width // 2 + 1, dtype=np.intp)
-    window_size = len(offsets)
-    intensities = np.empty(n_samples, dtype=np.float64)
-    for start in range(0, n_samples, 16_384):
-        stop = min(start + 16_384, n_samples)
-        chunk_centers = centers[start:stop]
-        xs = chunk_centers[:, 0, None] + offsets[None, :]
-        ys = chunk_centers[:, 1, None] + offsets[None, :]
-        sample_x = np.broadcast_to(xs[:, None, :], (len(xs), window_size, window_size))
-        sample_y = np.broadcast_to(ys[:, :, None], (len(ys), window_size, window_size))
-        valid = (
-            (sample_x >= 0)
-            & (sample_x < width)
-            & (sample_y >= 0)
-            & (sample_y < height)
-        )
-        values = image[np.clip(sample_y, 0, height - 1), np.clip(sample_x, 0, width - 1)]
-        sums = np.sum(np.where(valid, values, 0), axis=(1, 2), dtype=np.float64)
-        counts = np.sum(valid, axis=(1, 2))
-        intensities[start:stop] = sums / counts
+    intensities = _box_means(image, path.interpolate(n_samples), sample_width, to_gray)
 
     # Calculate positions using the actual endpoint-to-endpoint spacing.
     mm_per_pixel = 25.4 / dpi
@@ -190,10 +178,44 @@ def sample_along_path(
     )
 
 
+def _box_means(
+    image: np.ndarray,
+    points: np.ndarray,
+    sample_width: int,
+    to_gray: Callable[[np.ndarray], np.ndarray] | None = None,
+) -> np.ndarray:
+    """Mean brightness of the square around each point.
+
+    The work runs in chunks of the path. ``to_gray`` converts only the part of a
+    color image that a chunk needs, which saves memory on large scans.
+    """
+    height, width = image.shape[:2]
+    # Whole numbers are pixel centres, so the nearest pixel is the rounded coordinate.
+    centers = np.minimum(np.floor(points + 0.5).astype(np.intp), [width - 1, height - 1])
+    reach = sample_width // 2
+    offsets = np.arange(-reach, reach + 1, dtype=np.intp)
+    means = np.empty(len(centers), dtype=np.float64)
+    for start in range(0, len(centers), 1024):
+        chunk = centers[start : start + 1024]
+        left, top = np.maximum(chunk.min(axis=0) - reach, 0)
+        right, bottom = np.minimum(chunk.max(axis=0) + reach + 1, [width, height])
+        part = image[top:bottom, left:right]
+        if to_gray is not None:
+            part = to_gray(part)
+        xs = (chunk[:, 0, None] + offsets - left)[:, None, :]
+        ys = (chunk[:, 1, None] + offsets - top)[:, :, None]
+        valid = (xs >= 0) & (xs < right - left) & (ys >= 0) & (ys < bottom - top)
+        values = part[np.clip(ys, 0, bottom - top - 1), np.clip(xs, 0, right - left - 1)]
+        sums = np.sum(np.where(valid, values, 0), axis=(1, 2), dtype=np.float64)
+        means[start : start + 1024] = sums / np.sum(valid, axis=(1, 2))
+    return means
+
+
 def profile_to_ring_positions(
     profile: ProfileSample,
     sensitivity: float = 0.5,
     min_width_mm: float = 0.1,
+    max_width_mm: float = 10.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Detect ring boundaries from intensity profile.
@@ -202,30 +224,27 @@ def profile_to_ring_positions(
         profile: ProfileSample from sample_along_path.
         sensitivity: Detection sensitivity (0-1). Higher = more boundaries.
         min_width_mm: Minimum ring width to detect.
+        max_width_mm: Maximum expected ring width. A wider gap is searched again
+            for a weaker boundary.
 
     Returns:
         Tuple of (boundary_positions_mm, ring_widths_mm).
+
+    This function sees only the brightness along one line.
+    ``ring_detector.detect_rings`` uses a band around the path and is more accurate.
     """
-    from scipy.signal import find_peaks
-
     gradient = _directional_gradient(_smooth_profile(profile.intensities))
-
-    grad_max = float(np.max(gradient)) if len(gradient) else 0.0
-    if grad_max <= 0.0:
+    if len(gradient) == 0 or float(np.max(gradient)) <= 0.0:
         return np.array([]), np.array([])
 
     sample_spacing_mm = float(np.median(np.diff(profile.positions_mm)))
     if not np.isfinite(sample_spacing_mm) or sample_spacing_mm <= 0:
         raise ValueError("Profile positions must increase by a positive distance")
-    min_distance_px = max(3, int(round(min_width_mm / sample_spacing_mm)))
-    sens = float(np.clip(sensitivity, 0.05, 0.99))
-    height_cutoff = ((1.0 - sens) * 0.5 + 0.05) * grad_max
-
-    boundaries_px, _ = find_peaks(
+    boundaries_px = _pick_peaks(
         gradient,
-        height=height_cutoff,
-        prominence=height_cutoff * 0.4,
-        distance=min_distance_px,
+        min_distance=max(3, int(round(min_width_mm / sample_spacing_mm))),
+        max_distance=int(round(max_width_mm / sample_spacing_mm)),
+        sensitivity=sensitivity,
     )
 
     boundaries_mm = np.asarray(profile.positions_mm[boundaries_px], dtype=np.float64)
@@ -236,6 +255,45 @@ def profile_to_ring_positions(
         widths_mm = np.array([])
 
     return boundaries_mm, widths_mm
+
+
+def _strong_peak_level(gradient: np.ndarray, max_distance: int) -> float:
+    """Typical height of the strong peaks, taken from the highest value in each stretch of the profile.
+
+    The global maximum is often a crack, a pencil line or glue. One such mark
+    would raise the cutoff for the whole path. The upper quartile over at least
+    eight stretches ignores marks in up to a quarter of them.
+    """
+    block = max(1, min(int(max_distance), -(-len(gradient) // 8)))
+    starts = np.arange(0, len(gradient), block)
+    return float(np.quantile(np.maximum.reduceat(gradient, starts), 0.75, method="lower"))
+
+
+def _pick_peaks(gradient: np.ndarray, min_distance: int, max_distance: int, sensitivity: float) -> np.ndarray:
+    """Pick ring boundaries from a non-negative directional gradient."""
+    from scipy.signal import find_peaks
+
+    level = _strong_peak_level(gradient, max_distance) if len(gradient) else 0.0
+    if level <= 0.0:
+        level = float(np.max(gradient)) if len(gradient) else 0.0
+    if level <= 0.0:
+        return np.array([], dtype=np.intp)
+    # Higher sensitivity => lower peak height requirement.
+    cutoff = ((1.0 - float(np.clip(sensitivity, 0.05, 0.99))) * 0.5 + 0.05) * level
+    peaks, _ = find_peaks(gradient, height=cutoff, prominence=cutoff * 0.4, distance=max(2, int(min_distance)))
+
+    # A gap wider than the widest expected ring probably hides a weaker boundary.
+    weak, _ = find_peaks(gradient, height=cutoff * 0.5, prominence=cutoff * 0.2, distance=max(2, int(min_distance)))
+    picked = list(peaks)
+    i = 0
+    while i < len(picked) - 1:
+        left, right = picked[i], picked[i + 1]
+        inside = weak[(weak >= left + min_distance) & (weak <= right - min_distance)]
+        if right - left > max_distance and len(inside):
+            picked.insert(i + 1, inside[np.argmax(gradient[inside])])
+        else:
+            i += 1
+    return np.asarray(picked, dtype=np.intp)
 
 
 def _smooth_profile(profile: np.ndarray, window: int = 5) -> np.ndarray:
