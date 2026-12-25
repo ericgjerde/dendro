@@ -1072,6 +1072,21 @@ def test_all_timbers_are_dated_together(house, blank_scan):
     assert empty["sample"]["id"] == "door"
 
 
+def test_the_building_page_opens_when_a_file_behind_it_is_damaged(house, blank_scan):
+    measure(house, blank_scan, "Sill", 0.6 * World(seed=1).tree(1787, 130))
+    measure(house, blank_scan, "Post", 0.6 * World(seed=1).tree(1785, 70))
+    house.finish(house.call("POST", "/api/building", {})["job"])
+    folder = house.folder / "sessions"
+    for path in (folder / "post.session.json", *(folder / "history" / "post").iterdir()):
+        path.write_text("{")
+    building = house.call("GET", "/api/building")
+    assert [row["name"] for row in building["rows"]] == ["Sill"] and building["matches"] == []
+    assert building["left_out"] == [{"name": "Post", "reason": "Its file cannot be read."}]
+
+    (house.folder / "building-date.json").write_text("{")
+    assert house.call("GET", "/api/building")["at"] is None
+
+
 def test_timbers_of_one_tree_are_named_with_the_building_and_with_each_sample(house, blank_scan):
     tree = 0.6 * World(seed=1).tree(1787, 130)
     measure(house, blank_scan, "Sill", tree)

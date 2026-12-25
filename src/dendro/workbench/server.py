@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from ..imaging.session import (
     SOFTWARE,
+    SessionError,
     atomic_write_bytes,
     atomic_write_json,
     read_session,
@@ -558,13 +559,19 @@ class Workbench:
         empty = {"job": job, "at": None, "rows": [], "matches": [], "left_out": [], "warnings": []}
         if not self._building_file.exists():
             return empty
-        stored = {**empty, **read_session(self._building_file)}
-        rows, names = [], {}
+        try:
+            stored = {**empty, **read_session(self._building_file)}
+        except SessionError:
+            return empty  # The timbers can always be dated again.
+        rows, names, left_out = [], {}, list(stored["left_out"])
         for row in stored["rows"]:
             try:
                 session, _ = self.project.load_sample(row["sample_id"])
             except NotFound:
                 continue  # The sample was taken out of the project.
+            except WorkbenchError:
+                left_out.append({"name": row["name"], "reason": "Its file cannot be read."})
+                continue
             if view := view_dating(session, row):
                 names[row["name"]] = session["sample"]["name"]
                 latest = self.project.load_dating(row["sample_id"])
@@ -584,7 +591,7 @@ class Workbench:
         )
         for match in matches:
             match["text"] = relative_date(match)
-        return {**stored, "job": job, "rows": rows, "matches": matches}
+        return {**stored, "job": job, "rows": rows, "matches": matches, "left_out": left_out}
 
     @property
     def _building_file(self) -> Path:
