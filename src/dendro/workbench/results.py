@@ -343,4 +343,6 @@ def _news(session: Mapping[str, Any], stored: Mapping[str, Any], now: Combinatio
             f"The ring count is {'more' if change > 0 else 'less'} certain now than when this result was "
             "calculated."
         )
+    if (session["sample"]["wood"] or None) != stored["settings"]["species"]:
+        return "The kind of wood has changed since this result was calculated."
     return ""

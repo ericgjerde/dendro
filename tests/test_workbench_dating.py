@@ -57,12 +57,12 @@ def missing_mark(widths: np.ndarray, ring: int) -> np.ndarray:
 
 
 def sample(*rows, **values) -> dict:
-    """A sample with one path for each row of widths. The paths are called A, B, C and so on."""
+    """A sample of hemlock with one path for each row of widths. The paths are called A, B, C and so on."""
     paths = [
         row if isinstance(row, dict) else path_with(positions_of(row), path_id="abcdef"[index])
         for index, row in enumerate(rows)
     ]
-    return session_with(*paths, **values)
+    return session_with(*paths, **{"wood": "TSCA", **values})
 
 
 def date(engine: DatingEngine, session: dict, *, without=(), years=YEARS, species="TSCA", **values) -> dict:
@@ -471,6 +471,14 @@ def test_a_ring_count_that_is_in_doubt_again_takes_the_years_away(engine, tree):
     # The user's own word holds until a ring changes.
     by_hand = {**stored, "settings": {**stored["settings"], "by_hand": True}}
     assert confirmed_years(view_dating(sample(rows[0], path_with(marks[1], path_id="b", reviewed=False)), by_hand))
+
+
+def test_a_result_for_another_kind_of_wood_says_so(engine, tree):
+    dated = date(engine, sample(measured(tree, 1), measured(tree, 2), wood="TSCA"))
+    stored = {key: dated[key] for key in STORED}
+    assert dated["news"] == ""
+    changed = view_dating(sample(measured(tree, 1), measured(tree, 2), wood="PCRU"), stored)
+    assert changed["news"] == "The kind of wood has changed since this result was calculated."
 
 
 def test_only_paths_with_a_certain_count_get_years(engine, tree):
