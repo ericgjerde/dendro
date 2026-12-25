@@ -1,0 +1,459 @@
+{
+ "all": {
+  "all sources @stored": {
+   "radii": 930,
+   "images": 120,
+   "trees": 40,
+   "annotated": 18792,
+   "detected": 26511,
+   "correct": 16981,
+   "missed": 1811,
+   "false": 9530,
+   "width_pairs": 12006,
+   "recall": 0.9036,
+   "precision": 0.6405,
+   "errors_per_100": 60.3501,
+   "net_count_error": 8.3,
+   "abs_net_count_error": 9.6441,
+   "zero_errors": 0.0527,
+   "at_most_one": 0.128,
+   "wide_errors_per_100": 54.5498,
+   "wide_zero_errors": 0.0624,
+   "wide_at_most_one": 0.1495,
+   "width_error_mm": 0.0897,
+   "width_error_median_rel": 0.0135,
+   "offset_median_px": 0.889,
+   "interval_95": {
+    "recall": [
+     0.8769,
+     0.9242
+    ],
+    "precision": [
+     0.5706,
+     0.7093
+    ],
+    "errors_per_100": [
+     46.1408,
+     78.0718
+    ],
+    "wide_errors_per_100": [
+     41.7848,
+     70.4338
+    ],
+    "zero_errors": [
+     0.026,
+     0.083
+    ],
+    "at_most_one": [
+     0.0794,
+     0.1758
+    ]
+   }
+  }
+ },
+ "source": {
+  "gleditsia @stored": {
+   "radii": 72,
+   "images": 9,
+   "trees": 9,
+   "annotated": 1515,
+   "detected": 3925,
+   "correct": 1006,
+   "missed": 509,
+   "false": 2919,
+   "width_pairs": 126,
+   "recall": 0.664,
+   "precision": 0.2563,
+   "errors_per_100": 226.2706,
+   "net_count_error": 33.4722,
+   "abs_net_count_error": 34.4722,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 190.495,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.3216,
+   "width_error_median_rel": 0.0539,
+   "offset_median_px": 4.2179,
+   "interval_95": {
+    "recall": [
+     0.6142,
+     0.7172
+    ],
+    "precision": [
+     0.2146,
+     0.2998
+    ],
+    "errors_per_100": [
+     189.3706,
+     272.1215
+    ],
+    "wide_errors_per_100": [
+     154.6062,
+     233.8209
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "sylvestris @1200": {
+   "radii": 42,
+   "images": 9,
+   "trees": 7,
+   "annotated": 3083,
+   "detected": 2762,
+   "correct": 2717,
+   "missed": 366,
+   "false": 45,
+   "width_pairs": 2513,
+   "recall": 0.8813,
+   "precision": 0.9837,
+   "errors_per_100": 13.3312,
+   "net_count_error": -7.6429,
+   "abs_net_count_error": 7.9762,
+   "zero_errors": 0.0238,
+   "at_most_one": 0.1667,
+   "wide_errors_per_100": 12.8446,
+   "wide_zero_errors": 0.0238,
+   "wide_at_most_one": 0.1667,
+   "width_error_mm": 0.0306,
+   "width_error_median_rel": 0.0265,
+   "offset_median_px": 0.8546,
+   "interval_95": {
+    "recall": [
+     0.7868,
+     0.9513
+    ],
+    "precision": [
+     0.9735,
+     0.9933
+    ],
+    "errors_per_100": [
+     6.0165,
+     23.1184
+    ],
+    "wide_errors_per_100": [
+     5.6173,
+     22.5477
+    ],
+    "zero_errors": [
+     0.0,
+     0.0625
+    ],
+    "at_most_one": [
+     0.0,
+     0.3958
+    ]
+   }
+  },
+  "sylvestris @300": {
+   "radii": 42,
+   "images": 9,
+   "trees": 7,
+   "annotated": 3059,
+   "detected": 2009,
+   "correct": 1995,
+   "missed": 1064,
+   "false": 14,
+   "width_pairs": 1619,
+   "recall": 0.6522,
+   "precision": 0.993,
+   "errors_per_100": 35.2403,
+   "net_count_error": -25.0,
+   "abs_net_count_error": 25.0,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0238,
+   "wide_errors_per_100": 35.2403,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0238,
+   "width_error_mm": 0.0511,
+   "width_error_median_rel": 0.0305,
+   "offset_median_px": 0.4278,
+   "interval_95": {
+    "recall": [
+     0.4479,
+     0.8068
+    ],
+    "precision": [
+     0.9822,
+     0.9985
+    ],
+    "errors_per_100": [
+     19.7196,
+     55.6017
+    ],
+    "wide_errors_per_100": [
+     19.7196,
+     55.6017
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0769
+    ]
+   }
+  },
+  "sylvestris @600": {
+   "radii": 42,
+   "images": 9,
+   "trees": 7,
+   "annotated": 3075,
+   "detected": 2485,
+   "correct": 2465,
+   "missed": 610,
+   "false": 20,
+   "width_pairs": 2190,
+   "recall": 0.8016,
+   "precision": 0.992,
+   "errors_per_100": 20.4878,
+   "net_count_error": -14.0476,
+   "abs_net_count_error": 14.0476,
+   "zero_errors": 0.0238,
+   "at_most_one": 0.0952,
+   "wide_errors_per_100": 20.2927,
+   "wide_zero_errors": 0.0238,
+   "wide_at_most_one": 0.0952,
+   "width_error_mm": 0.0352,
+   "width_error_median_rel": 0.0256,
+   "offset_median_px": 0.583,
+   "interval_95": {
+    "recall": [
+     0.6644,
+     0.9081
+    ],
+    "precision": [
+     0.9842,
+     0.9971
+    ],
+    "errors_per_100": [
+     9.9191,
+     34.3095
+    ],
+    "wide_errors_per_100": [
+     9.5509,
+     34.1512
+    ],
+    "zero_errors": [
+     0.0,
+     0.0625
+    ],
+    "at_most_one": [
+     0.0,
+     0.2083
+    ]
+   }
+  },
+  "sylvestris @stored": {
+   "radii": 42,
+   "images": 9,
+   "trees": 7,
+   "annotated": 3083,
+   "detected": 2784,
+   "correct": 2710,
+   "missed": 373,
+   "false": 74,
+   "width_pairs": 2505,
+   "recall": 0.879,
+   "precision": 0.9734,
+   "errors_per_100": 14.4989,
+   "net_count_error": -7.119,
+   "abs_net_count_error": 7.7381,
+   "zero_errors": 0.0714,
+   "at_most_one": 0.1429,
+   "wide_errors_per_100": 12.65,
+   "wide_zero_errors": 0.0714,
+   "wide_at_most_one": 0.1905,
+   "width_error_mm": 0.0301,
+   "width_error_median_rel": 0.0265,
+   "offset_median_px": 3.4969,
+   "interval_95": {
+    "recall": [
+     0.7856,
+     0.952
+    ],
+    "precision": [
+     0.9605,
+     0.9872
+    ],
+    "errors_per_100": [
+     6.3642,
+     24.2221
+    ],
+    "wide_errors_per_100": [
+     5.6541,
+     21.9058
+    ],
+    "zero_errors": [
+     0.0,
+     0.1458
+    ],
+    "at_most_one": [
+     0.0,
+     0.2917
+    ]
+   }
+  },
+  "urudendro4 @stored": {
+   "radii": 816,
+   "images": 102,
+   "trees": 24,
+   "annotated": 14194,
+   "detected": 19802,
+   "correct": 13265,
+   "missed": 929,
+   "false": 6537,
+   "width_pairs": 9375,
+   "recall": 0.9345,
+   "precision": 0.6699,
+   "errors_per_100": 52.5997,
+   "net_count_error": 6.8725,
+   "abs_net_count_error": 7.5515,
+   "zero_errors": 0.0564,
+   "at_most_one": 0.1385,
+   "wide_errors_per_100": 49.1405,
+   "wide_zero_errors": 0.0674,
+   "wide_at_most_one": 0.1605,
+   "width_error_mm": 0.1025,
+   "width_error_median_rel": 0.0113,
+   "offset_median_px": 0.6936,
+   "interval_95": {
+    "recall": [
+     0.9226,
+     0.9453
+    ],
+    "precision": [
+     0.6067,
+     0.7421
+    ],
+    "errors_per_100": [
+     39.3031,
+     67.1112
+    ],
+    "wide_errors_per_100": [
+     36.4975,
+     62.8031
+    ],
+    "zero_errors": [
+     0.0282,
+     0.0884
+    ],
+    "at_most_one": [
+     0.0903,
+     0.1956
+    ]
+   }
+  }
+ },
+ "wood": {
+  "conifer": {
+   "radii": 858,
+   "images": 111,
+   "trees": 31,
+   "annotated": 17277,
+   "detected": 22586,
+   "correct": 15975,
+   "missed": 1302,
+   "false": 6611,
+   "width_pairs": 11880,
+   "recall": 0.9246,
+   "precision": 0.7073,
+   "errors_per_100": 45.8008,
+   "net_count_error": 6.1876,
+   "abs_net_count_error": 7.5606,
+   "zero_errors": 0.0571,
+   "at_most_one": 0.1387,
+   "wide_errors_per_100": 42.6289,
+   "wide_zero_errors": 0.0676,
+   "wide_at_most_one": 0.162,
+   "width_error_mm": 0.0872,
+   "width_error_median_rel": 0.0134,
+   "offset_median_px": 0.8262,
+   "interval_95": {
+    "recall": [
+     0.9042,
+     0.9418
+    ],
+    "precision": [
+     0.6422,
+     0.7819
+    ],
+    "errors_per_100": [
+     33.3954,
+     59.0078
+    ],
+    "wide_errors_per_100": [
+     30.827,
+     54.9715
+    ],
+    "zero_errors": [
+     0.0296,
+     0.0901
+    ],
+    "at_most_one": [
+     0.0895,
+     0.1929
+    ]
+   }
+  },
+  "ring-porous": {
+   "radii": 72,
+   "images": 9,
+   "trees": 9,
+   "annotated": 1515,
+   "detected": 3925,
+   "correct": 1006,
+   "missed": 509,
+   "false": 2919,
+   "width_pairs": 126,
+   "recall": 0.664,
+   "precision": 0.2563,
+   "errors_per_100": 226.2706,
+   "net_count_error": 33.4722,
+   "abs_net_count_error": 34.4722,
+   "zero_errors": 0.0,
+   "at_most_one": 0.0,
+   "wide_errors_per_100": 190.495,
+   "wide_zero_errors": 0.0,
+   "wide_at_most_one": 0.0,
+   "width_error_mm": 0.3216,
+   "width_error_median_rel": 0.0539,
+   "offset_median_px": 4.2179,
+   "interval_95": {
+    "recall": [
+     0.6142,
+     0.7172
+    ],
+    "precision": [
+     0.2146,
+     0.2998
+    ],
+    "errors_per_100": [
+     189.3706,
+     272.1215
+    ],
+    "wide_errors_per_100": [
+     154.6062,
+     233.8209
+    ],
+    "zero_errors": [
+     0.0,
+     0.0
+    ],
+    "at_most_one": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "species": {}
+}

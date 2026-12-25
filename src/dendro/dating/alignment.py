@@ -35,10 +35,13 @@ SLACK = 64
 # How far to trust the ring count: (weight, gaps per ring, extra rings per ring).
 # Two cores of one tree can lack the same ring. In the archive this happens in 1.0, 1.7 and
 # 2.5 % of 60, 100 and 150 rings, although the cores agree. "verified" implies 1.1, 1.7 and 2.3 %.
+# "automatic" follows the errors of the ring detector on 451 annotated images of 128 trees,
+# with equal weight for conifers and hardwoods (docs/imaging-validation.md). It has no share
+# without errors: a perfect match would then prove a count that nobody checked.
 RING_COUNT: dict[str, tuple[tuple[float, float, float], ...]] = {
     "verified": ((0.95, 0.0, 0.0), (0.05, 0.004, 0.002)),
     "reviewed": ((0.70, 0.0, 0.0), (0.30, 0.006, 0.004)),
-    "automatic": ((0.30, 0.0, 0.0), (0.50, 0.006, 0.004), (0.20, 0.020, 0.015)),
+    "automatic": ((0.10, 0.01, 0.01), (0.40, 0.06, 0.04), (0.50, 0.22, 0.20)),
 }
 
 Gaps = Mapping[int, tuple[int, int]]

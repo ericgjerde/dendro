@@ -7,7 +7,7 @@ For a folder of measurements, batch the files. For a study replay, set the worke
 Use one invocation for samples that share search options. This loads Python, numerical libraries and the checked reference index once. Each file still gets a separate search and report, in argument order. Use separate invocations for different species filters, era bounds or ring-order assumptions.
 
 ```sh
-dendro date tests/fixtures/holdouts/*.csv --era-start 1500 --era-end 2050 --json > reports.json
+dendro date-classic tests/fixtures/holdouts/*.csv --era-start 1500 --era-end 2050 --json > reports.json
 ```
 
 For 32 distinct files the existing batch command ran **13.9× faster** than launching the CLI 32 times. Per-sample JSON reports matched field for field. The timing includes process startup, reference verification, both orientations and JSON output.

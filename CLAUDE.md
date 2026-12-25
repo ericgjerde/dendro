@@ -30,5 +30,5 @@ Every artifact has a home before it is written. If nothing below fits, extend th
 
 Two rules keep results trustworthy:
 
-- A published study and a frozen file (`selection.json`, `reference-v1.json`, `reference-v2.json`, `protocol.json`) never change. A new run with other data or rules gets a new folder or a new version number.
+- A published study and a frozen file (`selection.json`, `reference-v1.json`, `reference-v2.json`, `protocol.json`, `blind-test.md`, `sealed.json`) never change. A new run with other data or rules gets a new folder or a new version number.
 - Every downloaded file is recorded with its URL and SHA-256.

@@ -1,6 +1,7 @@
 """Regression tests for imaging ring detection, Tucson export, and index integrity."""
 
 import json
+import tracemalloc
 from pathlib import Path
 
 import numpy as np
@@ -107,13 +108,15 @@ def test_sample_along_path_preserves_fractional_distance_and_16bit_intensity():
 
 
 def test_sample_along_path_matches_clipped_square_averages():
+    # Whole numbers are pixel centres, so each square belongs to the nearest pixel.
+    # An earlier version cut off the fraction, which moved the profile by up to one pixel.
     image = np.arange(30 * 35, dtype=np.uint16).reshape(30, 35)
     points = [(0, 0), (12, 9)]
     sample_width = 4
     sample = sample_along_path(image, points, dpi=1200, sample_width=sample_width)
     half_width = sample_width // 2
     expected = []
-    for x, y in np.trunc(sample.path.interpolate(len(sample.intensities))).astype(int):
+    for x, y in np.floor(sample.path.interpolate(len(sample.intensities)) + 0.5).astype(int):
         patch = image[
             max(0, y - half_width) : min(image.shape[0], y + half_width + 1),
             max(0, x - half_width) : min(image.shape[1], x + half_width + 1),
@@ -320,6 +323,19 @@ def test_to_uint8_scales_16bit_by_value_range():
     assert np.max(np.abs(out_full[0].astype(float) - full[0] / 65535 * 255)) <= 2.0
 
 
+def test_display_conversion_of_a_16bit_scan_needs_little_memory():
+    # The old conversion made several float64 copies: 15 times the scan, 4.9 GB for 20,000 x 8,000 pixels.
+    scan = np.random.default_rng(0).integers(500, 40_000, (3000, 4000), dtype=np.uint16)
+    tracemalloc.start()
+    shown = ring_detector.to_display_image(scan)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert peak < 3 * scan.nbytes
+    low, high = np.percentile(scan, (0.5, 99.5))
+    expected = np.rint(np.clip((scan[::50] - low) / (high - low), 0, 1) * 255)
+    assert np.array_equal(shown[::50], expected)
+
+
 def test_enhance_contrast_handles_16bit_without_wraparound():
     # 1000 and 3000 wrap to 232 and 184 under a bare uint8 cast, which inverts the image.
     two_level = np.empty((64, 64), dtype=np.uint16)
@@ -335,13 +351,16 @@ def test_viewer_and_batch_detect_low_range_16bit_tiff_and_export_same_profile(tm
     from dendro.imaging.viewer import MeasurementSession, MeasurementViewer
 
     # The ring contrast is real but uses a small part of the uint16 container.
+    # From left to right each ring gets darker and the next one starts bright, so the pith is on the left.
     ring = np.linspace(220, 44, 40, endpoint=False, dtype=np.float64).astype(np.uint16)
     profile = np.tile(ring, 12)
     image = np.tile(profile, (120, 1))
     scan_path = tmp_path / "sample.2.tif"
     assert cv2.imwrite(str(scan_path), image)
 
-    path_points = [(0, 60), (image.shape[1] - 1, 60)]
+    # Paths run from the bark to the pith. An earlier version of this test used the opposite
+    # direction, which the old detector accepted without a warning.
+    path_points = [(image.shape[1] - 1, 60), (0, 60)]
     batch = ring_detector.detect_rings(scan_path, path_points, dpi=1200, sensitivity=0.7)
 
     exported: list[np.ndarray] = []
@@ -367,7 +386,10 @@ def test_viewer_and_batch_detect_low_range_16bit_tiff_and_export_same_profile(tm
     assert float(np.ptp(viewer.profile)) > 100
 
     viewer._auto_detect_rings()
-    np.testing.assert_array_equal(viewer.session.ring_boundaries_px, [b.pixel_position for b in batch.boundaries])
+    # The viewer reads one line and the batch detector a band of lanes, so places may differ by two pixels.
+    np.testing.assert_allclose(
+        viewer.session.ring_boundaries_px, [b.pixel_position for b in batch.boundaries], atol=2
+    )
     # Simulate a reviewer marking the two path ends, then finalize and save.
     viewer.session.ring_boundaries_px = sorted(
         {0, len(viewer.profile) - 1, *viewer.session.ring_boundaries_px}

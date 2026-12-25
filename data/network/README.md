@@ -6,19 +6,23 @@ The network engine (`dendro date`, `dendro date-building`) compares a sample wit
 | --- | --- | --- |
 | `catalog.json` | 645 files of the International Tree-Ring Data Bank (NOAA) and 3 Harvard Forest studies: place, species, investigators, URL and SHA-256 | yes |
 | `corrections.json` | dating errors, wrong channels and unusable series found in those files, each with its reason | yes |
+| `elsewhere.json` | 168 files from other parts of the world, to test wood that does not belong here | yes |
 | `sealed.json` | the 115 files of the blind test | yes |
-| `protocol.json` | hashes of the code, the bank and the rules, written before the blind test was scored | yes |
-| `files/` | the archive files as downloaded, 77 MB | no |
+| `blind-test.md` | the rules of the blind test | yes |
+| `protocol.json` | hashes of the code, the bank and the rules, written before the blind test | yes |
+| `files/` | the archive files as downloaded, 107 MB | no |
 
 ## Rebuild the bank
 
 ```bash
 uv run python scripts/build_network_bank.py fetch            # download the files and check each SHA-256
-uv run python scripts/build_network_bank.py build            # write the bank of the package
 uv run python scripts/build_network_bank.py audit            # list dating problems that remain
+uv run python scripts/build_network_bank.py build            # write the bank of the package
 ```
 
-`fetch` never replaces a file and stops if the archive has changed. `build` drops series that occur twice, such as the same trees filed under two site codes.
+`fetch` never replaces a file and stops if the archive has changed. `build` drops series that occur twice, such as the same trees filed under two site codes. It names every file and series that it leaves out.
+
+Until the blind test is published, `audit` and `build` run only with `--held-out`. They then leave out the sealed files and the files of the external study.
 
 ## What the audit does
 
@@ -31,32 +35,28 @@ Published dates contain errors. The audit compares every site with the network o
 
 Many templates label every channel "total ring width". The file keywords show which files hold earlywood, latewood or density, and those are left out.
 
-## Blind test
+## Tests
 
-The development of the engine used the 411 open sites and the 1,634 measurements of [the external study](../external_validation/README.md). Those results can therefore be too good. The blind test uses sites that nobody had looked at.
-
-**Sealed sites.** On 24 December 2026 a search of the NOAA archive found sites that this project did not hold yet. They were grouped into families: sites closer than 15 km, or with the same name within 100 km. A family was sealed if the SHA-256 of `dendro-blind-2026-12:` plus its site codes was divisible by 4. The choice used names and coordinates only, before any file was downloaded. It gave 36 families with 115 files. The files were stored and hashed, but not opened.
-
-**Rules, fixed before scoring:**
-
-1. `scripts/validate_network.py freeze` records the SHA-256 of the engine, the file reader, the scripts, the catalog, the corrections and the bank. `sealed` refuses to run if any of them differs.
-2. The references are the held-out bank: no sealed site and no site of the external study. For each sample, references with the same name, within 15 km or with some of the same trees are also left out.
-3. Files that hold another channel than total ring width are left out by the rule of the bank build. The same holds for files that the reader cannot read, series with fewer than 20 rings, series that repeat 30 rings of an open or earlier sealed series, and sites with fewer than 3 usable series. No other file or series is removed, and the report names every file that was left out.
-4. Every series is dated four times: whole, and as one random window of 50 to 150 rings; each with the absent rings in place (`archive`, ring count stated as verified) and with the absent rings removed (`counted`, ring count stated as reviewed). Species and place are given. The direction of measurement is not.
-5. As a control, every series is also dated back to front with the wrong direction stated. Every claim about a control is wrong.
-6. The archive dates count as true, also where the engine disagrees.
-7. **Main result:** the share of right claims over all four versions. `recommended` is right if the year is exact. `placed` is right within two years. The goal is at least 99 % for each. The report gives exact 95 % bounds per claim and per site, because series of one site are not independent.
-8. **Second result:** the same without contested dates. A site is contested if the audit described above puts all its trees together at another date with a probability of 99 %. A series is contested if the other trees of its own site, without the network, put it at the engine's year with the same probability. All contested dates are listed.
-9. Groups of six timbers from six trees of one sealed site test `date-building` in the same way, with both results.
-10. The sealed sites are scored once. No threshold or parameter changes because of the result. A later run of `sealed` compares the new predictions with the published ones and changes nothing.
+The engine was developed with the 411 open sites and the 1,634 measurements of [the external study](../external_validation/README.md). For each sample, the references of its own site, of sites with the same name, of sites within 15 km and of sites with some of the same trees are left out.
 
 ```bash
 uv run python scripts/build_network_bank.py build --held-out --output data/local_validation/network-1/heldout.npz
+uv run python scripts/validate_network.py pieces      # the open series, cut into pieces of 50 to 150 rings
 uv run python scripts/validate_network.py external    # the external study
-uv run python scripts/validate_network.py windows     # windows of 50 to 240 rings from the open sites
+uv run python scripts/validate_network.py historic    # timbers of old buildings, one by one and together
 uv run python scripts/validate_network.py buildings   # simulated groups of timbers
 uv run python scripts/validate_network.py stress      # wrong species, place, direction or ring count
-uv run python scripts/validate_network.py sealed      # the blind test
+uv run python scripts/validate_network.py distance    # New England pieces without references nearby
+uv run python scripts/validate_network.py elsewhere   # wood from other parts of the world
+uv run python scripts/validate_network.py classic     # both engines on the same samples and sites
+```
+
+Those results can be too good, because the same data shaped the engine. The blind test uses 36 families of sites that nobody had looked at. [Its rules](blind-test.md) were fixed before the first of these files was opened.
+
+```bash
+uv run python scripts/blind_test.py freeze    # once
+uv run python scripts/blind_test.py run       # once; later runs only compare
+uv run python scripts/blind_test.py report
 ```
 
 Results: [docs/validation/network-1](../../docs/validation/network-1/README.md).

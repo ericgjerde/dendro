@@ -162,12 +162,16 @@ def download(
 
 @cli.command()
 @click.argument("image", type=click.Path(exists=True))
-@click.option("--dpi", "-d", type=int, default=1200, help="Scanner resolution in DPI.")
+@click.option(
+    "--dpi", "-d", type=int, default=None,
+    help="Scanner resolution in DPI. Default: the value stored in the image, or 1200 if it states none.",
+)
 @click.option("--output", "-o", type=click.Path(), default=None, help="Output CSV path.")
 @click.option("--session-output", type=click.Path(), default=None, help="Session JSON path.")
-def measure(image: str, dpi: int, output: str | None, session_output: str | None):
+def measure(image: str, dpi: int | None, output: str | None, session_output: str | None):
     """Measure ring widths from a scan and persist a reviewable session."""
     from ..imaging.path_sampler import widths_to_csv
+    from ..imaging.scan_checks import choose_dpi
     from ..imaging.viewer import MeasurementViewer
 
     image_path = Path(image)
@@ -185,9 +189,13 @@ def measure(image: str, dpi: int, output: str | None, session_output: str | None
     click.echo(f"Session output: {session_path}")
 
     try:
+        resolution = choose_dpi(image_path, dpi)
+        click.echo(f"Resolution: {resolution.requested:g} DPI")
+        if resolution.message:
+            click.echo(f"Warning: {resolution.message}", err=True)
         viewer = MeasurementViewer(
             image_path=image_path,
-            dpi=dpi,
+            dpi=round(resolution.requested),
             on_complete=on_complete,
             session_output=session_path,
         )

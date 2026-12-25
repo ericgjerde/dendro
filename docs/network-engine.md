@@ -31,13 +31,17 @@ The year is always that of the **outermost measured ring**. It is the cutting ye
 
 The engine can place a sample and still not know whether you counted each ring once. `--ring-count` states how far the count can be trusted.
 
-| Value | Use it when | Chance of an error in the count that the engine assumes |
+| Value | Use it when | Errors that the engine expects |
 | --- | --- | --- |
-| `verified` | two radii give the same count, or an expert has crossdated them | 5 % |
-| `reviewed` | one person counted one radius carefully (default) | 30 % |
-| `automatic` | nobody checked the detector's boundaries | 70 % |
+| `verified` | two radii give the same count, or an expert has crossdated them | in 5 of 100 samples, then 6 in 1,000 rings |
+| `reviewed` | one person counted one radius carefully (default) | in 30 of 100 samples, then 1 in 100 rings |
+| `automatic` | nobody checked the detector's boundaries | in every sample, 2 to 42 in 100 rings, as [measured](imaging-validation.md) |
 
-A wrong count in the inner rings leaves a trace, because the rings before the error no longer fit. A wrong count in the last ten rings or so leaves almost none. The date then moves by a year without a warning. Only a second look at the wood or a second radius can find it. `dendro compare-radii` compares two radii and shows where they differ.
+An `automatic` count almost never gives an exact year. Check the marks first.
+
+A wrong count in the inner rings leaves a trace, because the rings before the error no longer fit. A wrong count in the last ten rings leaves almost none. The date then moves by a year without a warning.
+
+**So an exact year is only as good as the count of the last ten rings.** The 99 % allow for errors as rare as the table says. If one of these rings is in fact missing or counted twice, nearly every `recommended` year is wrong by one. Only a second look at the wood or a second radius can find such an error. `dendro compare-radii` compares two radii and shows where they differ. In 2 of 1,000 archive trees, both radii lack the same ring there.
 
 ## Limits
 
@@ -60,7 +64,7 @@ A wrong count in the inner rings leaves a trace, because the rings before the er
 | Chance that a sample cannot be dated | 50 % | assumption |
 | Chance that timbers which match each other do not follow the references | 50 % | assumption |
 
-These values were chosen with open sites. The blind test used other sites and a frozen engine.
+These values were chosen with open sites. [The blind test](../data/network/blind-test.md) uses other sites and a frozen engine.
 
 ## The classic engine
 

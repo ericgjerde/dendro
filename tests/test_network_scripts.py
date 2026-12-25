@@ -1,6 +1,8 @@
 """The scripts that build and test the reference bank must not flatter the engine."""
 
 import hashlib
+from dataclasses import replace
+from types import SimpleNamespace
 
 import build_network_bank as build
 import numpy as np
@@ -8,6 +10,7 @@ import pandas as pd
 import pytest
 import validate_network as study
 
+from dendro.dating import ReferenceBank
 from tests.dating_world import PLACE, World
 
 NO_CORRECTIONS = dict.fromkeys(("shifts", "cuts", "excluded_series", "excluded_sites"), ())
@@ -68,6 +71,39 @@ def test_only_ring_widths_enter_the_bank(archive):
         "AA001E is left out: measures earlywood width",
         "AA002 is left out: its years are cal yr BP",
     ]
+
+
+def test_every_series_that_is_left_out_is_named(archive):
+    rng = np.random.default_rng(3)
+    short, old = (1801, rng.integers(20, 300, 15)), (880, rng.integers(20, 300, 60))
+    entry = archive("AA001", trees(1) | {"SHORT": short, "OLD": old})
+    sites, notes = build.load_sites([entry], [], NO_CORRECTIONS, jobs=1)
+    assert sorted(sites[0][1]) == ["T10A", "T11A", "T12A", "T13A"]
+    assert "AA001 SHORT is left out: 15 rings" in notes
+    assert "AA001 OLD is left out: its years are 880 to 939" in notes
+
+
+def test_the_sealed_files_stay_closed_until_the_result_is_published(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "BLIND_LOG", tmp_path / "log.jsonl")
+    monkeypatch.setattr(build, "load_sites", lambda *_, **__: pytest.fail("The files were read."))
+    for command in ("build", "audit"):
+        monkeypatch.setattr("sys.argv", ["build_network_bank.py", command])
+        with pytest.raises(SystemExit, match="not published yet"):
+            build.main()
+    (tmp_path / "log.jsonl").write_text('{"event": "started"}\n')
+    assert not build.published()
+    (tmp_path / "log.jsonl").write_text('{"event": "started"}\n{"event": "finished"}\n')
+    assert build.published()
+
+
+def test_a_bank_with_a_test_site_is_refused():
+    bank = World(seed=1).bank
+    build.check_held_out(bank)
+    for code in ("RI002", "NJ008", "HF411-QURU"):
+        sites = [replace(bank.sites[0], site_id=code), *bank.sites[1:]]
+        wrong = ReferenceBank(sites, bank.index, bank.depth, bank.coherence)
+        with pytest.raises(SystemExit, match=code):
+            build.check_held_out(wrong)
 
 
 def test_two_sources_overrule_a_wrong_species_code(archive):
@@ -146,7 +182,7 @@ def test_a_changed_or_damaged_file_is_reported(archive, tmp_path):
 def test_observed_rings_keep_the_true_last_year():
     widths = np.array([0, 5, 0, 7, np.nan, 9, 4, 0, 0], dtype=float)
     cases = {
-        case.kind: case for case in study.versions("whole", "A", 1900, widths, None, ("archive", "counted"))
+        case.kind: case for case in study.versions("whole", "A", 1900, widths, chosen=("archive", "counted"))
     }
     assert {case.true_year for case in cases.values()} == {1906}
     np.testing.assert_array_equal(cases["whole, archive"].widths, [5, 0, 7, np.nan, 9, 4])
@@ -156,32 +192,72 @@ def test_observed_rings_keep_the_true_last_year():
 def test_counting_errors_keep_the_total_width():
     rng = np.random.default_rng(3)
     widths = rng.uniform(0.5, 3.0, 20_000)
-    observed = study.observe(widths, "miscounted", rng)
-    assert observed.sum() == pytest.approx(widths.sum())
-    changed = np.count_nonzero(~np.isin(observed, widths))
-    # Each merged pair leaves one new value and each split ring leaves two.
-    assert changed == pytest.approx(20_000 * (0.003 + 2 * 0.003), rel=0.2)
+    changed = []
+    for _ in range(40):
+        observed = study.observe(widths, "miscounted", rng)
+        assert observed.sum() == pytest.approx(widths.sum())
+        changed.append(np.count_nonzero(~np.isin(observed, widths)))
+    # In 3 of 10 samples, a merged pair leaves one new value and a split ring leaves two.
+    spoiled = [count for count in changed if count]
+    assert 4 <= len(spoiled) <= 20
+    assert np.mean(spoiled) == pytest.approx(20_000 * (0.006 + 2 * 0.004), rel=0.1)
+
+
+def test_pieces_use_every_ring_at_most_once():
+    widths = np.arange(1, 341, dtype=float)
+    found = list(study.pieces(1600, widths, np.random.default_rng(1)))
+    rings = np.concatenate([piece for _, piece in found])
+    assert len(found) >= 2 and len(rings) == len(set(rings)) > 340 - study.SHORTEST
+    for first, piece in found:
+        assert study.SHORTEST <= len(piece) <= study.LONGEST
+        assert piece[0] == first - 1600 + 1
+    assert found[0][0] + len(found[0][1]) == 1940  # the first piece reaches the bark
+    assert not list(study.pieces(1600, widths[:49], np.random.default_rng(1)))
 
 
 def test_a_sample_does_not_depend_on_its_neighbours():
     world = World(seed=3)
     series = {f"T{number}A": (1800, world.tree(1999, 200)) for number in range(4)}
     whole = study.Site("AA001", "Name", "TSCA", *PLACE, series)
-    part = study.Site("AA001", "Name", "TSCA", *PLACE, dict(list(series.items())[2:]))
-    everything = {(case.kind, case.series): case for case in study.sealed_cases(whole)}
-    some = {(case.kind, case.series): case for case in study.sealed_cases(part)}
-    assert len(everything) == 20 and len(some) == 10
+    part = replace(whole, series=dict(list(series.items())[2:]))
+    everything, some = (
+        {(case.kind, case.series, case.true_year, len(case.widths)): case for case in study.piece_cases(site)}
+        for site in (whole, part)
+    )
+    assert len(everything) > len(some) > 0
     for key, case in some.items():
         np.testing.assert_array_equal(case.widths, everything[key].widths)
-        assert case.true_year == everything[key].true_year
+
+
+def test_a_broken_sample_does_not_stop_the_others(monkeypatch):
+    world = World(seed=3)
+    monkeypatch.setattr(study, "_bank", world.bank, raising=False)
+    study.model_for.cache_clear()
+    series = {"GOOD": (1850, world.tree(1999, 150)), "SHORT": (1990, np.ones(8))}
+    site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
+    rows = study.framed(study.score((site, study.whole_cases, 0.0)))
+    assert rows.set_index(["series", "kind"]).status["SHORT", "whole, counted"] == "refused"
+    real = study.date_series
+
+    def broken(widths, **options):
+        if options["ring_count"] == "verified":
+            raise RuntimeError("broken")
+        return real(widths, **options)
+
+    monkeypatch.setattr(study, "date_series", broken)
+    rows = study.framed(study.score((site, study.whole_cases, 0.0))).set_index(["series", "kind"])
+    assert rows.status["GOOD", "whole, archive"] == "failed"
+    assert "broken" in rows.problem["GOOD", "whole, archive"]
+    assert rows.year["GOOD", "whole, counted"] == 1999
+    assert study.summarize(rows.reset_index())["failed"] == 2
 
 
 def test_simulated_timbers_carry_their_true_years():
     world = World(seed=3)
     series = {f"T{number}A": (1700, world.tree(1899, 200)) for number in range(12)}
     site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
-    timbers, truth = study.simulate(site, study.SCENARIOS["archive"], study.generator("AA001"))
-    assert len(timbers) == 6 == len(truth)
+    timbers, truth, _, reason = study.simulate(site, study.SCENARIOS["archive"], study.generator("AA001"))
+    assert len(timbers) == 6 == len(truth) and not reason
     assert max(truth.values()) - min(truth.values()) <= 30
     for timber in timbers:
         last = truth[timber.name] - 1700
@@ -191,30 +267,68 @@ def test_simulated_timbers_carry_their_true_years():
 
 
 @pytest.mark.parametrize(
-    ("core", "tree"),
+    ("cores", "trees"),
     [
-        ("T10A", "T10"),
-        ("BFM13AA1", "BFM13"),  # two cores of one tree in ME043
-        ("BFM13BB2", "BFM13"),
-        ("BP2SW", "BP2"),
-        ("BP2N", "BP2"),
-        ("093191", "09319"),
-        ("2  61", "2  6"),
-        ("NGR07a", "NGR07"),
+        (["T10A", "T10B", "T11A"], ["T10", "T10", "T11"]),
+        (["BFM13AA1", "BFM13BB2"], ["BFM13", "BFM13"]),  # two cores of one tree in ME043
+        (["BP2SW", "BP2N", "AB05NE"], ["BP2", "BP2", "AB05"]),
+        (["093191", "093192", "093201"], ["09319", "09319", "09320"]),
+        (["2  61", "2  62", "2  71"], ["2  6", "2  6", "2  7"]),
+        (["AB01", "AB02", "AB09", "AB10"], ["AB01", "AB02", "AB09", "AB10"]),
+        (["OLDA", "OLDB", "NEWA"], ["OLD", "OLD", "NEW"]),
+        (["bmd1a1", "bmd1a2", "bmd1b"], ["bmd1", "bmd1", "bmd1"]),
     ],
 )
-def test_the_tree_of_a_core(core, tree):
-    assert study.tree(core) == tree
+def test_the_trees_of_the_cores_of_a_site(cores, trees):
+    assert list(study.trees(cores).values()) == trees
 
 
 def test_two_cores_of_one_tree_count_as_two_timbers_only_on_purpose():
     world = World(seed=3)
     series = {f"T{number:02d}{core}": (1700, world.tree(1899, 200)) for number in range(12) for core in "AB"}
     site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
-    for kind, trees in (("archive", 6), ("same-trees", 3)):
-        timbers, _ = study.simulate(site, study.SCENARIOS[kind], study.generator("AA001"))
+    for kind, count in (("archive", 6), ("two timbers per tree", 3)):
+        timbers, *_ = study.simulate(site, study.SCENARIOS[kind], study.generator("AA001"))
         assert len(timbers) == 6
-        assert len({study.tree(timber.name) for timber in timbers}) == trees
+        assert len(set(study.trees([timber.name for timber in timbers]).values())) == count
+
+
+def test_a_site_that_cannot_give_a_building_says_why():
+    world = World(seed=3)
+    few = {f"T{number}A": (1700, world.tree(1899, 200)) for number in range(5)}
+    apart = {f"T{number}A": (1700 + 20 * number, world.tree(1779 + 20 * number, 80)) for number in range(12)}
+    for series, expected in ((few, "only 5 suitable trees"), (apart, "the trees share fewer than 50 years")):
+        site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
+        timbers, _, _, reason = study.simulate(site, study.SCENARIOS["archive"], study.generator("AA001"))
+        assert not timbers and reason == expected
+
+
+def test_a_real_building_gives_one_timber_per_tree():
+    world = World(seed=3)
+    series = {
+        "T1A": (1700, world.tree(1779, 80)),
+        "T1B": (1690, world.tree(1779, 90)),
+        "T2": (1700, np.append(world.tree(1779, 80), 0.0)),
+        "T3A": (1760, world.tree(1779, 20)),
+    }
+    site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
+    timbers, truth, _, reason = study.house(site, study.SCENARIOS["counted"])
+    assert [timber.name for timber in timbers] == ["T1B", "T2"] and not reason
+    assert truth == {"T1B": 1779, "T2": 1779}
+
+
+def test_two_species_come_from_two_sites_and_both_are_left_out():
+    world = World(seed=3)
+    here = study.Site(
+        "AA001", "Name", "TSCA", *PLACE, {f"T{n}A": (1700, world.tree(1899, 200)) for n in range(6)}
+    )
+    near = replace(here, id="BB001", name="Other", species="QUAL", latitude=PLACE[0] + 0.3)
+    far = replace(here, id="CC001", name="Third", species="PIST", latitude=PLACE[0] + 3)
+    study._start(world.bank, [here, near, far])
+    timbers, truth, sources, _ = study.simulate(here, study.SCENARIOS["two species"], study.generator("A"))
+    assert sorted(timber.species for timber in timbers) == ["QUAL"] * 3 + ["TSCA"] * 3
+    assert sources == [here, near]
+    assert sum(name.startswith("BB001 ") for name in truth) == 3
 
 
 def test_a_stranger_keeps_its_true_year():
@@ -224,8 +338,11 @@ def test_a_stranger_keeps_its_true_year():
     site = study.Site("AA001", "Name", "TSCA", *PLACE, series)
     far = {"S1A": (1801, np.append(world.tree(1999, 199), 0.0))}  # no ring in 2000
     study._start(world.bank, [site, study.Site("BB001", "Far", "TSCA", PLACE[0] - 6, PLACE[1], far)])
-    timbers, truth = study.simulate(site, study.SCENARIOS["stranger"], study.generator("AA001"))
+    timbers, truth, sources, _ = study.simulate(
+        site, study.SCENARIOS["one stranger"], study.generator("AA001")
+    )
     assert (timbers[-1].name, truth["stranger"]) == ("stranger", 1999)
+    assert [source.id for source in sources] == ["AA001", "BB001"]
     np.testing.assert_array_equal(timbers[-1].widths, far["S1A"][1][-81:-1])
 
 
@@ -250,14 +367,40 @@ def test_the_summary_counts_every_wrong_claim():
     )
     assert summary["exact"] == pytest.approx(2 / 6, abs=1e-4)
     exact, near = summary["recommended"], summary["placed"]
-    assert (exact["claims"], exact["wrong"], exact["sites"], exact["sites_with_a_wrong_claim"]) == (
-        3,
-        2,
-        2,
-        2,
-    )
-    assert (near["claims"], near["wrong"]) == (5, 2)
+    assert (exact["claims"], exact["wrong"]) == (3, 2)
+    assert exact["by_site"] == {"claims": 2, "wrong": 2, "right_at_least": 0.0}
+    # Each status counts alone. Good claims of an exact year must not hide bad ones of a placement.
+    assert (near["claims"], near["wrong"]) == (2, 1)
     assert summary["range_covers"] == pytest.approx(3 / 5)
+
+
+def test_both_engines_answer_the_same_questions(monkeypatch):
+    world = World(seed=5)
+    codes = ["CT001", *(f"XX{number:03d}" for number in range(1, 10))]
+    sites = [replace(site, site_id=code) for site, code in zip(world.bank.sites, codes, strict=True)]
+    bank = ReferenceBank(sites, world.bank.index, world.bank.depth, world.bank.coherence)
+    site = study.Site("HF409", "Plot", "TSCA", *PLACE, {"NRP1001e": (1853, world.tree(2013, 161))})
+    monkeypatch.setattr(study, "external_sites", lambda: [site])
+    used = []
+
+    def run(sites, cases, references, jobs):
+        used.append([item.site_id for item in references.sites])
+        study._start(references, sites)
+        return study.framed(study.score((site, cases, 0.0)))
+
+    monkeypatch.setattr(study, "run", run)
+    rows, summary = study.study_classic(SimpleNamespace(every=1, jobs=1), bank)
+    assert used == [["CT001"], codes]
+    old, few, all_sites = summary
+    assert (old, few, all_sites) == (
+        "classic engine, 151 sites",
+        "network engine, 1 sites",
+        "network engine, 10 sites",
+    )
+    pair = rows[rows.series == "NRP1001e"].set_index("kind")
+    assert set(pair.true_year) == {2013} and set(pair.index) == set(summary)
+    assert (pair.year[old], pair.status[old]) == (1970, "candidate")
+    assert summary[old]["recommended"]["expected_wrong"] is None
 
 
 def test_the_bound_is_the_exact_binomial_one():
@@ -265,32 +408,3 @@ def test_the_bound_is_the_exact_binomial_one():
     assert study.lower_bound(299, 299) == pytest.approx(0.05 ** (1 / 299), abs=1e-4)
     assert study.lower_bound(298, 298) < 0.99 <= study.lower_bound(299, 299)
     assert study.lower_bound(0, 10) == 0.0
-
-
-def test_contested_dates_need_evidence_from_the_archive_itself():
-    world = World(seed=5)
-    series = {f"S{number}": (1700, world.tree(1899, 200)) for number in range(8)}
-    series["S3"] = (1702, series["S3"][1])  # filed two years late
-    study._start(world.bank, [])
-    site = study.Site("A", "Name", "TSCA", *PLACE, series)
-    claims = [("A", "recommended", 1899, 1899, 0.999, 0.999)] * 8
-    claims[3] = ("A", "recommended", 1901, 1899, 0.999, 0.999)
-    claims[5] = ("A", "recommended", 1899, 1897, 0.999, 0.999)  # a plain error of the engine
-    assert study.contested([site], rows(*claims)) == {("A", "S3"): -2}
-    # All trees filed one year early: the audit finds the site, also without a claim.
-    early = {name: (first - 1, widths) for name, (first, widths) in series.items() if name != "S3"}
-    undated = rows(("A", "undated", 1899, 1898, 0.4, 0.4))
-    doubts = study.contested([study.Site("A", "Name", "TSCA", *PLACE, early)], undated)
-    assert doubts == {("A", None): 1}
-    assert study.without(undated, doubts).empty
-
-
-def test_the_sealed_sites_open_only_under_the_frozen_protocol(tmp_path, monkeypatch):
-    world = World(seed=1)
-    monkeypatch.setattr(study, "RESULTS", tmp_path)
-    monkeypatch.setattr(study, "sealed_sites", lambda jobs: pytest.fail("The sealed files were read."))
-    frozen = {"bank": world.bank.fingerprint, "files": study.frozen_files()}
-    for change in ({"bank": "another"}, {"files": frozen["files"] | {"scripts/validate_network.py": "0"}}):
-        monkeypatch.setattr(study, "read", lambda name, change=change: frozen | change)
-        with pytest.raises(SystemExit, match="frozen protocol"):
-            study.sealed(world.bank, 1)
