@@ -101,7 +101,7 @@ def noaa_samples(study: dict, rwl: Path, table: Path):
     metadata = parse_noaa_template(table.read_text(encoding="latin1"), site_id=study["id"], source="sidecar")
     if channel := excluded_rwl_channel(digest(rwl.read_bytes()), metadata.parameter_keywords):
         raise ValueError(f"Expected whole-ring measurements for {rwl.name}, found {channel}")
-    if (metadata.provenance_url, metadata.species, metadata.site_name) != (
+    if (metadata.provenance_url, metadata.species, metadata.title_site) != (
         study["url"],
         study["taxon"],
         study["site"],

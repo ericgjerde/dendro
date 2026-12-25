@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .metadata import parse_noaa_template
+from .metadata import decode_text, parse_noaa_template
 
 
 class TucsonFormatError(ValueError):
@@ -145,15 +145,6 @@ _MAX_SEGMENT_RATIO = 5.0
 type _RWLRecord = tuple[int, int, list[int | None]]
 
 
-def _read_tucson_text(filepath: Path) -> str:
-    """Decode a file. Bytes that are not UTF-8 are Latin-1, so each one keeps its column."""
-    raw = filepath.read_bytes()
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("latin-1")
-
-
 def _split_lines(text: str) -> list[str]:
     return re.split(r"\r\n|\r|\n", text)
 
@@ -173,7 +164,7 @@ def parse_rwl_file(filepath: str | Path, *, strict: bool = True) -> RWLFile:
     ``RWLFile.warnings`` lists each series left out and each reading to check.
     """
     filepath = Path(filepath)
-    rwl = parse_rwl_text(_read_tucson_text(filepath), path=filepath, strict=strict)
+    rwl = parse_rwl_text(decode_text(filepath.read_bytes()), path=filepath, strict=strict)
     rwl.metadata["filename"] = filepath.name
     return rwl
 
@@ -624,7 +615,7 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
     """
     filepath = Path(filepath)
 
-    lines = _split_lines(_read_tucson_text(filepath))
+    lines = _split_lines(decode_text(filepath.read_bytes()))
 
     metadata = _parse_crn_header(lines)
 

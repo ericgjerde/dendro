@@ -212,6 +212,10 @@ def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
     current = study.load_reference(catalog, corrected=True)
     migrated = study.ChronologyIndex()
     migrated.load_manifest(study.ORIGINAL_SNAPSHOT)
+    # Migration also corrects the site name of ME050. The frozen catalog has its file name there.
+    me050 = next(entry for entry in current.entries if entry.site_id == "ME050")
+    assert me050.site_name == "me050"
+    me050.site_name = "Ironbound Island"
     assert migrated.entries == current.entries and migrated.excluded_channels == current.excluded_channels
     assert current.fingerprint != original.fingerprint
     assert not current.skipped_files
