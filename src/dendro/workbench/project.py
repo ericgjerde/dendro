@@ -342,7 +342,9 @@ class Project:
             # A name with leftovers is taken too: they hold the versions and the date of another sample.
             folder = self.folder / "sessions"
             taken = {path.name.split(".")[0] for path in folder.glob("*.json")}
-            taken |= {path.name for place in (folder / "history", self._removed()) for path in place.glob("*")}
+            taken |= {
+                path.name for place in (folder / "history", self._removed()) for path in place.glob("*")
+            }
             base = _identifier_from(name)
             sample_id = base
             number = 2
@@ -729,5 +731,8 @@ def _valid_scan_entry(entry: Any) -> bool:
         and isinstance(entry.get("file_name"), str)
         and isinstance(entry.get("linked"), bool)
         and all(isinstance(entry.get(key), int) for key in ("width", "height", "bits", "channels"))
-        and all(entry.get(key, "") is None or isinstance(entry.get(key), (int, float)) for key in ("dpi_x", "dpi_y"))
+        and all(
+            entry.get(key, "") is None or isinstance(entry.get(key), (int, float))
+            for key in ("dpi_x", "dpi_y")
+        )
     )

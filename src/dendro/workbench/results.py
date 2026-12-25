@@ -97,7 +97,7 @@ def view_dating(session: Mapping[str, Any], stored: Mapping[str, Any] | None) ->
         return None
     try:
         return _view(session, stored)
-    except (LookupError, TypeError, ValueError, AttributeError, StopIteration):
+    except LookupError, TypeError, ValueError, AttributeError, StopIteration:
         # Another version of the program wrote this file, or a person changed it. One such file must not
         # close the whole project, and a date can always be calculated again.
         return None
