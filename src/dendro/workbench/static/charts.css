@@ -1,0 +1,24 @@
+/* Charts on the pages and in the report. Each host sets the --chart-* colors. */
+.chart { display: block; max-width: 100%; height: auto; font-family: inherit; }
+.chart text { font-size: 12px; fill: var(--chart-ink-soft); }
+.chart .axis-name, .chart .legend { fill: var(--chart-ink); }
+.chart .value { fill: var(--chart-ink); font-size: 13px; font-weight: 600; }
+.chart .grid { stroke: var(--chart-grid); stroke-width: 1; }
+.chart .axis, .chart .zero { stroke: var(--chart-ink-soft); stroke-width: 1; }
+.chart .line { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line.s1 { stroke: var(--chart-1); }
+.chart .line.s2 { stroke: var(--chart-2); stroke-dasharray: 5 3; }
+.chart .dot.s1 { fill: var(--chart-1); }
+.chart .dot.s2 { fill: var(--chart-2); }
+.chart .absent { fill: var(--chart-surface); stroke-width: 1.6; }
+.chart .absent.s1 { stroke: var(--chart-1); }
+.chart .absent.s2 { stroke: var(--chart-2); }
+.chart .missing { fill: var(--chart-ink-soft); opacity: 0.16; }
+.chart .range { fill: var(--chart-1); opacity: 0.12; }
+.chart .bar { fill: var(--chart-1); opacity: 0.55; }
+.chart .bar.best { opacity: 1; }
+.chart .weak { fill: url(#weak); }
+.chart .weak-stripe { fill: var(--chart-ink-soft); opacity: 0.45; }
+.chart .weak-name { font-style: italic; }
+.chart .hit { fill: transparent; }
+.chart .hit:hover { fill: var(--chart-ink-soft); fill-opacity: 0.14; }

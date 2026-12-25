@@ -44,6 +44,7 @@ from ..validation.intake import (
     init_local_validation_suite,
     summarize_local_validation_suite,
 )
+from ..workbench.cli import workbench
 from .audit import audit_date
 from .coeval import date_coeval
 from .dating import bank_group, compare_radii_command, date, date_building_command
@@ -1031,6 +1032,7 @@ cli.add_command(bank_group)
 cli.add_command(audit_date)
 cli.add_command(date_coeval)
 cli.add_command(validate_suite)
+cli.add_command(workbench)
 
 
 def main():

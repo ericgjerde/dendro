@@ -1,0 +1,519 @@
+"""From the measured paths of a sample to a date: the common series, the adapter and the words of a result."""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+
+import numpy as np
+import pytest
+
+from dendro.dating.alignment import RING_COUNT
+from dendro.dating.single import WOOD_GROUPS
+from dendro.workbench import dating
+from dendro.workbench.compare import combine
+from dendro.workbench.dating import WOOD_TYPES, DatingEngine, DatingRequest, page_words, wood_name
+from dendro.workbench.errors import NoReferences, WorkbenchError
+from dendro.workbench.results import (
+    confirmed_years,
+    relative_date,
+    stored_dating,
+    strongest_matches,
+    view_dating,
+    year_text,
+)
+from dendro.workbench.summary import describe_combination, describe_sample
+
+from .dating_world import PLACE, World
+from .workbench_samples import path_with, pattern, positions_of, session_with
+from .workbench_scan import ROOT
+
+YEARS = (1650, 1900)
+
+
+@pytest.fixture(scope="module")
+def engine(tmp_path_factory) -> DatingEngine:
+    file = tmp_path_factory.mktemp("bank") / "test.npz"
+    World(seed=1).bank.save(file)
+    return DatingEngine(file)
+
+
+@pytest.fixture(scope="module")
+def tree() -> np.ndarray:
+    """The rings of one timber. The last one grew in 1787."""
+    return World(seed=1).tree(1787, 130)
+
+
+def measured(widths: np.ndarray, seed: int) -> np.ndarray:
+    """The same rings on another path, where each width differs by about 6 %."""
+    return np.round(0.9 * widths * np.random.default_rng(seed).normal(1, 0.06, len(widths)), 3)
+
+
+def missing_mark(widths: np.ndarray, ring: int) -> np.ndarray:
+    """One mark was forgotten, so ``ring`` and the next one became one wide ring."""
+    return np.concatenate([widths[: ring - 1], [widths[ring - 1] + widths[ring]], widths[ring + 1 :]])
+
+
+def sample(*rows, **values) -> dict:
+    """A sample with one path for each row of widths. The paths are called A, B, C and so on."""
+    paths = [
+        row if isinstance(row, dict) else path_with(positions_of(row), path_id="abcdef"[index])
+        for index, row in enumerate(rows)
+    ]
+    return session_with(*paths, **values)
+
+
+def date(engine: DatingEngine, session: dict, *, without=(), years=YEARS, species="TSCA", **values) -> dict:
+    """Date a sample as the server does and return its view."""
+    rings = combine(session, without)
+    request = DatingRequest(
+        session["sample"]["name"], rings, species, values.get("ring_count") or rings.ring_count, False
+    )
+    result = engine.date(request, PLACE, years)
+    stored = stored_dating(
+        request, result, place=PLACE, years=years, by_hand="ring_count" in values, without=without
+    )
+    return view_dating(session, json.loads(json.dumps(stored, allow_nan=False)))
+
+
+# --------------------------------------------------------------------------
+# The common series of all paths
+
+
+def test_all_matching_paths_give_one_series_in_the_ring_count_of_the_longest(tree):
+    rings = combine(sample(measured(tree[10:125], 1), measured(tree[:100], 2), measured(tree[60:], 3)))
+
+    assert [(item.series.key, item.role, item.offset) for item in rings.members] == [
+        ("a", "reference", 0),
+        ("b", "agree", -25),
+        ("c", "agree", 5),
+    ]
+    assert (len(rings.widths), rings.older_rings, rings.newer_rings) == (130, 10, 5)
+    # Path A does not reach the oldest ten rings and the newest five.
+    assert rings.place(1, 5) == {"series": "b", "from_ring": 1, "to_ring": 5}
+    assert rings.place(11, 30) == {"series": "a", "from_ring": 1, "to_ring": 20}
+    assert rings.place(126, 130) == {"series": "c", "from_ring": 66, "to_ring": 70}
+    assert rings.words(1, 5) == "Rings 1 to 5 of path B"
+    assert combine(sample(measured(tree, 1))).words(1, 5) == "Rings 1 to 5"
+
+
+def test_every_path_that_does_not_take_part_has_a_reason(tree):
+    split = positions_of(measured(tree[-60:], 4))
+    session = sample(
+        measured(tree, 1),
+        pattern(120, seed=5),
+        measured(tree[:12], 2),
+        measured(tree, 3),
+        {**path_with(split, path_id="e"), "gaps": [{"start_px": split[25] + 1, "end_px": split[25] + 2, "rings": None}]},
+        np.full(40, 1.0),
+    )
+    rings = combine(session, without=["d"])
+    roles = {item.series.key: item.role for item in rings.members}
+    assert [item.series.key for item in rings.used] == ["a", "e-1", "e-2"]
+    assert [roles[key] for key in "abcdf"] == ["reference", "unmatched", "short", "off", "flat"]
+    notes = {item["key"]: item["note"] for item in describe_combination(session, rings)["series"]}
+    assert notes["b"] == "Does not fit path A, so it is not used"
+    assert "fewer than 20" in notes["c"] and "same width" in notes["f"]
+
+    # The two sides of an unknown gap share no ring, so the longer side is dated alone.
+    alone = combine(session, without=["a", "b", "c", "d", "f"])
+    assert [(item.series.key, item.role) for item in alone.members if item.role != "off"] == [
+        ("e-1", "gap"),
+        ("e-2", "reference"),
+    ]
+
+
+def test_a_sample_without_enough_rings_says_so():
+    assert describe_sample(session_with())["combined"] is None
+    few = describe_sample(sample(pattern(14)))["combined"]
+    assert few["problem"] == "Dating needs at least 20 measured rings. The longest path has 14."
+    # A switched-off path does not count.
+    session = sample(pattern(50), pattern(12, seed=2))
+    assert describe_combination(session, combine(session, ["a"]))["problem"].endswith("has 12.")
+    assert "same width" in describe_sample(sample(np.full(40, 1.0)))["combined"]["problem"]
+    assert describe_sample(sample(pattern(50)))["combined"]["problem"] == ""
+
+
+def test_the_ring_count_is_confirmed_only_when_two_reviewed_paths_agree(tree):
+    first, second = positions_of(measured(tree, 1)), positions_of(measured(tree, 2))
+    other = positions_of(measured(missing_mark(tree, 60), 3))
+
+    def count(*paths, without=()):
+        return combine(session_with(*paths), without).ring_count
+
+    unseen = path_with(second, path_id="b", reviewed=False)
+    assert count(path_with(first, reviewed=False)) == "automatic"
+    # An error in the last rings moves the date, so they need their own answer.
+    assert count(path_with(first, last_rings_checked=False)) == "automatic"
+    assert count(path_with(first)) == "reviewed"
+    assert count(path_with(first), path_with(second, path_id="b")) == "verified"
+    assert count(path_with(first), path_with(other, path_id="b")) == "reviewed"
+    # One path that nobody checked makes the common count uncertain. Without it, the count is good again.
+    assert count(path_with(first), unseen) == "automatic"
+    assert count(path_with(first), unseen, without=["b"]) == "reviewed"
+    # A path that does not match takes no part.
+    assert count(path_with(first), path_with(positions_of(pattern(100, 9)), path_id="b", reviewed=False)) == "reviewed"
+
+
+# --------------------------------------------------------------------------
+# The comparison of the paths
+
+
+def test_comparison_names_both_places_of_a_forgotten_mark(tree):
+    session = sample(measured(tree, 1), measured(missing_mark(tree, 60), 2))
+    description = describe_sample(session)
+    (pair,) = description["comparisons"]
+
+    assert (pair["status"], pair["open"], pair["offset"]) == ("differ", True, 0)
+    (place,) = pair["differences"]
+    assert (place["longer"], place["shorter"]) == ("a", "b")
+    assert place["longer_rings"][0] <= 60 <= place["longer_rings"][1]
+    assert place["shorter_rings"][0] <= 60 <= place["shorter_rings"][1]
+    assert pair["text"].startswith("Path A has one ring more than Path B")
+    assert pair["text"] in [point["text"] for point in description["open_points"]]
+    # The table for the chart compares fixed shifts, so it shows both sides of the forgotten mark.
+    shifts = {row["offset"]: row["correlation"] for row in pair["shifts"]}
+    assert sorted(shifts, key=shifts.get)[-2:] in ([0, -1], [-1, 0])
+
+
+@pytest.mark.parametrize(
+    ("edge", "is_open"),
+    [
+        ({"outer_edge": "bark"}, True),
+        ({"outer_edge": "unknown"}, True),
+        ({"outer_edge": "none"}, False),
+        ({"outer_edge": "bark", "unmeasured_outer_rings": 2}, True),
+        ({"outer_edge": "bark", "unmeasured_outer_rings": 3}, False),
+        ({"outer_edge": "bark", "unmeasured_outer_rings": None}, False),
+    ],
+)
+def test_an_earlier_end_is_open_until_the_outer_edge_explains_it(tree, edge, is_open):
+    """A ring that is missing near the bark leaves no other trace, and it moves the date."""
+    session = sample(measured(tree, 1), path_with(positions_of(measured(tree[:-3], 2)), path_id="b", edge=edge))
+    (pair,) = describe_sample(session)["comparisons"]
+    assert (pair["status"], pair["offset"], pair["open"]) == ("agree", -3, is_open)
+    assert "Path B ends 3 rings before Path A" in pair["text"]
+
+
+# --------------------------------------------------------------------------
+# The adapter
+
+
+def test_a_second_path_makes_the_year_certain(engine, tree):
+    one = date(engine, sample(measured(tree, 1)))
+    both = date(engine, sample(measured(tree, 1), measured(tree, 2)))
+
+    assert (one["result"]["status"], one["year_text"]) == ("placed", "1787 ± 2")
+    assert (both["result"]["status"], both["year_text"]) == ("recommended", "1787")
+    assert both["settings"]["ring_count"] == "verified" and both["result"]["probability"] > 0.99
+    assert one["result"]["next_step"] == "Measure a second path. If both paths give the same count, date again."
+    assert both["basis"][0] == "This result uses the average of paths A and B, 130 rings in all."
+    assert "felling" not in one["result"]
+
+
+def test_an_unchecked_ring_count_must_be_checked_first(engine, tree):
+    unchecked = sample(path_with(positions_of(measured(tree, 1)), reviewed=False))
+    view = date(engine, unchecked)
+    assert view["result"]["status"] != "recommended"
+    assert view["result"]["next_step"] == "Check the marks first, then date again."
+    # Without the right years, or with too few rings, a check does not help.
+    early = date(engine, unchecked, years=(1650, 1750))
+    assert early["result"]["next_step"] == "Search again with years that include 1787."
+    peg = sample(path_with(positions_of(pattern(12, seed=6)), reviewed=False), name="Peg")
+    (view, _), _ = joint(engine, peg, sample(measured(tree, 1), name="Sill"))
+    assert view["result"]["next_step"].startswith("Use a longer sample")
+
+    # The page says how many errors the engine allows for.
+    errors = [round(100 * (missing + extra)) for _, missing, extra in RING_COUNT["automatic"]]
+    page = (ROOT / "src/dendro/workbench/static/step-date.js").read_text(encoding="utf-8")
+    assert f"allows for {min(errors)} to {max(errors)} errors in 100 rings" in page
+
+
+def test_ring_numbers_of_a_result_are_those_of_a_path(engine, tree):
+    rows = measured(tree[10:125], 1), measured(tree[:100], 2), measured(tree[60:], 3)
+    view = date(engine, sample(*rows))
+    result = view["result"]
+
+    assert result["outer_ring_year"] == 1787 and result["sample"]["rings"] == 130
+    blocks = [(block["series"], block["from_ring"], block["to_ring"], *block["years"]) for block in result["local_support"]]
+    assert blocks[0] == ("b", 1, 20, 1658, 1677) and blocks[1] == ("a", 11, 30, 1678, 1697)
+    assert blocks[-1] == ("c", 61, 70, 1778, 1787)
+    (check,) = view["checks"]
+    assert (check["series"], check["from_ring"], check["to_ring"], check["years"]) == ("c", 51, 70, [1768, 1787])
+    assert check["question"] == "Count rings 51 to 70 of path C again"
+    assert "too many" not in check["why"]
+
+
+def test_a_path_that_does_not_match_never_enters_a_result(engine, tree):
+    view = date(engine, sample(measured(tree, 1), pattern(120, seed=5)))
+    alone = date(engine, sample(measured(tree, 1)))
+    assert view["result"] == alone["result"]
+    assert view["basis"] == [
+        "This result uses path A with 130 rings.",
+        "Path B is left out. It does not fit path A.",
+    ]
+    chosen = date(engine, sample(measured(tree, 1), measured(tree, 2)), without=["b"])
+    assert chosen["basis"][1] == "Path B is left out. You switched it off."
+    assert chosen["result"] == alone["result"]
+
+
+def test_a_forgotten_mark_is_named_and_keeps_the_years_out_of_the_files(engine, tree):
+    view = date(engine, sample(measured(missing_mark(tree, 60), 1)))
+    (check,) = [item for item in view["checks"] if item["kind"] == "missing"]
+    assert check["from_ring"] <= 60 <= check["to_ring"]
+    assert check["question"] == f"A ring may be missing near rings {check['from_ring']} to {check['to_ring']}"
+    assert "Look for a ring without a mark" in check["why"]
+    # The rings before that place are one year older than the count says.
+    certain = {**view, "result": {**view["result"], "status": "recommended"}}
+    assert confirmed_years(certain) == {}
+
+
+def test_a_stretch_that_fits_badly_is_named_in_the_words_of_the_page(engine):
+    """The adapter finds the ring numbers in the sentence of the engine, so both must stay in step."""
+    widths = World(seed=1).tree(1850, 230) / 2
+    block = np.log(widths[100:120])
+    widths[100:120] = np.exp(block.mean() - 1.5 * (block - block.mean()))  # Wide rings become narrow ones.
+    view = date(engine, sample(widths[10:], widths[:-10]))
+
+    assert view["result"]["outer_ring_year"] == 1850
+    assert "Rings 91 to 110 of path A fit badly at this date. Check their marks." in view["result"]["warnings"]
+    assert not [text for text in view["result"]["warnings"] if "boundaries" in text]
+
+
+def test_a_better_year_outside_the_search_comes_with_wider_years(engine, tree):
+    view = date(engine, sample(measured(tree, 1)), years=(1650, 1750))
+    assert (view["result"]["status"], view["year_text"], view["checks"]) == ("undated", "No date", [])
+    assert view["outside"]["year"] == 1787
+    assert (view["outside"]["year_from"], view["outside"]["year_to"]) == (1650, 1820)
+    again = date(engine, sample(measured(tree, 1)), years=(1650, 1820))
+    assert again["result"]["outer_ring_year"] == 1787 and again["outside"] is None
+
+
+def test_wood_of_unknown_species_gets_a_ranking_and_a_known_species_does_not(engine, tree):
+    session = sample(measured(tree, 1), measured(tree, 2))
+    assert date(engine, session, species="TSCA")["likely_wood"] == []
+    ranking = date(engine, session, species="conifer")["likely_wood"]
+    assert {item["name"] for item in ranking} <= {"Eastern hemlock", "Eastern white pine"}
+    assert [item["probability"] for item in ranking] == sorted((i["probability"] for i in ranking), reverse=True)
+
+
+def test_every_wood_group_of_the_engine_has_its_words():
+    assert set(WOOD_TYPES) == set(WOOD_GROUPS)
+
+
+def test_wood_choices_follow_the_references(engine):
+    groups = {group["title"]: group["choices"] for group in engine.describe()["wood"]}
+    known = {item["value"]: item["count"] for item in groups["The species is known"]}
+    types = {item["value"]: item["count"] for item in groups["Only the type of wood is known"]}
+    sites = Counter(site.species for site in engine.model.bank.sites)
+    assert known == sites
+    # No reference is maple, birch or beech.
+    assert types == {"conifer": sites["TSCA"] + sites["PIST"], "ring-porous": sites["QUAL"]}
+    assert engine.check_wood("conifer") == "conifer" and engine.check_wood("") is None
+    with pytest.raises(WorkbenchError, match="no references for this kind of wood"):
+        engine.check_wood("diffuse-porous")
+    with pytest.raises(WorkbenchError, match="[Uu]nknown species"):
+        engine.check_wood("plastic")
+    assert (wood_name(None), wood_name("TSCA")) == ("Not known", "Eastern hemlock")
+
+
+def test_a_program_without_references_says_what_to_do(monkeypatch, tree):
+    monkeypatch.setattr(dating, "DEFAULT_BANK", "missing.npz")
+    engine = DatingEngine()
+    described = engine.describe()
+    assert described["count"] == 0 and "Start the workbench with --bank" in described["problem"]
+    # The kind of wood can be recorded all the same.
+    assert {"value": "TSCA", "name": "Eastern hemlock", "count": None} in described["wood"][0]["choices"]
+    with pytest.raises(NoReferences, match="without reference trees"):
+        date(engine, sample(measured(tree, 1)))
+
+
+@pytest.mark.parametrize("content", [b"", b"PK\x03\x04 cut off", b"year,width\n1787,0.5\n", None])
+def test_a_file_that_is_no_reference_bank_is_named(tmp_path, content):
+    file = tmp_path / "other.npz"
+    if content is None:
+        np.savez(file, widths=np.arange(3))
+    else:
+        file.write_bytes(content)
+    with pytest.raises(NoReferences, match=r"other\.npz is not a readable reference bank"):
+        _ = DatingEngine(file).model
+
+
+def test_the_engine_speaks_the_words_of_the_pages():
+    advice = "Measure a second radius. If both radii give the same count, date again with a verified ring count."
+    assert page_words(advice) == "Measure a second path. If both paths give the same count, date again."
+    assert page_words(advice, several=True) == "Measure another path. If all paths give the same count, date again."
+    assert page_words("The year 1787 is over 99.9 % certain.") == "The year 1787 is over 99.9% certain."
+    assert page_words(None) is None
+    assert (dating.percent(None), dating.percent(0.99996)) == ("not known", "over 99.9%")
+
+
+# --------------------------------------------------------------------------
+# A stored result and the present state of the sample
+
+
+def test_a_result_says_when_the_sample_has_changed_or_offers_more(engine, tree):
+    session = sample(measured(tree, 1))
+    rings = combine(session)
+    request = DatingRequest("Beam", rings, "TSCA", rings.ring_count, False)
+    stored = stored_dating(request, engine.date(request, PLACE, YEARS), place=PLACE, years=YEARS, by_hand=False)
+
+    now = view_dating(session, stored)
+    assert (now["stale"], now["news"]) == (False, "")
+    two = sample(measured(tree, 1), measured(tree, 2))
+    assert view_dating(two, stored)["news"] == "Path B is not part of this result yet."
+    # A mark that moved makes the result old, and an old result gives no years.
+    marks = positions_of(measured(tree, 1))
+    marks[40] += 2
+    moved = view_dating(session_with(path_with(marks)), stored)
+    assert (moved["stale"], moved["news"], confirmed_years(moved)) == (True, "", {})
+    # The path was deleted: its name stays readable.
+    gone = view_dating(session_with(), stored)
+    assert gone["stale"] and gone["basis"] == ["This result uses path A with 130 rings."] and gone["meaning"] is None
+
+
+def test_reviewed_marks_and_a_second_path_make_the_ring_count_more_certain(engine, tree):
+    unchecked = session_with(path_with(positions_of(measured(tree, 1)), reviewed=False))
+    view = date(engine, unchecked)
+    stored = {key: view[key] for key in ("at", "used", "left_out", "older_rings", "newer_rings", "settings", "together", "result")}
+    assert view["settings"]["ring_count"] == "automatic"
+    assert view_dating(sample(measured(tree, 1)), stored)["news"].startswith("The ring count is more certain now")
+    # The user's own word about the count is not overruled.
+    by_hand = {**stored, "settings": {**stored["settings"], "by_hand": True}}
+    assert view_dating(sample(measured(tree, 1)), by_hand)["news"] == ""
+
+
+def test_only_paths_with_a_certain_count_get_years(engine, tree):
+    paths = measured(tree, 1), measured(tree[:-3], 2), measured(missing_mark(tree, 60), 3), pattern(90, seed=5)
+    view = date(engine, sample(*paths))
+    assert [item["role"] for item in view["used"]] == ["reference", "agree", "differ"]
+    certain = {**view, "result": {**view["result"], "status": "recommended", "rings_to_check": []}}
+    # Path C fits, but it lacks one ring, so its rings have no certain years.
+    assert confirmed_years(certain) == {"a": 1787, "b": 1784}
+    assert confirmed_years({**certain, "stale": True}) == {} == confirmed_years(None)
+    for status in ("placed", "candidate"):
+        assert confirmed_years({**certain, "result": {**certain["result"], "status": status}}) == {}
+
+
+@pytest.mark.parametrize(
+    ("status", "year", "text"),
+    [("recommended", 1787, "1787"), ("placed", 1787, "1787 ± 2"), ("candidate", 1787, "1787?"), ("undated", None, "No date")],
+)
+def test_the_year_shows_how_certain_it_is(status, year, text):
+    assert year_text({"status": status, "outer_ring_year": year}) == text
+
+
+# --------------------------------------------------------------------------
+# All timbers of a building
+
+
+def joint(engine: DatingEngine, *sessions: dict) -> tuple[list[dict], dict]:
+    """Date samples together as the server does. Returns one view for each sample and the whole answer."""
+    requests = []
+    for session in sessions:
+        rings = combine(session)
+        requests.append(DatingRequest(session["sample"]["name"], rings, "TSCA", rings.ring_count, False))
+    found = engine.date_together(requests, PLACE, YEARS)
+    views = []
+    for session, request, result in zip(sessions, requests, found["timbers"], strict=True):
+        matches = [m for m in found["matches"] if request.name in (m["first"], m["second"])]
+        together = {"timbers": len(requests), "matches": matches, "warnings": found["warnings"]}
+        stored = stored_dating(request, result, place=PLACE, years=YEARS, by_hand=False, together=together)
+        views.append(view_dating(session, json.loads(json.dumps(stored, allow_nan=False))))
+    return views, found
+
+
+def test_timbers_of_one_building_support_each_other(engine):
+    world = World(seed=1)
+    sill, post, rafter = world.tree(1787, 130), world.tree(1785, 70), world.tree(1787, 45)
+    views, found = joint(
+        engine,
+        sample(measured(sill, 1), measured(sill, 2), name="Sill"),
+        sample(post, name="Post"),
+        sample(rafter, name="Rafter"),
+        sample(pattern(90, seed=5), name="Stray"),
+        sample(pattern(12, seed=6), name="Peg"),
+    )
+    sill, post, rafter, stray, peg = views
+    assert [view["result"]["outer_ring_year"] for view in views] == [1787, 1785, 1787, None, None]
+    assert found["warnings"] == []
+
+    # The rafter has too few rings to be dated alone.
+    assert rafter["result"]["status"] == "candidate" and rafter["result"]["alone"]["probability"] < 0.5
+    assert rafter["company"]["sentences"] == [
+        "Dated together with 4 other timbers of the building.",
+        "Post and Sill support this date.",
+        "Alone, this sample has no date.",
+    ]
+    assert post["company"]["sentences"][1:] == [
+        "Sill supports this date.",
+        f"Alone, this sample gives 1785 with a probability of {dating.percent(post['result']['alone']['probability'])}.",
+    ]
+    # Relative dates hold without any calendar year.
+    texts = [match["text"] for match in sill["company"]["matches"]]
+    assert "Sill probably ends 2 years after Post." in texts or "Sill ends 2 years after Post." in texts
+
+    # Neither the stray nor a peg with 12 rings stops the others or enters a match.
+    assert (stray["label"], peg["label"]) == ("No date", "No date")
+    assert not [m for m in found["matches"] if {"Stray", "Peg"} & {m["first"], m["second"]}]
+    assert "20 measured rings" in peg["result"]["warnings"][0]
+    assert len(stray["company"]["sentences"]) == 2
+
+
+def test_many_supporting_timbers_are_counted_and_not_named(engine, tree):
+    session = sample(measured(tree, 1), name="Sill")
+    rings = combine(session)
+    request = DatingRequest("Sill", rings, "TSCA", rings.ring_count, False)
+    result = engine.date(request, PLACE, YEARS)
+
+    def sentences(supporters: int) -> list[str]:
+        result["supported_by"] = [f"Post {number}" for number in range(1, supporters + 1)]
+        together = {"timbers": 9, "matches": [], "warnings": []}
+        stored = stored_dating(request, result, place=PLACE, years=YEARS, by_hand=False, together=together)
+        return view_dating(session, stored)["company"]["sentences"]
+
+    assert sentences(5)[1] == "Post 1, Post 2, Post 3, Post 4 and Post 5 support this date."
+    assert sentences(6)[1] == "6 of them support this date."
+
+
+def test_timbers_of_one_tree_are_named(engine, tree):
+    """They support the date only once, so every timber that they support must say it."""
+    views, found = joint(
+        engine,
+        sample(measured(tree, 1), name="Sill"),
+        sample(measured(tree, 2), name="Plate"),
+        sample(World(seed=1).tree(1785, 70), name="Post"),
+        sample(pattern(90, seed=5), name="Stray"),
+    )
+    (warning,) = found["warnings"]
+    assert "Plate" in warning and "Sill" in warning and "may come from one tree" in warning
+    assert [view["company"]["warnings"] for view in views] == [[warning], [warning], [warning], []]
+
+
+@pytest.mark.parametrize(
+    ("offset", "probability", "text"),
+    [
+        (0, 0.999, "Sill and Post end in the same year."),
+        (2, 0.999, "Post ends 2 years after Sill."),
+        (-1, 0.999, "Sill ends one year after Post."),
+        (-2, 0.92, "Sill probably ends 2 years after Post."),
+        (0, 0.92, "Sill and Post probably end in the same year."),
+    ],
+)
+def test_relative_dates_in_words(offset, probability, text):
+    match = {"first": "Sill", "second": "Post", "offset": offset, "probability": probability}
+    assert relative_date(match) == text
+
+
+def test_the_table_of_matches_marks_the_fewest_that_connect_all_timbers():
+    def match(first, second, probability):
+        return {"first": first, "second": second, "offset": 0, "probability": probability, "t": 5.0}
+
+    pairs = [match("A", "B", 0.95), match("B", "C", 0.999), match("A", "C", 0.99), match("D", "E", 0.9)]
+    ordered = strongest_matches(pairs)
+    assert [(m["first"], m["second"], m["needed"]) for m in ordered] == [
+        ("B", "C", True),
+        ("A", "C", True),
+        ("A", "B", False),
+        ("D", "E", True),
+    ]
