@@ -66,9 +66,10 @@ function drawing({ bench }) {
   return [
     notice(
       "info",
-      count === 0
-        ? "Click on the scan where the path starts, on the side of the pith."
-        : "Click where the path ends, on the bark side. If the path must bend around damaged wood, click on the way too.",
+      [
+        "Click on the scan where the path starts, on the side of the pith.",
+        "Click where the path ends, on the bark side. If the path must bend around damaged wood, click on the way too.",
+      ][count] ?? "Is the last point on the bark side? Then finish the path. To go on, click again.",
     ),
     h(
       "div",
