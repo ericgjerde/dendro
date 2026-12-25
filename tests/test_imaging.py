@@ -191,6 +191,18 @@ def test_load_image_does_not_return_a_negative(tmp_path: Path, order: str):
     np.testing.assert_array_equal(white, light)
 
 
+def test_load_image_reads_colors_that_are_stored_one_after_the_other(tmp_path: Path):
+    # Photoshop calls this pixel order "Per Channel".
+    down, across = np.mgrid[0:48, 0:64]
+    red, green, blue = (value.astype(np.uint16) for value in (across * 900, down * 1200, (across + down) * 500))
+
+    image = ring_detector.load_image(_write_tiff(tmp_path / "planes.tif", [red, green, blue], 2))
+
+    assert image.shape == (48, 64, 3)
+    share = image / np.iinfo(image.dtype).max
+    np.testing.assert_allclose(share, np.dstack([blue, green, red]) / 65535, atol=1 / 255)
+
+
 def test_viewer_reports_actionable_headless_backend_error(monkeypatch):
     from dendro.imaging import viewer as viewer_module
 
