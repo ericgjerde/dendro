@@ -18,7 +18,7 @@ export class BuildingPage {
   constructor(root, project, building) {
     this.building = building;
     this.running = null;
-    this.problem = "";
+    this.problem = building.problem;
     this.state = live(
       () => [this.running, this.problem, this.building.at],
       () => [

@@ -270,7 +270,7 @@ def test_a_different_scan_with_the_same_name_does_not_replace_the_first(client, 
     [
         ("notes.txt", b"text", "not a scan"),
         ("scan.tif", b"this is not an image", "not an image"),
-        ("scan.tif", b"", "empty"),
+        ("scan.tif", b"", "scan.tif is empty"),
     ],
 )
 def test_uploads_that_are_no_scan_leave_nothing_behind(client, name, body, message):
@@ -358,6 +358,40 @@ def test_images_placed_in_the_folder_are_offered(client, small_scan, tmp_path):
     for path in ("../secret.tif", "/etc/passwd", "scans/elsewhere.tif", "scans/missing.tif"):
         client.call("POST", "/api/scans/unlisted", {"path": path}, status=404)
     assert client.call("POST", "/api/scans/unlisted", {"path": "scans/by-hand.tif"})["linked"] is False
+
+
+def test_a_scan_without_a_sample_can_be_taken_out(client, small_scan):
+    """A photo of the house that somebody dropped by mistake. Nothing is deleted."""
+    contents = small_scan.read_bytes()
+    for name in ("scans/removed/beam.tif", "scans/removed/beam (2).tif"):
+        scan = client.upload(small_scan)
+        assert client.call("POST", f"/api/scans/{scan['id']}/remove") == {"removed": scan["id"], "file": name}
+        assert (client.folder / name).read_bytes() == contents
+        project = client.call("GET", "/api/project")
+        assert project["scans"] == project["unlisted"] == []
+        client.call("GET", f"/api/scans/{scan['id']}", status=404)
+    client.call("POST", f"/api/scans/{scan['id']}/remove", status=404)
+
+    # A linked file stays where it is, and a file that is already gone does not block the list.
+    linked = client.call("POST", "/api/scans/link", {"path": str(small_scan)})
+    assert client.call("POST", f"/api/scans/{linked['id']}/remove")["file"] == ""
+    assert small_scan.read_bytes() == contents
+    scan = client.upload(small_scan)
+    (client.folder / scan["path"]).unlink()
+    assert client.call("POST", f"/api/scans/{scan['id']}/remove")["file"] == ""
+    assert Project(client.folder).scans() == []
+
+
+def test_the_scan_of_a_sample_stays(client, sample):
+    scan = sample["scan"]["id"]
+    error = client.call("POST", f"/api/scans/{scan}/remove", status=400)
+    assert "The sample North sill uses this scan" in error["message"]
+    # Nobody knows which scan a damaged sample needs.
+    for path in (client.folder / "sessions").rglob("*.json"):
+        path.write_text("{")
+    error = client.call("POST", f"/api/scans/{scan}/remove", status=400)
+    assert "The scan stays" in error["message"]
+    assert (client.folder / "scans" / "beam.tif").exists()
 
 
 def test_a_moved_scan_is_found_again_by_its_contents(client, small_scan, tmp_path):
@@ -1248,7 +1282,32 @@ def test_the_building_page_opens_when_a_file_behind_it_is_damaged(house, blank_s
     assert building["left_out"] == [{"name": "Post", "reason": "Its file cannot be read."}]
 
     (house.folder / "building-date.json").write_text("{")
-    assert house.call("GET", "/api/building")["at"] is None
+    building = house.call("GET", "/api/building")
+    assert building["at"] is None and building["problem"].startswith("The last result cannot be read.")
+
+
+def test_a_result_of_another_version_is_not_shown_and_the_page_says_so(house, blank_scan):
+    """A part of a joint result would hide the other timbers without a word."""
+    measure(house, blank_scan, "Sill", 0.6 * World(seed=1).tree(1787, 130))
+    measure(house, blank_scan, "Post", 0.6 * World(seed=1).tree(1785, 70))
+    house.finish(house.call("POST", "/api/building", {})["job"])
+    good = house.call("GET", "/api/building")
+    assert good["problem"] == "" and len(good["rows"]) == 2
+    assert house.call("GET", "/api/samples/sill")["description"]["dating_problem"] == ""
+
+    joint, own = house.folder / "building-date.json", house.folder / "sessions" / "sill.dating.json"
+    stored, dated = json.loads(joint.read_text()), json.loads(own.read_text())
+    for match in (*stored["rows"][1]["together"]["matches"], *dated["together"]["matches"]):
+        del match["status"]
+    joint.write_text(json.dumps(stored))
+    own.write_text(json.dumps(dated))
+    building = house.call("GET", "/api/building")
+    assert building["rows"] == [] and building["at"] is None
+    assert building["problem"] == (
+        "The last result cannot be read. Another version of the program may have written it. Date all timbers again."
+    )
+    sill = house.call("GET", "/api/samples/sill")["description"]
+    assert sill["dating"] is None and sill["dating_problem"].endswith("Date the sample again.")
 
 
 def test_timbers_of_one_tree_are_named_with_the_building_and_with_each_sample(house, blank_scan):

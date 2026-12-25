@@ -47,11 +47,11 @@ Slices from offcuts or from timbers that are already out of the building are bes
 dendro workbench my-house
 ```
 
-The program finds most rings, and it makes mistakes. On spruce cores it made 26 errors per 100 rings, on hardwood 44 ([tests](imaging-validation.md)). Go along the whole strip and check every mark.
+The program finds most rings, and it makes mistakes. On spruce cores it made 26 errors per 100 rings, on hardwood 44 ([tests](imaging-validation.md)). Go along the whole strip and check every mark. A ring ends where dark wood suddenly turns light. In oak, ash and chestnut, it ends where a row of large pores begins.
 
 - **Look at the last 15 rings twice, at the highest zoom.** An error near the bark moves the cutting year, and the match with the references cannot show it.
 - Measure a second path, on the other core or on another radius. On one piece of wood, let it end as far from the first as the wood allows. The **Compare** step names the rings where the two differ.
-- Record what is at the outer end: bark, bark edge or cut surface. Note also whether the last ring is complete. If there is wood outside your last mark, the page asks whether it is one more ring or bark.
+- Record what is at the outer end: bark, bark edge or cut surface. Note also whether the last ring is complete. If the path goes on after your last mark, the page asks whether wood or bark is there.
 
 ## 6. Date all timbers together
 

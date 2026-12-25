@@ -88,6 +88,10 @@ def stored_dating(
     }
 
 
+# The user must know why a date is gone.
+UNREADABLE = "The last result cannot be read. Another version of the program may have written it."
+
+
 def view_dating(session: Mapping[str, Any], stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """A stored result with its meaning for the present state of the sample.
 
@@ -230,7 +234,7 @@ def _checks(stored: Mapping[str, Any], names: Mapping[str, str]) -> list[dict[st
             what = "One mark" if count == 1 else f"About {count} marks"
             question = f"{what} may be too many near {rings}"
             fewer = "one ring" if count == 1 else f"about {count} rings"
-            why = f"The date fits better with {fewer} less here. Look for a mark that is not a ring boundary."
+            why = f"The date fits better with {fewer} less here. Look for a mark that is not a ring edge."
         else:
             question = f"Count {rings} again"
             why = (

@@ -17,7 +17,7 @@ BUILDING_NOTE = (
 )
 
 OPEN_END = (
-    "There is wood between the last mark and the end of the path, and it can be one more ring. "
+    "The path goes on after the last mark. If wood is there, it is one more ring. "
     "Until this is clear, the date is not a cutting date."
 )
 
@@ -52,7 +52,7 @@ def outer_ring_meaning(
         if series.unfinished_ring:
             beyond += 1
             reasons.append(
-                "The last ring is not complete. It is not measured for the date, but its year counts."
+                "The incomplete last ring is not measured for the date, but its year counts."
             )
         if unmeasured is None:
             reasons.append(
@@ -64,7 +64,7 @@ def outer_ring_meaning(
                 f"{_rings(unmeasured).capitalize()} outside the last measured ring {_are(unmeasured)} counted."
             )
     count_known = series.is_outermost and unmeasured is not None
-    # Wood between the last mark and the bark can be one more ring.
+    # What the path crosses after the last mark can be one more ring.
     cutting = edge["outer_edge"] == "bark" and count_known and unmarked_wood_px(path) is None
     sapwood = sapwood_rings(path, series)
     if sapwood and not cutting:

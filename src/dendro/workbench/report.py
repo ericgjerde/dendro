@@ -240,7 +240,8 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
             year_range=result["year_range"],
             best=result["outer_ring_year"],
         )
-        parts.append(f"<figure>{chart}</figure>{_table(['Probability', ''], _chances(dating), numbers={1})}")
+        table = _table(["Probability", ""], _chances(dating), numbers={1})
+        parts.append(f'<div class="together"><figure>{chart}</figure>{table}</div>')
     if dating["outside"]:
         parts.append(f"<p>{escape(dating['outside']['text'])}</p>")
     if dating["checks"]:
@@ -549,7 +550,7 @@ ul { margin: 0; padding-left: 1.2rem; }
   h2, h3, figcaption { break-after: avoid; }
   p:has(+ figure), p:has(+ h3), p:has(+ table) { break-after: avoid; }
   th, td { padding-top: .2rem; padding-bottom: .2rem; }
-  figure, tr, p, .verdict { break-inside: avoid; }
+  figure, tr, p, .verdict, .together { break-inside: avoid; }
   thead { display: table-header-group; }
 }
 @media (max-width: 40rem) { .verdict { grid-template-columns: 1fr; gap: .5rem; } main { padding-top: 1.5rem; }

@@ -3,7 +3,10 @@
 import { MM_PER_INCH } from "./model.js";
 import { badge, button, field, h, live, notice, numberIn } from "./ui.js";
 
-const SUSPECT = [72, 96]; // Programs write these values when they do not know the real one.
+const PIXELS_PER_RING = 5; // The same values are in summary.py.
+const COARSE_DPI = 600;
+/** Whether the file names a value that programs write when they do not know the real one. */
+const isSuspect = (dpi) => [72, 96].some((usual) => Math.abs(dpi - usual) < 1);
 const number = (value) => value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 export const scaleStep = {
@@ -41,15 +44,16 @@ export const scaleStep = {
 /** The same rule as `scale_disagreement` in summary.py. */
 function disagreement({ dpi, metadata_dpi: stated, source }) {
   if (!dpi || !stated || Math.abs(dpi / stated - 1) <= 0.01) return "";
+  if (source === "calibrated" && isSuspect(stated)) return "";
   const factor = (Math.max(dpi, stated) / Math.min(dpi, stated)).toFixed(2);
   const other = source === "calibrated" ? `your two points give ${number(dpi)} DPI` : `you entered ${number(dpi)} DPI`;
   return `The file says ${number(stated)} DPI, but ${other}. If the file is right, every width will be wrong by a factor of ${factor}.`;
 }
 
-/** What a coarse scan cannot show. A ring needs about 5 pixels. */
+/** What a coarse scan cannot show. The same rule as `coarse_scan` in summary.py. */
 function coarse(dpi) {
-  if (dpi >= 600) return "";
-  const width = ((5 * MM_PER_INCH) / dpi).toFixed(1);
+  if (dpi >= COARSE_DPI) return "";
+  const width = ((PIXELS_PER_RING * MM_PER_INCH) / dpi).toFixed(1);
   return `This scan is coarse. Rings narrower than ${width} mm are easily missed on it. If you can, scan the wood again with 1,200 DPI.`;
 }
 
@@ -104,7 +108,7 @@ function enteredScale({ store }) {
       "attention",
       "This file gives no DPI value that the program can use. Enter the value that was set in the scanner program, or measure a known distance below.",
     );
-  } else if (SUSPECT.includes(Math.round(stated))) {
+  } else if (isSuspect(stated)) {
     source = notice(
       "attention",
       `The file says ${number(stated)} DPI. Many programs write this number when they do not know the real one. Check it before you use it.`,

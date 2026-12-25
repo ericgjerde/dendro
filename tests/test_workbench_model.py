@@ -200,6 +200,93 @@ result = { extended, longer, start, shorter, bent, changed, turned };
     assert result["turned"]["points"][0] == [1000, 100]
 
 
+def test_a_mark_at_the_end_of_a_path_stays_when_a_point_moves():
+    """It is the ring under the bark. Without it, the date is one year too early."""
+    rng = random.Random(4)
+    paths = []
+    while len(paths) < 1000:
+        points = [[rng.randint(20, 2900), rng.randint(20, 900)] for _ in range(rng.randint(2, 5))]
+        if path_length_px(points) >= 200:
+            paths.append(session_with([new_path("a", "A", points)])["paths"][0])
+    script = """
+result = data.map((path) => {
+  model.addMark(path, 5);
+  model.addMark(path, model.pathLength(path.points));
+  const points = path.points.map(([x, y], index) => (index ? [x, y] : [x + 3, y - 2]));
+  const { dropped } = model.replacePoints(path, points);
+  return { path, dropped };
+});
+"""
+    for item in run(script, paths):
+        path = item["path"]
+        assert item["dropped"] == 0 and len(path["boundaries"]) == 2
+        assert path["boundaries"][-1]["position_px"] == pytest.approx(path_length_px(path["points"]), abs=0.02)
+        session_with([path])
+
+
+def test_a_mark_outside_a_shorter_path_is_gone():
+    """At the end of the path it would be a false ring, and the year of the last ring would be one too late."""
+    marks = (5, 100, 300, 990, 1000)
+    path = {**new_path("a", "A", [[0, 100], [1000, 100]]), "boundaries": [{"position_px": value} for value in marks]}
+    path = session_with([path])["paths"][0]
+    script = """
+result = data.lines.map((points) => {
+  const path = structuredClone(data.path);
+  return [model.replacePoints(path, points), path.boundaries.map((mark) => mark.position_px)];
+});
+"""
+    lines = [
+        [[0, 100], [994, 100]],  # The path ended in the bark, and the user moved the end back.
+        [[50, 100], [1000, 100]],
+        [[0, 100], [999, 100]],  # A small move keeps the last ring.
+        [[0, 130], [1000, 130]],
+    ]
+    found = run(script, {"path": path, "lines": lines})
+    assert [item[1] for item in found] == [
+        [5, 100, 300, 990],
+        [50, 250, 940, 950],
+        [5, 100, 300, 990, 999],
+        [5, 100, 300, 990, 1000],
+    ]
+    assert [item[0]["dropped"] for item in found] == [1, 1, 0, 0]
+
+
+def test_small_steps_with_the_keys_add_up():
+    """Each step moves a point by one pixel. A mark must not creep along, and other wood needs a new check."""
+    marks = [{"position_px": value, "checked": True} for value in (5, 100, 300, 990, 1000)]
+    path = {**new_path("a", "A", [[0, 100], [1000, 100]]), "boundaries": marks, "reviewed": True, "last_rings_checked": True}
+    script = f"""
+globalThis.localStorage = {{ setItem() {{}}, removeItem() {{}} }};
+const {{ SampleStore }} = await import({json.dumps((STATIC / "store.js").as_uri())});
+const start = () => {{
+  const store = new SampleStore("beam");
+  store.save = () => {{}};
+  store.take({{ session: structuredClone(data), scan: {{}}, description: null, notice: "" }});
+  return store;
+}};
+const states = (store, steps) => steps.map((point) => {{
+  store.past.forEach((step) => (step.time = 0)); // The user takes some time for each step.
+  const points = store.path("a").points.with(1, point);
+  const {{ moved, dropped }} = store.changePoints("a", "Moved a point on path A", points, "point-1");
+  const {{ boundaries, reviewed }} = store.path("a");
+  return [moved, dropped, reviewed, ...boundaries.slice(3).map((mark) => mark.position_px)];
+}});
+const range = (count, point) => Array.from({{ length: count }}, (_, index) => point(index + 1));
+result = {{
+  back: states(start(), [...range(20, (step) => [1000 - step, 100]), ...range(20, (step) => [980 + step, 100])]),
+  aside: states(start(), range(3, (step) => [1000, 100 + step])),
+}};
+"""
+    found = run(script, session_with([path]))
+    back = found["back"]
+    assert back[0] == [0, 0, True, 990, 999] and back[1] == [0, 1, False, 990]
+    assert back[19] == [0, 2, False]  # Both marks lie outside the path now.
+    assert back[-1] == [0, 0, True, 990, 1000]  # The path is where it was, and so are its marks.
+    # The end moved by 3 pixels in all, so the marks near it lie on other wood.
+    assert [state[0] > 0 for state in found["aside"]] == [False, True, True]
+    assert [state[2] for state in found["aside"]] == [True, False, False]
+
+
 def test_a_path_can_end_at_its_last_mark():
     """The wood outside it is bark. The user checked every mark, so the review stays."""
     found = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10}
@@ -437,8 +524,35 @@ def test_the_expected_errors_are_explained_with_the_shares_of_the_study():
         )
     ]
     # Many errors on a long path with good marks need care. Many errors on few marks need another start.
-    advice = "result = data.map(([expected_errors, found]) => model.errorsInWords({ detection: { expected_errors, found } }).advice);"
+    advice = "result = data.map(([expected_errors, found]) => model.errorsInWords({ boundaries: [], detection: { expected_errors, found } }).advice);"
     assert run(advice, [[7.9, 20], [8, 200], [19.9, 200], [20, 200], [8, 60], [8, 0]]) == ["", "check", "check", "by hand", "by hand", "by hand"]
+
+
+def test_a_bad_start_of_a_path_does_not_condemn_the_other_marks():
+    """The wood near the pith showed no rings. The other marks are good, so nobody should remove them all."""
+
+    def path_of(*parts):
+        sure = [confidence for count, confidence in parts for _ in range(count)]
+        marks = [{"position_px": 10 + 5 * index, "confidence": value, "source": "detected"} for index, value in enumerate(sure)]
+        missed = [{"start_px": 12, "end_px": 18, "probability": 0.5}]
+        found = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10}
+        found |= {"missed": missed, "found": len(marks), "expected_errors": 25.0}
+        return session_with([{**new_path("a", "A", [[0, 10], [900, 10]]), "boundaries": marks, "detection": found}])["paths"][0]
+
+    script = """
+result = data.map((path) => {
+  const { advice, from } = model.errorsInWords(path);
+  if (from !== null) model.replacePoints(path, [[from - 2, 10], [900, 10]]);
+  return { advice, from, later: model.errorsInWords(path), marks: path.boundaries.length, found: path.detection.found };
+});
+"""
+    paths = [path_of((32, 0.3), (128, 0.98)), path_of((160, 0.85)), path_of((40, 0.3), (40, 0.98)), path_of((128, 0.98), (32, 0.3))]
+    start, everywhere, short, end = run(script, paths)
+    assert (start["advice"], start["from"]) == ("start", 10 + 5 * 32)
+    assert start["marks"] == start["found"] == 128 and start["later"]["advice"] == ""
+    assert "about 3 wrong or missed marks" in start["later"]["text"]
+    # At the bark side the rings decide the year, so a path must not end earlier.
+    assert [item["advice"] for item in (everywhere, short, end)] == ["by hand"] * 3
 
 
 def test_marks_and_gaps_do_not_overlap():

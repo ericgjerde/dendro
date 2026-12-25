@@ -10,7 +10,7 @@ from ..dating.report import describe_radii
 from .compare import SAME_PLACE_MM, Combination, combine, measured_rings, path_title, shift_table
 from .dating import page_words
 from .meaning import common_edge_meaning, outer_ring_meaning
-from .results import listed, view_dating
+from .results import UNREADABLE, listed, view_dating
 from .series import (
     Series,
     count_kinds,
@@ -22,6 +22,12 @@ from .series import (
     unmarked_wood_px,
     unmeasured_outside,
 )
+
+# Many programs write these values when they do not know the real one.
+UNKNOWN_DPI = (72, 96)
+# Below this resolution, narrow rings of old trees cannot be seen. A ring needs about 5 pixels.
+COARSE_DPI = 600
+PIXELS_PER_RING = 5
 
 ROLES = {
     "reference": "",
@@ -42,6 +48,7 @@ def describe_sample(
     """Rings, edge meaning and open points, computed from a saved session."""
     combination = combine(session)
     comparisons = describe_comparisons(session, combination)
+    dating = view_dating(session, stored_dating)
     return {
         "paths": {
             path["id"]: {"series": [_describe_series(path, series) for series in path_series(session, path)]}
@@ -50,7 +57,8 @@ def describe_sample(
         "combined": describe_combination(session, combination),
         "comparisons": comparisons,
         "open_points": open_points(session, combination, comparisons),
-        "dating": view_dating(session, stored_dating),
+        "dating": dating,
+        "dating_problem": f"{UNREADABLE} Date the sample again." if stored_dating and not dating else "",
     }
 
 
@@ -183,13 +191,24 @@ def scale_text(scale: Mapping[str, Any]) -> str:
 
 
 def scale_disagreement(scale: Mapping[str, Any]) -> str:
+    """What to say when the file names another resolution. The step Scale uses the same rule."""
     dpi, stated = scale["dpi"], scale["metadata_dpi"]
     if not dpi or not stated or abs(dpi / stated - 1) <= 0.01:
+        return ""
+    if scale["source"] == "calibrated" and any(abs(stated - usual) < 1 for usual in UNKNOWN_DPI):
         return ""
     return (
         f"The scan file says {stated:g} DPI, but {dpi:g} DPI is used. "
         f"If the file is right, every width is wrong by a factor of {max(dpi, stated) / min(dpi, stated):.2f}."
     )
+
+
+def coarse_scan(scale: Mapping[str, Any]) -> str:
+    """What a scan of few pixels cannot show. The step Scale uses the same rule."""
+    if not scale["dpi"] or scale["dpi"] >= COARSE_DPI:
+        return ""
+    width = PIXELS_PER_RING * 25.4 / scale["dpi"]
+    return f"The scan is coarse. Rings narrower than {width:.1f} mm are easily missed on it."
 
 
 def expected_errors(path: Mapping[str, Any]) -> str:
@@ -227,6 +246,8 @@ def open_points(
         add("scale", "The scale is not confirmed. Every width depends on it.")
     if disagreement := scale_disagreement(scale):
         add("scale", disagreement)
+    if coarse := coarse_scan(scale):
+        add("scale", coarse)
     if not session["paths"]:
         add("path", "There is no measuring path yet.")
     for path in session["paths"]:
@@ -275,9 +296,9 @@ def open_points(
         if scale["dpi"] and (rest := unmarked_wood_px(path)):
             add(
                 "edge",
-                f"Path {name}: there is {rest * mm_per_px(session):.2f} mm of wood outside the last mark. If it is one "
-                "more ring, it is not counted yet, and the date will be one year too early. If it is bark, end the "
-                "path at the last mark.",
+                f"Path {name} goes on for {rest * mm_per_px(session):.2f} mm after the last mark. If wood is there, "
+                "the last ring is not counted yet, and the date will be one year too early. If only bark is there, "
+                "end the path at the last mark.",
                 path_id,
                 last_ring=True,
             )

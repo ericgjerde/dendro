@@ -9,6 +9,7 @@ import numpy as np
 
 from .building import BuildingDating
 from .replicates import CombinedRadii, RadiusComparison
+from .series import MIN_RINGS
 from .single import ENGINE, LIKELY, SHORT_SERIES, SeriesDating
 from .species import species_name
 
@@ -69,8 +70,11 @@ def next_step(result: SeriesDating) -> str | None:
         if zones:
             return f"Look at rings {_zone_list(zones)} on the wood. Correct the count or measure a second radius, then date again."
         return "Measure a second radius. If both radii give the same count, date again with a verified ring count."
+    if result.rings < MIN_RINGS:
+        return "Use a longer sample."
     if result.rings < SHORT_SERIES:
-        return "Use a longer sample, or date it together with other timbers from the same building."
+        others = "date it together with other" if result.alone is None else "add more"
+        return f"Use a longer sample, or {others} timbers from the same building."
     if zones and result.status == "candidate":
         return f"Look at rings {_zone_list(zones)} on the wood, or add a second radius or more timbers from the building."
     return "Add a second radius of this timber, more timbers from the same building, or a longer sample."

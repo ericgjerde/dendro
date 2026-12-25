@@ -85,7 +85,7 @@ export const dateStep = {
         const { dating } = store.description;
         if (context.running) return working(context.running);
         if (context.problem) return notice("attention", context.problem);
-        return dating ? verdict(context, dating, curve, probability) : empty(store.description.combined, context.references);
+        return dating ? verdict(context, dating, curve, probability) : empty(store.description.combined, context.references, store.description.dating_problem);
       },
     );
     context.onupdate = () => {
@@ -262,11 +262,12 @@ async function start(context) {
 // ---------------------------------------------------------------------------
 // The result
 
-const empty = (rings, references) =>
+const empty = (rings, references, problem) =>
   h(
     "section",
     { class: "empty" },
     h("h2", {}, "Not dated yet"),
+    problem && notice("attention", problem),
     h("p", {}, "Trees of one region grow wide rings in good years and narrow rings in bad years. The same pattern in your timber and in dated trees shows when your timber grew. This is called cross-dating."),
     h("p", {}, !rings ? "Measure the rings of this sample first." : rings.problem || references?.problem || "Check the entries on the right, then choose Date this sample."),
   );

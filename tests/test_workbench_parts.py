@@ -26,7 +26,7 @@ from dendro.workbench.jobs import Jobs
 from dendro.workbench.meaning import outer_ring_meaning
 from dendro.workbench.scans import DETECTION, OpenScan, ScanCache, find_rings
 from dendro.workbench.series import sample_series, sapwood_rings
-from dendro.workbench.summary import describe_sample
+from dendro.workbench.summary import coarse_scan, describe_sample, scale_disagreement
 
 from .workbench_samples import path_with, pattern, positions_of, session_with
 from .workbench_scan import make_scan, write_scan
@@ -199,7 +199,7 @@ def test_wood_between_the_last_mark_and_the_bark_leaves_the_cutting_year_open(ed
     if kind == "not_before":
         assert "“not before”" in later["headline"]
     for text in (dated["text"], later["text"]):
-        assert ("it can be one more ring" in text) == (edge == "bark" and kind == "not_before")
+        assert ("If wood is there, it is one more ring." in text) == (edge == "bark" and kind == "not_before")
 
 
 def test_a_part_inside_an_unknown_gap_never_gives_a_cutting_date():
@@ -379,7 +379,33 @@ def test_wood_outside_the_last_mark_is_an_open_point(values, found):
     points = [item for item in open_points(session) if item.get("last_ring")]
     assert len(points) == found
     if found:
-        assert "2.00 mm of wood outside the last mark" in points[0]["text"] and points[0]["path"] == "a"
+        # The program cannot tell wood from bark, so it must not call the piece wood.
+        assert points[0]["text"].startswith("Path A goes on for 2.00 mm after the last mark. If wood is there,")
+        assert points[0]["path"] == "a"
+
+
+@pytest.mark.parametrize(
+    ("scale", "words"),
+    [
+        ({"dpi": 1200, "metadata_dpi": 1200, "source": "metadata"}, []),
+        ({"dpi": 1200, "metadata_dpi": 600, "source": "calibrated"}, ["The scan file says 600 DPI, but 1200 DPI is used."]),
+        ({"dpi": 1200, "metadata_dpi": 72, "source": "entered"}, ["The scan file says 72 DPI, but 1200 DPI is used."]),
+        # Many programs write 72 or 96, so two measured points are better evidence. A JPEG file can say 72.009.
+        ({"dpi": 1200, "metadata_dpi": 72.009, "source": "calibrated"}, []),
+        ({"dpi": 1200, "metadata_dpi": 95.9866, "source": "calibrated"}, []),
+        ({"dpi": 300, "metadata_dpi": 300, "source": "metadata"}, ["Rings narrower than 0.4 mm are easily missed on it."]),
+    ],
+)
+def test_doubts_about_the_scale_are_open_points(scale, words):
+    points = scale_disagreement(scale), coarse_scan(scale)
+    found = [text for text in points if text]
+    assert len(found) == len(words) and all(part in text for part, text in zip(words, found, strict=True))
+
+
+def test_a_coarse_scan_stays_in_the_open_points():
+    session = session_with(path_with([1880, 1890, 1900], edge={"outer_edge": "bark"}), dpi=300)
+    session["scale"].update(dpi=300, source="metadata", confirmed=True)
+    assert "coarse" in " ".join(item["text"] for item in open_points(session) if item["step"] == "scale")
 
 
 def test_a_mark_at_the_end_of_the_path_leaves_no_open_point():
@@ -403,6 +429,19 @@ def test_tiles_strip_and_profile_agree_on_the_position_of_an_edge():
     assert np.argmax(strip[256] < 128) == 600  # Pixel 700 is 600 pixels from the start.
     assert np.argmax(np.array(scan.profile(points)) < 500) == 600
     assert np.argmax(decode(scan.tile(0, 1, 0))[200] < 128) == 700 - 512
+
+
+@pytest.mark.parametrize("turned", [False, True])
+def test_the_small_picture_of_a_long_core_shows_its_middle(turned):
+    """The whole core would be a line of a few pixels."""
+    image = np.zeros((100, 9000), dtype=np.uint8)
+    image[:, 4375:4500], image[:, 4500:4625] = 100, 255
+    small = OpenScan(image.T if turned else image).thumbnail(640)
+    small = small.T if turned else small
+    assert small.shape == (100, 250)
+    assert np.all(small[:, :125] < 120) and np.all(small[:, 125:] > 200)
+    whole = OpenScan(np.zeros((1000, 2000), dtype=np.uint8)).thumbnail(640)
+    assert whole.shape == (320, 640)
 
 
 def test_strip_follows_a_bent_path_and_marks_what_lies_outside():
@@ -564,9 +603,26 @@ def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
     assert found["direction_agrees"] is False
     assert found["warnings"] == [
         "The path crosses the rings at an angle, so the widths are about 5% too large. "
-        "Draw it at right angles to the rings to get exact widths.",
+        "Draw it at right angles to the rings to get exact widths. On a narrow core this is not possible. "
+        "The same angle along the whole path does no harm to the date.",
         "Low contrast along the path: the brightness varies by 1.2% of the range.",
     ]
+
+
+@pytest.mark.parametrize("bands", [0, 4])
+def test_a_path_with_few_rings_is_explained(tmp_path, bands):
+    """The detector's own words name settings of its Python interface."""
+    image = np.full((60, 900), 60, dtype=np.uint8)
+    for band in range(bands):
+        image[:, 200 * band + 60 : 200 * band + 200] = np.linspace(210, 40, 140, dtype=np.uint8)
+    path = tmp_path / "beam.png"
+    cv2.imwrite(str(path), image)
+    found = find_rings(path, [[0, 30], [890, 30]], dpi=600, **DETECTION)
+    rings = len(found["boundaries"]) - 1
+    assert (rings > 1) == (bands > 0)
+    words = f"only {rings} rings" if bands else "no rings"
+    assert [text for text in found["warnings"] if text.startswith(f"The program found {words} on this path.")]
+    assert not [text for text in found["warnings"] if "Consider adjusting" in text]
 
 
 def decode(data: bytes) -> np.ndarray:

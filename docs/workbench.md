@@ -32,7 +32,7 @@ One folder holds everything. Copy it to make a backup.
 | `scans/` | Copies of the scans that you added to the page |
 | `sessions/` | One file with all measurements for each sample, and its last dating result |
 | `sessions/history/` | Earlier versions of each sample |
-| `sessions/removed/` | Samples that you took out of the project |
+| `sessions/removed/`, `scans/removed/` | Samples and scans that you took out of the project |
 | `measurements/` | Ring widths and sessions that you exported |
 | `reports/` | Reports |
 
@@ -44,7 +44,7 @@ Set the place and the possible years under **Project settings**. New projects st
 
 Each sample has seven steps. You can go back to a step at any time.
 
-1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%, and when the scan has less than 600 DPI. A file with different values across and down starts without a scale.
+1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%, and when the scan has less than 600 DPI. If the file says 72 or 96 DPI and you measured two points, there is no warning, because many programs write these numbers when they do not know the real one. A file with different values across and down starts without a scale.
 2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish, then confirm the two ends. You can drag points, add points between them and delete them. A path must not cross the center, because its rings would then count twice. If the wood has rings on both sides of the center, draw one path to each side. Draw a second path, because two paths with the same ring count are the best protection against a missed ring. Let it end far from the first one, at least 20 mm.
 3. **Rings.** **Find the rings** places a mark at the outer edge of each ring and says how many wrong or missed marks to expect. Then [check the marks](#check-the-marks). If the rings look as if the two ends of the path are swapped, the program asks you to look at them again.
 4. **Outer edge.** Record what is at the bark end, whether the last ring is complete, and whether rings lie outside the last mark. These answers decide what the date means. If the path goes on after the last mark, the page asks you to look at that piece. Wood there is a ring that still needs a mark. Bark is not a ring. Until you decide, the page names no cutting date.
@@ -64,7 +64,7 @@ Look from the pith side to the bark side. A ring ends where dark wood suddenly t
 
 A path is reviewed only after both confirmations. A new search or another line takes them back.
 
-If very many marks are doubtful, the page advises to mark the rings by hand and offers **Remove all marks**.
+If very many marks are doubtful, the page advises to mark the rings by hand and offers **Remove all marks**. If the doubtful marks lie only near the pith, it advises to let the path start after them.
 
 ### Correct the marks
 

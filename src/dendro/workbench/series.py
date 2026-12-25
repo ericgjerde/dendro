@@ -126,7 +126,8 @@ def unmarked_wood_px(path: Mapping[str, Any]) -> float | None:
 
     The program finds the edge between two rings. The outer edge of the last
     ring lies under the bark, so this ring is easy to forget, and the date is
-    then one year too early.
+    then one year too early. The program cannot tell wood from bark there. A
+    mark in the bark makes the date one year too late.
     """
     marks = [mark["position_px"] for mark in path["boundaries"][-11:]]
     if len(marks) < 2 or path["edge"]["outer_edge"] not in ("bark", "waney"):

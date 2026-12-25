@@ -24,6 +24,7 @@ export const RIGHT_COUNTS = [
 ];
 const TOO_MANY = 8; // From this many expected errors on, almost no unchecked count was right.
 const TOO_DENSE = 10; // From this many in 100 marks on, the marks are not a good start for a correction.
+const ENOUGH_MARKS = 50; // Fewer rings rarely get a date, so a path is not cut shorter than this.
 
 export function mmPerPx(session) {
   return session.scale.dpi ? MM_PER_INCH / session.scale.dpi : null;
@@ -75,6 +76,15 @@ export function nearestOnPath(points, x, y) {
     start += length;
   }
   return best;
+}
+
+/** How far a place lies before the start or behind the end of a path, along the path. 0 for a place beside the path. */
+function beyondEnds(points, x, y) {
+  const { position } = nearestOnPath(points, x, y);
+  if (position > 0 && position < pathLength(points)) return 0;
+  const [end, next] = position > 0 ? [points.at(-1), points.at(-2)] : points;
+  const [dx, dy] = [end[0] - next[0], end[1] - next[1]];
+  return ((x - end[0]) * dx + (y - end[1]) * dy) / Math.hypot(dx, dy);
 }
 
 // ---------------------------------------------------------------------------
@@ -169,10 +179,37 @@ export function placesToCheck(path, scale) {
   return [...reasons].sort((a, b) => a[0] - b[0]).map(([index, texts]) => ({ index, texts }));
 }
 
+/** The doubts of the detector about its marks between two places of a path, as a number of errors. */
+function doubtsBetween({ boundaries, detection }, from, to) {
+  const marks = boundaries.filter((mark) => mark.confidence !== null && from <= mark.position_px && mark.position_px < to);
+  const missed = (detection?.missed ?? []).filter((item) => from <= item.start_px && item.start_px < to);
+  return marks.reduce((sum, mark) => sum + 1 - mark.confidence, 0) + missed.reduce((sum, item) => sum + item.probability, 0);
+}
+
+/**
+ * Where the good marks of a path begin, when most of the expected errors lie before this place.
+ * Otherwise null. Wood without clear rings at the pith side is common, and a date can do without it.
+ */
+function goodMarksFrom(path) {
+  const marks = path.boundaries.map((mark) => mark.position_px);
+  const all = doubtsBetween(path, 0, Infinity);
+  const errors = (from, to) => (path.detection.expected_errors * doubtsBetween(path, from, to)) / all;
+  let best = { more: 0, first: 0 };
+  for (let first = 1; all > 0 && first <= marks.length - ENOUGH_MARKS && 2 * first <= marks.length; first++) {
+    const more = errors(0, marks[first]) - (TOO_DENSE / 100) * first; // Errors beyond the usual number.
+    if (more > best.more) best = { more, first };
+  }
+  const { first } = best;
+  const rest = first && errors(marks[first], Infinity);
+  const good = first && 2 * rest <= path.detection.expected_errors && 100 * rest < TOO_DENSE * (marks.length - first);
+  return good ? marks[first] : null;
+}
+
 /**
  * The errors that the detector expects in its own marks, in words, or null when it gave no number.
  * `advice` is "" for few errors, "check" for many errors on a long path, and "by hand" when so many
- * of the marks are wrong that a person does better without them.
+ * of the marks are wrong that a person does better without them. If only the marks before `from` are
+ * that bad, it is "start".
  */
 export function errorsInWords(path) {
   const expected = path.detection?.expected_errors ?? null;
@@ -181,9 +218,11 @@ export function errorsInWords(path) {
   const errors = expected < 1 ? "less than one wrong or missed mark" : `about ${count} wrong or missed ${count === 1 ? "mark" : "marks"}`;
   const { words } = RIGHT_COUNTS.find(({ below }) => expected < below);
   const dense = 100 * expected >= TOO_DENSE * path.detection.found;
+  const from = expected >= TOO_MANY && dense ? goodMarksFrom(path) : null;
   return {
     text: `The program expects ${errors} on this path. A count without a check is ${words}.`,
-    advice: expected < TOO_MANY ? "" : dense ? "by hand" : "check",
+    advice: expected < TOO_MANY ? "" : from !== null ? "start" : dense ? "by hand" : "check",
+    from,
   };
 }
 
@@ -392,14 +431,16 @@ export function replacePoints(path, points) {
   const length = pathLength(points);
   const carry = (position) => {
     const place = pointAt(old, position);
-    return nearestOnPath(points, place.x, place.y);
+    return { ...nearestOnPath(points, place.x, place.y), outside: beyondEnds(points, place.x, place.y) > MOVED };
   };
   const result = { moved: 0, dropped: 0 };
+  const doubts = doubtsBetween(path, 0, Infinity);
   const marks = [];
   for (const mark of path.boundaries) {
-    const { position, distance } = carry(mark.position_px);
+    const { position, distance, outside } = carry(mark.position_px);
     const previous = marks[marks.length - 1]?.position_px ?? -MIN_SPACING;
-    if (position < previous + MIN_SPACING || position > length) {
+    // A mark outside the new path must not move to its end, because it would be a false ring there.
+    if (outside || position < previous + MIN_SPACING || position > length) {
       result.dropped += 1;
       continue;
     }
@@ -424,6 +465,11 @@ export function replacePoints(path, points) {
   result.dropped += marks.length - path.boundaries.length;
   if (path.sapwood_px !== null) path.sapwood_px = carry(path.sapwood_px).position;
   if (result.moved || result.dropped) path.reviewed = path.last_rings_checked = false;
+  if (result.dropped && doubts && path.detection?.expected_errors) {
+    // The expected errors of the marks that are gone do not count any more.
+    path.detection.expected_errors *= doubtsBetween(path, 0, Infinity) / doubts;
+    path.detection.found = Math.max(0, path.detection.found - result.dropped);
+  }
   return result;
 }
 

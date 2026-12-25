@@ -1,7 +1,7 @@
 // Step 3: find the ring edges and correct them on the straightened strip.
 
 import { endsInDoubt, errorsInWords, isReviewed, lastRings, needsNewSearch, removeAllMarks, ringRange, seriesOf } from "./model.js";
-import { badge, button, check, choices, complain, h, iconButton, live, notice, numberField, percent, plural } from "./ui.js";
+import { badge, button, check, choices, complain, h, iconButton, live, millimeters, notice, numberField, percent, plural } from "./ui.js";
 
 /** Where a mark belongs. The panel says it once, at the place where the user decides about marks. */
 const whereRingsEnd = () =>
@@ -217,8 +217,17 @@ function finding(context) {
   ];
 }
 
-function manyErrors({ bench, store }, { text, advice }, doubt) {
+function manyErrors(context, { text, advice, from }, doubt) {
+  const { bench, store } = context;
   const { id, name } = bench.path;
+  if (advice === "start" && !doubt) {
+    return notice(
+      "attention",
+      h("p", {}, text),
+      h("p", {}, `Most doubtful marks lie in the first ${millimeters(from * bench.mm)} of the path. If you see no clear rings there, let the path start after this part. A date can do without these rings.`),
+      h("p", {}, h("a", { href: context.link("path", { path: id }) }, `Move the start of path ${name}`)),
+    );
+  }
   const finer = store.session.scale.dpi < 600 ? "A finer sanded surface and a scan with at least 600 DPI also help." : "A finer sanded surface also helps.";
   const clear = () => {
     bench.selection = null;
@@ -229,6 +238,7 @@ function manyErrors({ bench, store }, { text, advice }, doubt) {
   const help = {
     check: `${start ? `${start}check` : "Check"} each ring with special care, or mark the rings by hand.`,
     "by hand": `${start || "So many marks are doubtful that "}it is better to mark the rings by hand.`,
+    start: `${start}look at the first marks with special care.`,
   }[advice];
   return notice(
     "attention",

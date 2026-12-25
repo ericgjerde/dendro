@@ -46,6 +46,7 @@ from .jobs import Jobs
 from .project import Project, check_number, check_years
 from .report import build_report
 from .results import (
+    UNREADABLE,
     confirmed_years,
     in_words,
     mark_needed,
@@ -230,6 +231,10 @@ class Workbench:
     def relocate_scan(self, call: Call) -> dict[str, Any]:
         return self.project.relocate_scan(call.names[0], str(call.json().get("path", "")))
 
+    @route("POST", "/scans/:id/remove")
+    def remove_scan(self, call: Call) -> dict[str, Any]:
+        return {"removed": call.names[0], "file": self.project.remove_scan(call.names[0])}
+
     @route("GET", "/scans/:id")
     def show_scan(self, call: Call) -> dict[str, Any]:
         """Open the scan. This checks the fingerprint and decodes the picture."""
@@ -250,7 +255,7 @@ class Workbench:
         stored = folder / f"{scan_id}.jpg"
         if not stored.exists():
             folder.mkdir(exist_ok=True)
-            atomic_write_bytes(stored, jpeg(self._scan(scan_id).preview(THUMBNAIL_SIDE)), durable=False)
+            atomic_write_bytes(stored, jpeg(self._scan(scan_id).thumbnail(THUMBNAIL_SIDE)), durable=False)
         return picture(stored.read_bytes(), "image/jpeg")
 
     @route("GET", "/scans/:id/tile/:n/:n/:n")
@@ -556,13 +561,16 @@ class Workbench:
     def show_building(self, call: Call) -> dict[str, Any]:
         """The last joint result. ``job`` names a calculation that still runs."""
         job = self._building_job if self.jobs.active(self._building_job) else None
-        empty = {"job": job, "at": None, "rows": [], "matches": [], "left_out": [], "warnings": []}
+        empty = {
+            "job": job, "at": None, "rows": [], "matches": [], "left_out": [], "warnings": [], "problem": "",
+        }  # fmt: skip
+        again = f"{UNREADABLE} Date all timbers again."
         if not self._building_file.exists():
             return empty
         try:
             stored = {**empty, **read_session(self._building_file)}
         except SessionError:
-            return empty  # The timbers can always be dated again.
+            return {**empty, "problem": again}
         rows, names, left_out = [], {}, list(stored["left_out"])
         for row in stored["rows"]:
             try:
@@ -572,11 +580,14 @@ class Workbench:
             except WorkbenchError:
                 left_out.append({"name": row["name"], "reason": "Its file cannot be read."})
                 continue
-            if view := view_dating(session, row):
-                names[row["name"]] = session["sample"]["name"]
-                latest = self.project.load_dating(row["sample_id"])
-                replaced = latest is not None and latest["at"] != row["at"]
-                rows.append({**view, "name": session["sample"]["name"], "replaced": replaced})
+            view = view_dating(session, row)
+            if view is None:
+                # The timbers depend on each other, so a part of the result says nothing.
+                return {**empty, "problem": again}
+            names[row["name"]] = session["sample"]["name"]
+            latest = self.project.load_dating(row["sample_id"])
+            replaced = latest is not None and latest["at"] != row["at"]
+            rows.append({**view, "name": session["sample"]["name"], "replaced": replaced})
         for row in rows:
             # A timber with too few rings has no partners.
             partners = row["result"].get("supported_by", [])

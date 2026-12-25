@@ -271,13 +271,43 @@ class Project:
             self._write(self._data)
         return dict(entry)
 
+    def remove_scan(self, scan_id: str) -> str:
+        """Take a scan that no sample uses out of the list. Nothing is deleted.
+
+        A file in the project folder moves to ``scans/removed``. A scan without a copy stays where
+        it is. Returns the new place of the file, or an empty text when it did not move.
+        """
+        with self._lock:
+            entry = self.scan(scan_id)
+            for sample_id in self.sample_ids():
+                try:
+                    session, _ = self.load_sample(sample_id)
+                except WorkbenchError as exc:
+                    raise WorkbenchError(
+                        f"The sample {sample_id} cannot be read, and it can need this scan. The scan stays."
+                    ) from exc
+                if session["scan"]["sha256"] == entry["sha256"]:
+                    raise WorkbenchError(
+                        f"The sample {session['sample']['name']} uses this scan. Take the sample out first."
+                    )
+            place = ""
+            if not entry["linked"] and (path := self._location(entry)).is_file():
+                folder = self.folder / "scans" / "removed"
+                folder.mkdir(exist_ok=True)
+                target = _free_name(folder, path.name)
+                os.rename(path, target)
+                place = target.relative_to(self.folder).as_posix()
+            self._data["scans"] = [item for item in self._data["scans"] if item["id"] != scan_id]
+            self._write(self._data)
+            return place
+
     def receive_scan(self, name: str, stream: BinaryIO, length: int) -> dict[str, Any]:
         """Store an uploaded scan. The file appears in ``scans/`` only when it is complete."""
         name = safe_file_name(name)
         if Path(name).suffix.lower() not in IMAGE_SUFFIXES:
             raise WorkbenchError(f"{name} is not a scan. Use a TIFF, PNG, JPEG or BMP file.")
         if not 0 < length <= MAX_UPLOAD_BYTES:
-            raise WorkbenchError("The file is empty or too large.")
+            raise WorkbenchError(f"{name} is {'too large' if length > 0 else 'empty'}.")
         self._check_folder()
         folder = self.folder / "scans"
         if shutil.disk_usage(folder).free < length + 200_000_000:

@@ -4,7 +4,7 @@
 // only has to remember the earlier objects.
 
 import * as api from "./api.js";
-import { mmPerPx, placesToCheck } from "./model.js";
+import { mmPerPx, placesToCheck, replacePoints } from "./model.js";
 
 const UNDO_STEPS = 400;
 const SAVE_DELAY = 250;
@@ -100,6 +100,21 @@ export class SampleStore extends EventTarget {
 
   changePath(id, action, edit, merge = "") {
     return this.change(action, (draft) => edit(draft.paths.find((path) => path.id === id), draft), merge && `${id}:${merge}`);
+  }
+
+  /**
+   * Lead a path through other points. Its marks stay on their places in the scan. Says how many marks
+   * lie on other wood now, and how many are gone. Steps with the same `merge` name, one after the
+   * other, count from the line before the first one. Otherwise a mark could creep along unseen.
+   */
+  changePoints(id, action, points, merge = "") {
+    let first = this.past.length;
+    while (merge && first > 0 && this.past[first - 1].merge === `${id}:${merge}`) first -= 1;
+    const before = this.past[first]?.session.paths.find((path) => path.id === id);
+    let result;
+    const lead = (path) => void (result = replacePoints(before ? Object.assign(path, structuredClone(before)) : path, points));
+    this.changePath(id, action, lead, merge);
+    return result;
   }
 
   undo() {

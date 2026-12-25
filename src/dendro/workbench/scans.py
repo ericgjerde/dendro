@@ -31,6 +31,7 @@ TILE_SIZE = 512
 MAX_CACHE_BYTES = 2_500_000_000
 OUTSIDE_SCAN = (128, 128, 128)
 PROFILE_SCALE = 1000
+THUMBNAIL_RATIO = 2.5  # The project page shows pictures of this shape.
 # Start values for the detection. The study in docs/imaging-validation.md used this sensitivity and
 # this smallest width. The largest width only leads to a warning.
 DETECTION = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10.0}
@@ -118,9 +119,21 @@ class OpenScan:
         level = next(
             (item for item in reversed(self.levels) if max(item.shape[:2]) >= longest_side), self.levels[0]
         )
-        scale = min(1.0, longest_side / max(level.shape[:2]))
-        size = (max(1, round(level.shape[1] * scale)), max(1, round(level.shape[0] * scale)))
-        return cv2.resize(level, size, interpolation=cv2.INTER_AREA)
+        return _scaled(level, longest_side)
+
+    def thumbnail(self, longest_side: int) -> np.ndarray:
+        """A small picture to recognize the wood by. Of a long core it shows a piece from the middle."""
+
+        def middle(size: int, other: int) -> slice:
+            kept = min(size, round(THUMBNAIL_RATIO * other))
+            return slice((size - kept) // 2, (size - kept) // 2 + kept)
+
+        pieces = [
+            item[middle(item.shape[0], item.shape[1]), middle(item.shape[1], item.shape[0])]
+            for item in reversed(self.levels)
+        ]
+        piece = next((item for item in pieces if max(item.shape[:2]) >= longest_side), pieces[-1])
+        return _scaled(piece, longest_side)
 
     def _level(self, level: int) -> np.ndarray:
         if not 0 <= level < len(self.levels):
@@ -199,10 +212,19 @@ def _warnings(result: DetectionResult) -> list[str]:
         # The step Scale compares the DPI value with the one in the file.
         if text.startswith(SAID_BY_THE_PAGES) or (result.dpi_check and text == result.dpi_check.message):
             continue
+        if few := re.match(r"Only (\d+) rings detected", text):
+            warnings.append(
+                f"The program found only {few[1]} rings on this path. If you see more, search again with a higher "
+                "sensitivity, or mark them by hand."
+                if int(few[1]) > 1
+                else "The program found no rings on this path. Does the path lie on the wood?"
+            )
+            continue
         if slanted := re.search(r"crosses the rings at an angle.* (\d+) % too wide", text):
             warnings.append(
                 f"The path crosses the rings at an angle, so the widths are about {slanted[1]}% too large. "
-                "Draw it at right angles to the rings to get exact widths."
+                "Draw it at right angles to the rings to get exact widths. On a narrow core this is not possible. "
+                "The same angle along the whole path does no harm to the date."
             )
             continue
         # Leave out sentences that name a function or a field.
@@ -300,6 +322,12 @@ def _half(image: np.ndarray) -> np.ndarray:
     if height % 2 or width % 2:
         image = cv2.copyMakeBorder(image, 0, height % 2, 0, width % 2, cv2.BORDER_REPLICATE)
     return cv2.resize(image, (image.shape[1] // 2, image.shape[0] // 2), interpolation=cv2.INTER_AREA)
+
+
+def _scaled(image: np.ndarray, longest_side: int) -> np.ndarray:
+    scale = min(1.0, longest_side / max(image.shape[:2]))
+    size = (max(1, round(image.shape[1] * scale)), max(1, round(image.shape[0] * scale)))
+    return cv2.resize(image, size, interpolation=cv2.INTER_AREA)
 
 
 def _png(image: np.ndarray) -> bytes:

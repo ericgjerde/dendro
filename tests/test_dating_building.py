@@ -6,8 +6,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from dendro.dating import NetworkModel, Timber, building, date_building
-from dendro.dating.report import building_to_dict
+from dendro.dating import NetworkModel, Timber, building, date_building, date_series
+from dendro.dating.report import building_to_dict, to_dict
 from tests.dating_world import PLACE, World
 
 
@@ -87,6 +87,17 @@ def test_an_unusable_timber_does_not_block_the_others(world, model):
     assert "At least 20" in result.timbers[1].warnings[0]
     record = json.loads(json.dumps(building_to_dict(result), allow_nan=False))
     assert record["timbers"][1]["warnings"] == result.timbers[1].warnings
+    assert record["timbers"][1]["next_step"] == "Use a longer sample."
+
+
+def test_a_short_timber_gets_no_advice_that_was_followed_already(world, model):
+    """The timbers are together already."""
+    beam, chip = timber(world, "beam", 1786, 130), Timber("chip", World(seed=8).tree(1700, 30), "TSCA")
+    alone = to_dict(date_series(chip.widths, species="TSCA", location=PLACE, model=model))
+    joint = building_to_dict(date_building([beam, chip], location=PLACE, model=model))["timbers"][1]
+    assert alone["status"] == joint["status"] == "undated"
+    assert alone["next_step"].endswith("or date it together with other timbers from the same building.")
+    assert joint["next_step"] == "Use a longer sample, or add more timbers from the same building."
 
 
 def test_rings_without_width_at_the_bark(world, model):

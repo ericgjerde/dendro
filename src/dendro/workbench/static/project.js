@@ -3,7 +3,7 @@
 import * as api from "./api.js";
 import { topBar } from "./frame.js";
 import { statusBadge } from "./step-date.js";
-import { badge, button, bytes, complain, dialog, field, h, icon, nameIn, notice, numberField, plural, replace, toast } from "./ui.js";
+import { badge, button, bytes, complain, dialog, field, h, icon, iconButton, nameIn, notice, numberField, plural, replace, toast } from "./ui.js";
 
 // Small pictures of the scans. They are kept while the page is open.
 const pictures = new Map();
@@ -190,7 +190,23 @@ export class ProjectPage {
       this.picture(scan.available && scan.id),
       h("span", {}, scan.file_name, h("span", { class: "note" }, ` ${scan.width} × ${scan.height}, ${scan.available ? bytes(scan.size) : "not in its place"}`)),
       button("Start a sample", () => this.startSample(scan)),
+      iconButton("trash", `Take ${scan.file_name} out of the project`, () => this.removeScan(scan)),
     );
+  }
+
+  async removeScan(scan) {
+    const sure = await dialog(
+      `Take ${scan.file_name} out of the project?`,
+      h("p", {}, scan.linked ? "The file stays where it is." : "The copy moves to the folder scans/removed, so nothing is lost."),
+      [["Cancel", false], ["Take it out", true, "primary"]],
+    );
+    if (!sure) return;
+    try {
+      await api.post(`/api/scans/${scan.id}/remove`);
+      await this.load();
+    } catch (error) {
+      complain(error);
+    }
   }
 
   /** Upload files one after the other. One new scan starts its sample at once. */
