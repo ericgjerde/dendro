@@ -145,13 +145,16 @@ _MAX_SEGMENT_RATIO = 5.0
 type _RWLRecord = tuple[int, int, list[int | None]]
 
 
-def _read_tucson_lines(filepath: Path) -> list[str]:
-    """Split a file into lines. Bytes that are not UTF-8 are Latin-1, so each one keeps its column."""
+def _read_tucson_text(filepath: Path) -> str:
+    """Decode a file. Bytes that are not UTF-8 are Latin-1, so each one keeps its column."""
     raw = filepath.read_bytes()
     try:
-        text = raw.decode("utf-8-sig")
+        return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        text = raw.decode("latin-1")
+        return raw.decode("latin-1")
+
+
+def _split_lines(text: str) -> list[str]:
     return re.split(r"\r\n|\r|\n", text)
 
 
@@ -170,10 +173,15 @@ def parse_rwl_file(filepath: str | Path, *, strict: bool = True) -> RWLFile:
     ``RWLFile.warnings`` lists each series left out and each reading to check.
     """
     filepath = Path(filepath)
-    lines = _read_tucson_lines(filepath)
-
-    rwl = RWLFile()
+    rwl = parse_rwl_text(_read_tucson_text(filepath), path=filepath, strict=strict)
     rwl.metadata["filename"] = filepath.name
+    return rwl
+
+
+def parse_rwl_text(text: str, *, path: Path | None = None, strict: bool = True) -> RWLFile:
+    """Parse the text of a .rwl file. See ``parse_rwl_file``; ``path`` only names the source in errors."""
+    lines = _split_lines(text)
+    rwl = RWLFile()
 
     # Collect raw parsed lines per series first so we know each series' stop marker.
     records: dict[str, list[_RWLRecord]] = {}
@@ -227,9 +235,9 @@ def parse_rwl_file(filepath: str | Path, *, strict: bool = True) -> RWLFile:
         rwl.warnings.append(f"line {number}: {dropped}{reason}")
     if problems and (strict or not rwl.series):
         number, _, reason = problems[0]
-        raise TucsonFormatError(reason, path=filepath, line=number)
+        raise TucsonFormatError(reason, path=path, line=number)
     if not rwl.series:
-        raise TucsonFormatError("the file has no ring widths", path=filepath)
+        raise TucsonFormatError("the file has no ring widths", path=path)
 
     wide = sum(_median_width_mm(series) > _MAX_MEDIAN_WIDTH_MM for series in rwl.series.values())
     if wide:
@@ -616,7 +624,7 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
     """
     filepath = Path(filepath)
 
-    lines = _read_tucson_lines(filepath)
+    lines = _split_lines(_read_tucson_text(filepath))
 
     metadata = _parse_crn_header(lines)
 
