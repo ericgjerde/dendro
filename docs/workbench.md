@@ -87,6 +87,8 @@ Brightness and contrast change only the picture. The measurement uses the origin
 
 The date belongs to the last ring on the sample. It is a cutting date only when you confirmed the bark edge. In every other case the page and the report say "not cut before". A waney edge, the rounded outer surface without bark, gives a "not cut before" date that is probably close to the cutting year.
 
+The table in the report and the exported files give each ring a calendar year only when the label is "Dated". In every other case they give ring numbers.
+
 The present engine gives no probabilities and never returns "Dated to within two years". **Date all timbers together** waits for the new engine.
 
 ## Saving and recovery

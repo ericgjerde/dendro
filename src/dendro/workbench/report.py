@@ -17,6 +17,7 @@ import numpy as np
 
 from ..imaging.session import SOFTWARE
 from .charts import Line, line_chart, percent, probability_chart, support_chart
+from .exports import confirmed_years
 from .meaning import BUILDING_NOTE, outer_ring_meaning
 from .scans import jpeg
 from .series import Series, path_series
@@ -57,7 +58,8 @@ def build_report(
 ) -> str:
     dating = description["dating"]
     series = [(path, item) for path in session["paths"] for item in path_series(session, path)]
-    years = last_years(dating, [item for _, item in series], description["comparisons"])
+    rings, comparisons = [item for _, item in series], description["comparisons"]
+    years = last_years(dating, rings, comparisons)
     name = session["sample"]["name"]
     place = project["place"]["name"]
     sections = [
@@ -66,9 +68,9 @@ def build_report(
         _scan(session, scan, preview),
         _widths(series, years, dating),
         _evidence(dating),
-        _comparison(session, description["comparisons"]),
+        _comparison(session, comparisons),
         _open_points(description["open_points"], dating),
-        _measurements(series, years),
+        _measurements(series, confirmed_years(dating, rings, comparisons)),
         _method(session, scan, dating),
     ]
     subject = ", ".join(part for part in (project["name"], place) if part)

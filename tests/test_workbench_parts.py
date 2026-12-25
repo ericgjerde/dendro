@@ -796,6 +796,12 @@ def test_report_gives_years_to_both_radii_and_keeps_labels_apart():
     assert abs(places["A"] - places["B"]) > 2000 / 46
 
 
+def test_report_lists_ring_numbers_until_the_date_is_confirmed():
+    text = report_for(full_result(status="placed"))
+    assert "<tr><td>1780</td>" not in text and text.count("<tr><td>31</td>") == 2
+    assert "Year, if the date is correct" in text
+
+
 def test_report_shows_distances_only_when_one_is_known():
     evidence = full_result()["evidence"]
     assert "41 km" in report_for(full_result())
