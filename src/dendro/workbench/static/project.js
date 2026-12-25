@@ -3,7 +3,7 @@
 import * as api from "./api.js";
 import { topBar } from "./frame.js";
 import { statusBadge } from "./step-date.js";
-import { badge, button, bytes, complain, dialog, field, h, icon, notice, numberField, plural, replace, toast } from "./ui.js";
+import { badge, button, bytes, complain, dialog, field, h, icon, nameIn, notice, numberField, plural, replace, toast } from "./ui.js";
 
 // Small pictures of the scans. They are kept while the page is open.
 const pictures = new Map();
@@ -233,9 +233,9 @@ export class ProjectPage {
         field("Name", name),
         h("details", { class: "fold" }, h("summary", {}, "Use marks from an earlier session file"), field("Session file", earlier, { note: "A .json file that this program or the old viewer saved for this scan." })),
       ],
-      [["Cancel", null], ["Start", () => (name.value.trim() ? "start" : undefined), "primary"]],
+      [["Cancel", null], ["Start", () => nameIn(name), "primary"]],
     );
-    if (answer !== "start") return;
+    if (!answer) return;
     try {
       let session;
       if (earlier.files.length) {
@@ -245,7 +245,7 @@ export class ProjectPage {
           throw new api.ApiError(400, "invalid", `${earlier.files[0].name} is not a session file.`);
         }
       }
-      const wanted = { scan_id: scan.id, name: name.value, session };
+      const wanted = { scan_id: scan.id, name: answer, session };
       const sample = await api.post("/api/samples", wanted).catch(async (error) => {
         if (error.code !== "other_scan_name") throw error;
         const same = await dialog(
@@ -269,7 +269,7 @@ export class ProjectPage {
     const values = structuredClone({ name: project.name, place: project.place, years: project.years });
     const name = h("input", { type: "text", value: values.name, maxlength: 120, onchange: () => (values.name = name.value) });
     const place = h("input", { type: "text", value: values.place.name, maxlength: 120, onchange: () => (values.place.name = place.value) });
-    const answer = await dialog(
+    const saved = await dialog(
       "Project settings",
       [
         field("Project name", name),
@@ -289,15 +289,9 @@ export class ProjectPage {
         ),
         h("p", { class: "note" }, "Years in which the last ring of a timber could have grown. New dates start with these values."),
       ],
-      [["Cancel", null], ["Save", "save", "primary"]],
+      [["Cancel", null], ["Save", () => api.put("/api/project", values), "primary"]],
     );
-    if (answer !== "save") return;
-    try {
-      await api.put("/api/project", values);
-      await this.load();
-    } catch (error) {
-      complain(error);
-    }
+    if (saved) await this.load().catch(complain);
   }
 
   buildFoot() {

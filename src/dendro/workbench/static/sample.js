@@ -11,7 +11,7 @@ import { reportStep } from "./step-report.js";
 import { ringsStep } from "./step-rings.js";
 import { scaleStep } from "./step-scale.js";
 import { SampleStore } from "./store.js";
-import { badge, button, clearToast, complain, dialog, field, h, icon, iconButton, live, notice, plural, replace, toast, when } from "./ui.js";
+import { badge, button, clearToast, complain, dialog, field, h, icon, iconButton, live, nameIn, notice, plural, replace, toast, when } from "./ui.js";
 
 const STEPS = [scaleStep, pathStep, ringsStep, edgeStep, compareStep, dateStep, reportStep];
 
@@ -293,12 +293,11 @@ export class SamplePage {
         field("Notes", notes, { note: "For example: where the timber was, and who took the sample." }),
         h("p", { class: "note" }, `Scan: ${store.session.scan.file_name}, ${store.session.scan.width} × ${store.session.scan.height} pixels, ${store.session.scan.bits} bits`),
       ],
-      [["Take out of the project", "remove"], ["Cancel", null], ["Save", "save", "primary"]],
+      [["Take out of the project", "remove"], ["Cancel", null], ["Save", () => ({ name: nameIn(name), notes: notes.value }), "primary"]],
     );
     if (answer === "remove") await this.removeSample();
-    if (answer !== "save" || !name.value.trim()) return;
-    if (name.value.trim() === sample.name && notes.value === sample.notes) return;
-    store.change("Changed the sample details", (draft) => void Object.assign(draft.sample, { name: name.value.trim(), notes: notes.value }));
+    if (!answer?.name || (answer.name === sample.name && answer.notes === sample.notes)) return;
+    store.change("Changed the sample details", (draft) => void Object.assign(draft.sample, answer));
   }
 
   async removeSample() {
@@ -349,7 +348,7 @@ export class SamplePage {
         h("p", {}, "Each change is kept for a while. When you go back to an earlier version, the present one stays in this list."),
         h("div", { class: "versions" }, list),
       ],
-      [["Cancel", null], ["Go back to this version", () => chosen ?? undefined, "primary"]],
+      [["Cancel", null], chosen && ["Go back to this version", () => chosen, "primary"]].filter(Boolean),
     );
     if (!restore) return;
     try {

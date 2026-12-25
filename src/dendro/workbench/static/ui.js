@@ -102,20 +102,27 @@ const slug = (label) => label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
  */
 export function numberField(label, { value, unit, low, high, whole = false, optional = false, note, onvalue }) {
   const problem = h("p", { class: "problem", role: "alert" });
+  const valid = () => {
+    const number = numberIn(input);
+    if (input.value.trim() === "") return optional;
+    return number !== null && number >= low && number <= high && (!whole || Number.isInteger(number));
+  };
+  const say = (text) => {
+    input.setAttribute("aria-invalid", String(Boolean(text)));
+    problem.textContent = text;
+  };
   const input = h("input", {
     type: "text",
     inputmode: whole ? "numeric" : "decimal",
     autocomplete: "off",
     value: value === null || value === undefined ? "" : String(value),
+    // The message goes as soon as the entry is right. Later, it would move the button that the user presses.
+    oninput: () => valid() && say(""),
     onchange: () => {
-      const number = numberIn(input);
-      const empty = input.value.trim() === "";
-      const valid = empty ? optional : number !== null && number >= low && number <= high && (!whole || Number.isInteger(number));
-      input.setAttribute("aria-invalid", String(!valid));
-      problem.textContent = valid
-        ? ""
-        : `Enter a ${whole ? "whole " : ""}number from ${low} to ${high}${optional ? ", or leave this empty" : ""}.`;
-      if (valid) onvalue(empty ? null : number);
+      if (valid()) {
+        say("");
+        onvalue(numberIn(input));
+      } else say(`Enter a ${whole ? "whole " : ""}number from ${low} to ${high}${optional ? ", or leave this empty" : ""}.`);
     },
   });
   const node = field(label, input, { note, unit });
@@ -205,26 +212,35 @@ export function clearToast() {
   if (messages && !messages.querySelector("button")) messages.replaceChildren();
 }
 
-/** Open a dialog. It resolves with the value of the button that closed it, or null. */
+/**
+ * Open a dialog. It resolves with the value of the button that closed it, or null. The value can be a
+ * function. When the function fails, the dialog stays open and shows the reason.
+ */
 export function dialog(title, content, buttons = [["Close", null]], { wide = false } = {}) {
   return new Promise((resolve) => {
     let answer = null;
     const id = newId("dialog");
+    const problem = h("p", { class: "problem", role: "alert" });
+    const press = async (value, kind) => {
+      const wrong = kind === "primary" && node.querySelector("[aria-invalid=true]");
+      if (wrong) {
+        wrong.focus(); // Its message stands below it.
+        return;
+      }
+      try {
+        answer = typeof value === "function" ? await value() : value;
+        node.close();
+      } catch (error) {
+        problem.textContent = error.message;
+      }
+    };
     const node = h(
       "dialog",
-      { class: wide ? "wide" : "", "aria-labelledby": id, onclose: () => (node.remove(), resolve(answer)) },
+      { class: wide ? "wide" : "", "aria-labelledby": id, oninput: () => (problem.textContent = ""), onclose: () => (node.remove(), resolve(answer)) },
       h("h2", { id }, title),
       h("div", { class: "dialog-body" }, content),
-      h(
-        "div",
-        { class: "dialog-buttons" },
-        buttons.map(([text, value, kind]) =>
-          button(text, () => {
-            answer = typeof value === "function" ? value() : value;
-            if (answer !== undefined) node.close();
-          }, { kind: kind ?? "" }),
-        ),
-      ),
+      problem,
+      h("div", { class: "dialog-buttons" }, buttons.map(([text, value, kind]) => button(text, () => press(value, kind), { kind: kind ?? "" }))),
     );
     node.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || !event.target.matches("input[type=text]")) return;
@@ -296,6 +312,14 @@ export function when(text) {
 
 export function bytes(size) {
   return size >= 1e9 ? `${(size / 1e9).toFixed(1)} GB` : size >= 1e6 ? `${Math.round(size / 1e6)} MB` : `${Math.ceil(size / 1e3)} KB`;
+}
+
+/** Read a name. An empty one is an error, so that a dialog stays open and says why. */
+export function nameIn(input) {
+  const text = input.value.trim();
+  if (text) return text;
+  input.focus();
+  throw new Error("Enter a name.");
 }
 
 /** Read a number such as 1200, 1,200 or 0.25. An empty or wrong entry gives null. */
