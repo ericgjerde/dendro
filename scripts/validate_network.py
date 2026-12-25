@@ -474,12 +474,14 @@ def trees(names: Iterable[str]) -> dict[str, str]:
 
     Most names end with a letter or two for the core (T10A, BP2SW, BFM13AA1). Others end with
     one more digit from 1 to 4, or with a letter after letters. In all other cases the last
-    character belongs to the number of the tree.
+    character belongs to the number of the tree. HF612B and hf612a are cores of one tree.
     """
     found = {name: re.fullmatch(r"(.*\d)[A-Za-z]{1,2}\d{0,2}", name) for name in names}
     plain = [name for name, match in found.items() if not match]
     cores = any(all(name[-1] in ends for name in plain) for ends in ("1234", "ABCDabcd"))
-    return {name: match[1] if match else name[:-1] if cores else name for name, match in found.items()}
+    return {
+        name: (match[1] if match else name[:-1] if cores else name).upper() for name, match in found.items()
+    }
 
 
 def candidates(site: Site, scenario: Scenario) -> dict[str, list[str]]:

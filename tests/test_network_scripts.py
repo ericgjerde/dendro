@@ -287,7 +287,8 @@ def test_simulated_timbers_carry_their_true_years():
         (["2  61", "2  62", "2  71"], ["2  6", "2  6", "2  7"]),
         (["AB01", "AB02", "AB09", "AB10"], ["AB01", "AB02", "AB09", "AB10"]),
         (["OLDA", "OLDB", "NEWA"], ["OLD", "OLD", "NEW"]),
-        (["bmd1a1", "bmd1a2", "bmd1b"], ["bmd1", "bmd1", "bmd1"]),
+        (["bmd1a1", "bmd1a2", "bmd1b"], ["BMD1", "BMD1", "BMD1"]),
+        (["HF612B", "hf612a", "hf615b"], ["HF612", "HF612", "HF615"]),  # MA021
     ],
 )
 def test_the_trees_of_the_cores_of_a_site(cores, trees):
