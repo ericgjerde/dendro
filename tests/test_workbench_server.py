@@ -520,6 +520,22 @@ def test_a_damaged_session_is_recovered_from_the_history(client, sample):
     assert len(list((client.folder / "sessions" / "history" / "north-sill").glob("damaged-*.json"))) == 1
 
 
+def test_a_damaged_sample_waits_for_its_recovery_when_the_disk_is_full(client, sample, monkeypatch):
+    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
+    path = client.folder / "sessions" / "north-sill.session.json"
+    path.write_bytes(damaged := path.read_bytes()[:200])
+
+    def full(*values, **options):
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("dendro.imaging.session.atomic_write_bytes", full)
+        (listed,) = client.call("GET", "/api/project")["samples"]
+        assert "cannot be recovered now: No space left on device" in listed["problem"]
+    assert path.read_bytes() == damaged
+    assert len(client.call("GET", "/api/samples/north-sill")["session"]["paths"][0]["boundaries"]) == 3
+
+
 def test_a_crash_during_a_save_keeps_the_last_complete_version(client, sample, monkeypatch):
     save(client, with_marks(sample["session"], [10, 30, 55]), 1)
 

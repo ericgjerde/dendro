@@ -497,11 +497,17 @@ class Project:
                 payload = self._valid_session(path, sample_id)
             except SessionError:
                 continue
-            damaged = self._session_path(sample_id)
             kept = self._history(sample_id) / f"damaged-{_stamp()}.json"
-            os.replace(damaged, kept)
             payload["log"].append({"at": utc_now(), "action": f"Recovered revision {payload['revision']}"})
-            payload = self._store(payload)
+            try:
+                # A copy, because a sample without its file would disappear when the next step fails.
+                sessions.atomic_write_bytes(kept, self._session_path(sample_id).read_bytes())
+                payload = self._store(payload)
+            except OSError as exc:
+                raise WorkbenchError(
+                    "The saved file of this sample is damaged, and it cannot be recovered now: "
+                    f"{exc.strerror or exc}. The earlier versions are still there."
+                ) from exc
             return payload, (
                 f"The saved file of this sample was damaged. The version saved {_version_time(path):%Y-%m-%d %H:%M:%S} "
                 f"UTC was recovered from the history. The damaged file is kept as {kept.name}."
