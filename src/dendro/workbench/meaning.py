@@ -6,7 +6,7 @@ before which the tree was not cut.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .series import Series, sapwood_rings
@@ -76,6 +76,35 @@ def outer_ring_meaning(
         "text": text,
         "reasons": reasons,
     }
+
+
+def common_edge_meaning(
+    session: Mapping[str, Any],
+    ends: Sequence[tuple[Series, int]],
+    year: int | None = None,
+    status: str = "undated",
+) -> dict[str, Any]:
+    """Explain a date for the last ring of all paths together.
+
+    ``ends`` holds each series with its last ring, counted from one common ring.
+    The path that reaches farthest decides. A path with bark goes before others
+    that end at the same ring.
+    """
+    paths = {path["id"]: path for path in session["paths"]}
+    last = max(end for _, end in ends)
+    outermost = [series for series, end in ends if end == last]
+    order = ("bark", "waney", "none", "unknown")
+    chosen = min(outermost, key=lambda series: order.index(paths[series.path_id]["edge"]["outer_edge"]))
+    meaning = outer_ring_meaning(paths[chosen.path_id], chosen, year, status)
+    for series, end in ends:
+        edge = paths[series.path_id]["edge"]
+        surface = edge["outer_edge"] in ("bark", "waney") and edge["unmeasured_outer_rings"] == 0
+        if end < last and surface and series.is_outermost and not series.unfinished_ring:
+            meaning["reasons"].append(
+                f"Path {series.name} reaches the outer edge too, but it ends {_rings(last - end)} before path "
+                f"{chosen.name}. Check the outermost rings of both paths."
+            )
+    return {**meaning, "path": chosen.path_id}
 
 
 def _dated(edge: Mapping[str, Any], cutting: bool, count_known: bool, last: int) -> tuple[str, str]:

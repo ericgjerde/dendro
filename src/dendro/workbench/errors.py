@@ -38,3 +38,10 @@ class ScanUnavailable(WorkbenchError):
 
     status = 409
     code = "scan_unavailable"
+
+
+class NoReferences(WorkbenchError):
+    """There are no reference trees, so nothing can be dated."""
+
+    status = 409
+    code = "no_references"

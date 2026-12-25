@@ -20,15 +20,15 @@ import numpy as np
 import pytest
 
 from dendro.imaging.session import file_sha256
-from dendro.reference.chronology_index import MANIFEST_FILENAME, ChronologyIndex
 from dendro.reference.measurements import load_measurement_values
 from dendro.workbench import dating
+from dendro.workbench.dating import DatingEngine
 from dendro.workbench.project import Project, safe_file_name
 from dendro.workbench.server import Workbench, WorkbenchServer
 
-from .workbench_scan import ROOT, make_scan, real_widths, write_scan
-
-REFERENCES = ROOT / "data" / "reference" / MANIFEST_FILENAME
+from .dating_world import PLACE, World
+from .workbench_samples import pattern, positions_of
+from .workbench_scan import ROOT, make_scan, write_scan
 
 
 class Client:
@@ -72,8 +72,10 @@ class Client:
         raise AssertionError("the job did not end")
 
 
-def start(folder: Path, references: Path) -> Client:
-    client = Client(WorkbenchServer(Workbench(Project(folder), references)))
+def start(folder: Path, engine: DatingEngine | None = None) -> Client:
+    """Serve a project. Without an engine there are no references."""
+    engine = engine or DatingEngine(folder / "no-bank.npz")
+    client = Client(WorkbenchServer(Workbench(Project(folder), engine)))
     client.thread = threading.Thread(target=client.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     client.thread.start()
     return client
@@ -81,7 +83,7 @@ def start(folder: Path, references: Path) -> Client:
 
 @pytest.fixture
 def client(tmp_path):
-    client = start(tmp_path / "house", tmp_path / "no-references")
+    client = start(tmp_path / "house")
     yield client
     client.server.shutdown()
     client.server.server_close()
@@ -528,7 +530,7 @@ def test_a_crash_during_a_save_keeps_the_last_complete_version(client, sample, m
         patch.setattr("dendro.imaging.session.os.replace", power_cut)
         error = save(client, with_marks(sample["session"], [70, 80]), 2, status=500)
     assert "No space left on device" in error["message"]
-    reopened = start(client.folder, client.folder)
+    reopened = start(client.folder)
     session = reopened.call("GET", "/api/samples/north-sill")["session"]
     reopened.server.shutdown()
     assert session["revision"] == 2 and len(session["paths"][0]["boundaries"]) == 3
@@ -540,7 +542,7 @@ def test_a_new_run_opens_the_project_as_it_was(client, sample, tmp_path):
     client.call("PUT", "/api/project", {"name": "Old house", "place": {"name": "Walpole"}, "years": {"from": 1700, "to": 1800}})
     copy = tmp_path / "backup"
     shutil.copytree(client.folder, copy)
-    other = start(copy, tmp_path)
+    other = start(copy)
     project = other.call("GET", "/api/project")
     assert project["name"] == "Old house" and project["years"] == {"from": 1700, "to": 1800}
     assert [(item["name"], item["rings"], item["scan_available"]) for item in project["samples"]] == [("North sill", 2, True)]
@@ -550,7 +552,7 @@ def test_a_new_run_opens_the_project_as_it_was(client, sample, tmp_path):
 
 def test_a_damaged_project_file_does_not_lose_samples(client, sample, tmp_path):
     (client.folder / "project.json").write_text("{broken")
-    other = start(client.folder, tmp_path)
+    other = start(client.folder)
     project = other.call("GET", "/api/project")
     other.server.shutdown()
     assert [item["name"] for item in project["samples"]] == ["North sill"]
@@ -624,205 +626,340 @@ def test_project_settings_are_checked(client):
 
 
 @pytest.fixture(scope="module")
-def references(tmp_path_factory) -> Path:
-    """The tracked references without the site that the test timber comes from."""
-    whole = tmp_path_factory.mktemp("references")
-    shutil.copy(REFERENCES, whole / MANIFEST_FILENAME)
-    reduced = tmp_path_factory.mktemp("references-without-vt013")
-    ChronologyIndex(whole).subset_excluding(site_ids=["VT013"]).save_manifest(reduced / MANIFEST_FILENAME)
-    return reduced
+def engine(tmp_path_factory) -> DatingEngine:
+    """Ten synthetic sites around the house."""
+    file = tmp_path_factory.mktemp("bank") / "test.npz"
+    World(seed=1).bank.save(file)
+    return DatingEngine(file)
 
 
-def date_request(**values) -> dict:
+@pytest.fixture
+def house(tmp_path, engine):
+    """A project with references. Its place and years fit them."""
+    client = start(tmp_path / "house", engine)
+    place = {"name": "", "latitude": PLACE[0], "longitude": PLACE[1]}
+    client.call("PUT", "/api/project", {"name": "House", "place": place, "years": {"from": 1650, "to": 1900}})
+    yield client
+    client.server.shutdown()
+    client.server.server_close()
+
+
+@pytest.fixture(scope="module")
+def blank_scan(tmp_path_factory) -> Path:
+    """A long gray scan. Tests that need only marks do not need wood."""
+    path = tmp_path_factory.mktemp("blank") / "blank.tif"
+    tags = [cv2.IMWRITE_TIFF_RESUNIT, 2, cv2.IMWRITE_TIFF_XDPI, 254, cv2.IMWRITE_TIFF_YDPI, 254]
+    assert cv2.imwrite(str(path), np.full((300, 3000), 30_000, dtype=np.uint16), tags)
+    return path
+
+
+def path_on(points, positions, *, path_id="a", **values) -> dict:
+    """A path that a person has checked."""
     return {
-        "series": "a",
-        "species": "TSCA",
-        "latitude": 43.08,
-        "longitude": -72.43,
-        "year_from": 1600,
-        "year_to": 1900,
-        "ring_count": "reviewed",
+        "id": path_id,
+        "name": path_id.upper(),
+        "points": points,
+        "direction_confirmed": True,
+        "reviewed": True,
+        "boundaries": [value if isinstance(value, dict) else {"position_px": float(value)} for value in positions],
+        "edge": {"outer_edge": "bark", "last_ring_complete": "yes", "pith": "no"},
         **values,
     }
 
 
-def test_scan_to_report_gives_the_true_year(tmp_path, references):
-    """The complete job on a scan of a real timber whose last ring grew in 1787."""
-    truth = real_widths(1787, first_year=1640)
-    scan = make_scan(truth, dpi=1200, height=420, color=False, crack_ring=60)
-    client = start(tmp_path / "house", references)
-    entry = client.upload(write_scan(tmp_path / "north-sill.tif", scan))
-    session = client.call("POST", "/api/samples", {"scan_id": entry["id"], "name": "North sill"})["session"]
+def measure(client: Client, scan: Path, name: str, *rows, wood="TSCA", **values) -> str:
+    """Add a sample with one path for each row of ring widths in mm. Return its identifier."""
+    entry = client.upload(scan)
+    session = client.call("POST", "/api/samples", {"scan_id": entry["id"], "name": name})["session"]
+    session["sample"]["wood"] = wood
+    session["scale"]["confirmed"] = True
+    session["paths"] = [
+        path_on([[0, 50 + 40 * index], [2990, 50 + 40 * index]], positions_of(row), path_id="abc"[index], **values)
+        for index, row in enumerate(rows)
+    ]
+    save(client, session, 1)
+    return session["sample"]["id"]
+
+
+def date_request(**values) -> dict:
+    return {
+        "without": [],
+        "species": "TSCA",
+        "latitude": PLACE[0],
+        "longitude": PLACE[1],
+        "year_from": 1650,
+        "year_to": 1900,
+        "ring_count": None,
+        **values,
+    }
+
+
+def date(client: Client, sample_id: str, **values) -> dict:
+    job = client.finish(client.call("POST", f"/api/samples/{sample_id}/date", date_request(**values))["job"])
+    assert job["state"] == "done", job
+    return client.call("GET", f"/api/samples/{sample_id}")["description"]["dating"]
+
+
+def test_scan_to_report_gives_the_true_year(tmp_path, house):
+    """The complete job: three scans, marks on two paths, one series, a date, the building and the report."""
+    world = World(seed=1)
+    truth = 0.6 * world.tree(1787, 130)
+    scan = make_scan(truth, dpi=600, height=1000, color=False, crack_ring=60, pinched_ring=100)
+    entry = house.upload(write_scan(tmp_path / "north-sill.tif", scan))
+    session = house.call("POST", "/api/samples", {"scan_id": entry["id"], "name": "North sill"})["session"]
     assert session["scale"] == {
-        "dpi": 1200, "source": "metadata", "confirmed": False, "metadata_dpi": 1200, "calibration": None,
+        "dpi": 600, "source": "metadata", "confirmed": False, "metadata_dpi": 600, "calibration": None,
     }  # fmt: skip
 
     # Detection gives a start. The user then corrects it, which here means the true positions.
-    settings = {"sensitivity": 0.8, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10}
-    body = {"points": scan.path_a.points, "dpi": 1200, **settings}
-    found = client.call("POST", f"/api/scans/{entry['id']}/detect", body)
+    settings = {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10}
+    body = {"points": scan.path_a.points, "dpi": 600, **settings}
+    found = house.call("POST", f"/api/scans/{entry['id']}/detect", body)
     assert len(found["boundaries"]) > 0.6 * len(truth)
     crack = scan.path_a.crack_px
     marks = [value for value in scan.path_a.boundaries_px if not crack[0] - 1 < value < crack[1] + 1]
     hidden = len(scan.path_a.boundaries_px) - len(marks)
+    gap = {"start_px": crack[0], "end_px": crack[1], "rings": 1 + hidden}
+    # Ring 100 is absent on path B, so both of its marks lie at the same place.
+    other = [float(value) for value in scan.path_b.boundaries_px]
+    other[99:101] = [{"position_px": other[99], "absent": 1}]
     session["scale"]["confirmed"] = True
     session["sample"]["wood"] = "TSCA"
     session["paths"] = [
-        {
-            "id": "a",
-            "name": "A",
-            "points": scan.path_a.points,
-            "direction_confirmed": True,
-            "reviewed": True,
-            "boundaries": [{"position_px": float(value), "checked": True} for value in marks],
-            "gaps": [{"start_px": crack[0], "end_px": crack[1], "rings": 1 + hidden}],
-            "edge": {"outer_edge": "bark", "last_ring_complete": "yes", "pith": "no"},
-        }
+        path_on(scan.path_a.points, marks, gaps=[gap]),
+        path_on(scan.path_b.points, other, path_id="b"),
     ]
-    saved = save(client, session, 1)["description"]
+    saved = save(house, session, 1)["description"]
     (series,) = saved["paths"]["a"]["series"]
-    assert series["rings"] == len(truth) and series["missing"] == 1 + hidden
-    assert saved["paths"]["a"]["ring_count"] == "reviewed"
+    assert (series["rings"], series["missing"]) == (len(truth), 1 + hidden)
+    assert (saved["paths"]["b"]["series"][0]["rings"], saved["paths"]["b"]["series"][0]["absent"]) == (len(truth), 1)
+    assert [(pair["status"], pair["offset"]) for pair in saved["comparisons"]] == [("agree", 0)]
+    assert (saved["combined"]["rings"], saved["combined"]["ring_count"]) == (len(truth), "verified")
     assert saved["open_points"] == []
 
-    job = client.finish(client.call("POST", "/api/samples/north-sill/date", date_request())["job"])
-    assert job["state"] == "done"
-    dated = client.call("GET", "/api/samples/north-sill")["description"]["dating"]
-    assert (dated["result"]["status"], dated["result"]["outer_ring_year"]) == ("recommended", 1787)
+    dated = date(house, "north-sill")
+    assert (dated["label"], dated["year_text"]) == ("Dated", "1787")
+    assert dated["result"]["probability"] > 0.99 and [item["name"] for item in dated["used"]] == ["A", "B"]
     assert dated["meaning"]["headline"] == "Cut between autumn 1787 and spring 1788"
-    assert not dated["stale"]
+
+    # Two more timbers: a shorter one from the same building, and one from somewhere else.
+    post = 0.6 * world.tree(1785, 70)
+    for name, widths in (("Post", post), ("Stray", pattern(60, seed=5))):
+        wood = make_scan(widths, dpi=600, height=300, color=False)
+        item = house.upload(write_scan(tmp_path / f"{name}.tif", wood))
+        part = house.call("POST", "/api/samples", {"scan_id": item["id"], "name": name})["session"]
+        part["scale"]["confirmed"] = True
+        part["sample"]["wood"] = "TSCA"
+        part["paths"] = [path_on(wood.path_a.points, wood.path_a.boundaries_px)]
+        save(house, part, 1)
+    assert house.finish(house.call("POST", "/api/building", {})["job"])["state"] == "done"
+    building = house.call("GET", "/api/building")
+    rows = {row["name"]: row for row in building["rows"]}
+    assert {name: row["result"]["outer_ring_year"] for name, row in rows.items()} == {
+        "North sill": 1787, "Post": 1785, "Stray": None,
+    }  # fmt: skip
+    assert rows["Post"]["supported_by"] == ["North sill"] and rows["Stray"]["supported_by"] == []
+    (match,) = building["matches"]
+    assert match["text"] in ("North sill ends 2 years after Post.", "North sill probably ends 2 years after Post.")
 
     files = {}
     for kind in ("report", "csv", "tucson", "session"):
-        (item,) = client.call("POST", "/api/samples/north-sill/export", {"kind": kind})["files"]
-        assert (client.folder / item["file"]).is_file()
-        status, headers, data = client.send("GET", item["download"], token=False)
-        assert status == 200 and "attachment" in headers["Content-Disposition"]
-        files[kind] = (item, data)
-    status, headers, page = client.send("GET", files["report"][0]["view"], token=False)
+        for item in house.call("POST", "/api/samples/north-sill/export", {"kind": kind})["files"]:
+            assert (house.folder / item["file"]).is_file()
+            status, headers, data = house.send("GET", item["download"], token=False)
+            assert status == 200 and "attachment" in headers["Content-Disposition"]
+            files[Path(item["file"]).name] = (item, data.decode())
+    assert set(files) == {
+        "north-sill.html", "north-sill-a.csv", "north-sill-b.csv", "north-sill-average.csv",
+        "north-sill.rwl", "north-sill.session.json",
+    }  # fmt: skip
+    status, headers, page = house.send("GET", files["north-sill.html"][0]["view"], token=False)
     assert status == 200 and "script-src" not in headers["Content-Security-Policy"]
     assert headers["Content-Security-Policy"].startswith("default-src 'none'")
     text = page.decode()
-    assert "Cut between autumn 1787 and spring 1788" in text and "<script" not in text
+    for part in (
+        "Cut between autumn 1787 and spring 1788",
+        "average of paths A and B, 130 rings in all",
+        "Dated together with 2 other timbers of the building. Post supports this date.",
+        "Other timbers of the building",
+    ):
+        assert part in text, part
+    assert "<script" not in text
 
-    csv_path = client.folder / files["csv"][0]["file"]
-    assert csv_path.name == "north-sill-a.csv"
-    assert csv_path.read_text().splitlines()[-1].startswith(f"{len(truth)},1787,")
-    widths = load_measurement_values(csv_path)
+    assert files["north-sill-a.csv"][1].splitlines()[-1].startswith(f"{len(truth)},1787,")
+    assert files["north-sill-average.csv"][1].splitlines()[-1].startswith(f"{len(truth)},1787,")
+    widths = load_measurement_values(house.folder / files["north-sill-a.csv"][0]["file"])
     known = np.isfinite(widths)
     np.testing.assert_allclose(widths[known], truth[known], atol=0.05)
-    assert files["tucson"][0]["file"] == "measurements/north-sill.rwl"
-    project = client.call("GET", "/api/project")["samples"][0]
-    assert project["dating"]["year"] == 1787 and project["dating"]["status"] == "recommended"
-    client.server.shutdown()
+    samples = {item["name"]: item["dating"] for item in house.call("GET", "/api/project")["samples"]}
+    assert samples["North sill"]["headline"] == "Cut between autumn 1787 and spring 1788"
+    assert (samples["Stray"]["status"], samples["Stray"]["label"]) == ("undated", "No date")
 
 
-def test_dating_requests_are_checked(client, sample):
-    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
-    address = "/api/samples/north-sill/date"
+def test_dating_requests_are_checked(house, blank_scan):
+    measure(house, blank_scan, "Sill", pattern(40))
+    address = "/api/samples/sill/date"
     for bad in (
-        {"series": "z"},
+        {"without": "a"},
+        {"without": ["a"]},
         {"ring_count": "sure"},
         {"species": "../x"},
-        {"year_from": 1900, "year_to": 1600},
-        {"latitude": 99},
+        {"species": "diffuse-porous"},  # No reference is maple, birch or beech.
+        {"year_from": 1900, "year_to": 1650},
         {"year_from": None},
+        {"latitude": 99},
+        {"longitude": None},
     ):
-        client.call("POST", address, date_request(**bad), status=400)
+        assert house.call("POST", address, date_request(**bad), status=400)["code"] == "invalid", bad
 
 
-def test_missing_references_are_explained(client, sample):
-    save(client, with_marks(sample["session"], list(range(10, 400, 6))), 1)
-    assert client.call("GET", "/api/references")["count"] == 0
-    job = client.finish(client.call("POST", "/api/samples/north-sill/date", date_request())["job"])
-    assert job["state"] in ("done", "failed")
-    dated = client.call("GET", "/api/samples/north-sill")["description"]["dating"]
-    assert dated is None or dated["result"]["status"] == "undated"
-
-
-def test_references_are_described(references, tmp_path):
-    client = start(tmp_path / "house", references)
-    described = client.call("GET", "/api/references")
-    client.server.shutdown()
-    assert described["count"] == 150
-    assert {"code": "TSCA", "name": "Eastern hemlock"}.items() <= next(
-        item for item in described["species"] if item["code"] == "TSCA"
-    ).items()
-
-
-def test_charts_are_drawn_for_a_dated_sample(client, sample, monkeypatch):
-    marks = list(np.cumsum(np.random.default_rng(1).uniform(4, 12, 45)).round(2))
-    session = with_marks(sample["session"], marks)
-    second = {**session["paths"][0], "id": "b", "name": "B", "points": [[5, 100], [session["scan"]["width"] - 5, 100]]}
-    session["paths"].append(second)
-    save(client, session, 1)
-    chart = "/api/samples/north-sill/chart"
-    client.call("GET", f"{chart}/probability", status=404)
-
-    result = {
-        "status": "placed",
-        "outer_ring_year": np.int64(1787),
-        "posterior": [(1786, 0.2), (1787, 0.8)],
-        "local_support": [{"from_ring": 1, "to_ring": 20, "first_year": 1744, "support": 2.0}],
-        "sample": {"rings": 44},
-    }
-    monkeypatch.setattr(dating, "date_sample", lambda sample, folder, progress: result)
-    assert client.finish(client.call("POST", "/api/samples/north-sill/date", date_request())["job"])["state"] == "done"
-    for name in ("pair?a=a&b=b&shift=1&width=1200", "shifts?a=a&b=b", "probability", "support"):
-        status, headers, data = client.send("GET", f"{chart}/{name}")
-        assert status == 200 and data.startswith(b"<svg") and headers["Content-Type"] == "image/svg+xml", name
-    client.call("GET", f"{chart}/pair?a=a&b=c", status=404)
-    client.call("GET", f"{chart}/pair?a=a&b=b&width=x", status=400)
-    client.call("GET", f"{chart}/unknown", status=404)
-
-
-def test_building_dating_waits_for_the_engine_and_then_shows_one_row_per_timber(client, sample, monkeypatch):
-    marks = list(range(10, 200, 5))
-    save(client, with_marks(sample["session"], marks), 1)
-    assert "at least two" in client.call("POST", "/api/building", {}, status=400)["message"]
-    other = client.call("POST", "/api/samples", {"scan_id": sample["scan"]["id"], "name": "Post"})["session"]
-    save(client, with_marks(other, marks), 1)
-
-    assert client.finish(client.call("POST", "/api/building", {})["job"])["state"] == "unavailable"
-    assert client.call("GET", "/api/building") == {"at": None, "rows": []}
-    twin = client.call("POST", "/api/samples", {"scan_id": sample["scan"]["id"], "name": "Post"})["session"]
-    save(client, with_marks(twin, marks), 1)
-    assert "2 samples have the name Post" in client.call("POST", "/api/building", {}, status=400)["message"]
-    client.call("POST", f"/api/samples/{twin['sample']['id']}/remove", {})
-
-    def date_building(samples, reference_dir, progress):
-        assert [item.name for item in samples] == ["North sill", "Post"]
-        assert samples[0].location == (43.08, -72.43) and samples[0].ring_count == "automatic"
-        return [
-            {"status": "placed", "outer_ring_year": 1787, "summary": "Good.", "supported_by": ["Post"]},
-            {"status": "undated", "summary": "No year."},
-        ]
-
-    monkeypatch.setattr(dating, "date_building", date_building)
-    assert client.finish(client.call("POST", "/api/building", {})["job"])["state"] == "done"
-    rows = client.call("GET", "/api/building")["rows"]
-    assert [(row["name"], row["label"], row["result"]["supported_by"]) for row in rows] == [
-        ("North sill", "Dated to within two years", ["Post"]),
-        ("Post", "No date", []),
-    ]
-    assert rows[0]["settings"] == {
-        "rings": len(marks) - 1, "species": None, "location": [43.08, -72.43],
-        "year_from": 1600, "year_to": 1900, "ring_count": "automatic",
+def test_the_place_the_wood_and_the_ring_count_are_kept_with_the_result(house, blank_scan):
+    tree = 0.6 * World(seed=1).tree(1787, 130)
+    measure(house, blank_scan, "Sill", tree, wood="")
+    dated = date(house, "sill", species="conifer", latitude=None, longitude=None, ring_count="verified")
+    assert dated["settings"] == {
+        "rings": 130, "species": "conifer", "location": None, "year_from": 1650, "year_to": 1900,
+        "ring_count": "verified", "by_hand": True, "without": [],
     }  # fmt: skip
-    client.call("POST", "/api/samples/post/remove", {})
-    assert len(client.call("GET", "/api/building")["rows"]) == 1
+    assert dated["result"]["outer_ring_year"] == 1787 and dated["likely_wood"][0]["name"] == "Eastern hemlock"
 
 
-def test_a_failed_calculation_is_reported_in_words(client, sample, monkeypatch, capfd):
-    save(client, with_marks(sample["session"], [10, 30, 55]), 1)
+def test_without_references_a_sample_can_be_measured_but_not_dated(client, blank_scan):
+    measure(client, blank_scan, "Sill", pattern(40))
+    measure(client, blank_scan, "Post", pattern(40, seed=2))
+    described = client.call("GET", "/api/references")
+    assert described["count"] == 0 and "no-bank.npz is not a readable reference bank" in described["problem"]
+    client.call("PUT", "/api/project", {"name": "House", "place": {"name": "", "latitude": 43, "longitude": -72}, "years": {"from": 1650, "to": 1900}})
+    for address in ("/api/samples/sill/date", "/api/building"):
+        error = client.call("POST", address, date_request(), status=409)
+        assert error["code"] == "no_references" and error["message"] == described["problem"]
 
-    def fail(sample, folder, progress):
-        raise ValueError("The reference file is damaged")
 
-    monkeypatch.setattr(dating, "date_sample", fail)
-    job = client.finish(client.call("POST", "/api/samples/north-sill/date", date_request())["job"])
-    assert (job["state"], job["message"]) == ("failed", "The reference file is damaged.")
-    assert client.call("GET", "/api/jobs/unknown", status=404)
+def test_references_are_described(house, engine):
+    described = house.call("GET", "/api/references")
+    bank = engine.model.bank
+    assert (described["count"], described["version"], described["problem"]) == (len(bank.sites), bank.version, "")
+    assert described["first_year"] == min(site.first_year for site in bank.sites)
+    assert described["file"] == str(engine.bank_file)
+    assert {"value": "TSCA", "name": "Eastern hemlock", "count": 6} in described["wood"][0]["choices"]
+
+
+def test_charts_are_drawn_for_a_dated_sample(house, blank_scan):
+    tree = 0.6 * World(seed=1).tree(1787, 130)
+    measure(house, blank_scan, "Sill", tree, tree[:-4])
+    chart = "/api/samples/sill/chart"
+    house.call("GET", f"{chart}/probability", status=404)
+    date(house, "sill")
+    for name in ("pair?first=a&second=b&shift=-4&width=1200", "shifts?first=a&second=b&shift=-4&middle=-4", "probability", "curve"):
+        status, headers, data = house.send("GET", f"{chart}/{name}")
+        assert status == 200 and data.startswith(b"<svg") and headers["Content-Type"] == "image/svg+xml", name
+    house.call("GET", f"{chart}/pair?first=a&second=c", status=404)
+    house.call("GET", f"{chart}/pair?first=a&second=b&width=x", status=400)
+    house.call("GET", f"{chart}/unknown", status=404)
+
+
+def test_the_user_can_leave_a_path_out_of_the_common_series(house, blank_scan):
+    tree = 0.6 * World(seed=1).tree(1787, 130)
+    measure(house, blank_scan, "Sill", tree, tree[:-4])
+    both = house.call("GET", "/api/samples/sill/combined")
+    one = house.call("GET", "/api/samples/sill/combined?without=a")
+    assert [(item["key"], item["used"]) for item in both["series"]] == [("a", True), ("b", True)]
+    assert [(item["key"], item["role"]) for item in one["series"]] == [("a", "off"), ("b", "reference")]
+    assert (both["rings"], one["rings"]) == (130, 126)
+    dated = date(house, "sill", without=["a"])
+    assert dated["result"]["outer_ring_year"] == 1783 and dated["settings"]["without"] == ["a"]
+    # The joint calculation respects this choice.
+    measure(house, blank_scan, "Post", 0.6 * World(seed=1).tree(1785, 70))
+    house.finish(house.call("POST", "/api/building", {})["job"])
+    (sill,) = [row for row in house.call("GET", "/api/building")["rows"] if row["name"] == "Sill"]
+    assert sill["settings"]["without"] == ["a"] and sill["result"]["outer_ring_year"] == 1783
+
+
+def test_all_timbers_are_dated_together(house, blank_scan):
+    world = World(seed=1)
+    sill, post = 0.6 * world.tree(1787, 130), 0.6 * world.tree(1785, 70)
+    measure(house, blank_scan, "Sill", sill)
+    assert "at least two" in house.call("POST", "/api/building", {}, status=400)["message"]
+    measure(house, blank_scan, "Post", post)
+    measure(house, blank_scan, "Peg", pattern(12))
+    empty = house.call("POST", "/api/samples", {"scan_id": house.upload(blank_scan)["id"], "name": "Door"})["session"]
+    twin = measure(house, blank_scan, "Post", post)
+    assert "2 samples have the name Post" in house.call("POST", "/api/building", {}, status=400)["message"]
+    house.call("POST", f"/api/samples/{twin}/remove", {})
+    assert house.call("GET", "/api/building")["at"] is None
+
+    job = house.call("POST", "/api/building", {})["job"]
+    assert house.finish(job)["state"] == "done"
+    building = house.call("GET", "/api/building")
+    assert building["job"] is None and building["warnings"] == []
+    assert building["left_out"] == [{"name": "Door", "reason": "It has no measured rings."}]
+    rows = {row["name"]: row for row in building["rows"]}
+    assert [(name, row["year_text"][:4], row["replaced"]) for name, row in rows.items()] == [
+        ("Peg", "No d", False), ("Post", "1785", False), ("Sill", "1787", False),
+    ]  # fmt: skip
+    assert "20 measured rings" in rows["Peg"]["result"]["warnings"][0]
+    assert rows["Post"]["result"]["alone"]["year"] == 1785 and rows["Post"]["supported_by"] == ["Sill"]
+
+    # Each sample keeps its part of the joint result.
+    own = house.call("GET", "/api/samples/post")["description"]["dating"]
+    assert own["at"] == rows["Post"]["at"] and own["company"]["matches"][0]["text"].startswith("Sill ")
+    # A new name shows everywhere, and a date of one sample alone replaces its joint date.
+    session = house.call("GET", "/api/samples/sill")["session"]
+    session["sample"]["name"] = "North sill"
+    save(house, session, session["revision"])
+    date(house, "post")
+    building = house.call("GET", "/api/building")
+    rows = {row["name"]: row for row in building["rows"]}
+    assert (rows["Post"]["replaced"], rows["North sill"]["replaced"]) == (True, False)
+    assert rows["Post"]["supported_by"] == ["North sill"] and "North sill" in building["matches"][0]["text"]
+    assert house.call("GET", "/api/samples/post")["description"]["dating"]["company"] is None
+    # A sample that was taken out of the project leaves the table.
+    house.call("POST", "/api/samples/sill/remove", {})
+    building = house.call("GET", "/api/building")
+    assert [row["name"] for row in building["rows"]] == ["Peg", "Post"] and building["matches"] == []
+    assert empty["sample"]["id"] == "door"
+
+
+def test_the_building_needs_a_place_and_known_wood(house, blank_scan):
+    measure(house, blank_scan, "Sill", pattern(40))
+    measure(house, blank_scan, "Post", pattern(40, seed=2), wood="driftwood")
+    error = house.call("POST", "/api/building", {}, status=400)["message"]
+    assert error.startswith("Post: Unknown species")
+    house.call("PUT", "/api/project", {"name": "House", "place": {"name": ""}, "years": {"from": 1650, "to": 1900}})
+    assert "latitude and longitude of the building" in house.call("POST", "/api/building", {}, status=400)["message"]
+
+
+def test_a_running_joint_calculation_is_found_again(house, blank_scan, monkeypatch):
+    """The user can leave the building page during a long run and come back to it."""
+    measure(house, blank_scan, "Sill", pattern(40))
+    measure(house, blank_scan, "Post", pattern(40, seed=2))
+    go_on, really = threading.Event(), dating.date_building
+
+    def slow(*timbers, **options):
+        go_on.wait(20)
+        return really(*timbers, **options)
+
+    monkeypatch.setattr(dating, "date_building", slow)
+    job = house.call("POST", "/api/building", {})["job"]
+    try:
+        assert house.call("GET", "/api/building")["job"] == job
+    finally:
+        go_on.set()
+    assert house.finish(job)["state"] == "done"
+    assert house.call("GET", "/api/building")["job"] is None
+
+
+def test_a_failed_calculation_is_reported_in_words(house, blank_scan, monkeypatch, capfd):
+    measure(house, blank_scan, "Sill", pattern(40))
+
+    def fail(*values, **options):
+        raise RuntimeError("The memory is full")
+
+    monkeypatch.setattr(dating, "date_series", fail)
+    job = house.finish(house.call("POST", "/api/samples/sill/date", date_request())["job"])
+    assert (job["state"], job["message"]) == ("failed", "The memory is full.")
+    assert "RuntimeError" in capfd.readouterr().err  # The terminal shows where it failed.
+    assert house.call("GET", "/api/jobs/unknown", status=404)
 
 
 def test_exports_without_rings_are_refused(client, sample):
@@ -899,9 +1036,13 @@ def test_the_command_serves_a_project_and_a_second_start_finds_it(tmp_path, run_
 
     second = run_command(tmp_path / "house")
     taken = run_command(tmp_path / "other", "--port", str(port))
+    (tmp_path / "other.npz").write_bytes(b"no bank")
+    wrong = run_command(tmp_path / "third", "--bank", str(tmp_path / "other.npz"))
     assert address in second.communicate(timeout=60)[0]
     assert f"Port {port} cannot be used" in taken.communicate(timeout=60)[0]
     assert taken.returncode == 1
+    assert "other.npz is not a readable reference bank" in wrong.communicate(timeout=60)[0]
+    assert wrong.returncode == 1 and not (tmp_path / "third").exists()
 
     process.send_signal(signal.SIGINT)
     rest = process.communicate(timeout=60)[0]

@@ -14,7 +14,11 @@ from dataclasses import dataclass
 from html import escape
 from typing import Any
 
+from .dating import percent
+
 LEFT, RIGHT, TOP, BOTTOM = 48, 16, 26, 38
+# The chart of sample and references: pixels for a year and for a row, and the largest signal shown.
+YEAR_WIDTH, ROW_HEIGHT, HEAD, CURVE_LEFT, SIGNAL = 6.0, 150, 26, 48, 2.8
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,7 +142,7 @@ def probability_chart(
             f'<rect class="range" x="{start:.1f}" y="{TOP}" width="{stop - start:.1f}" height="{plot_height}"/>'
         )
     parts += [
-        _grid(ticks, py, width, percent=True),
+        _grid(ticks, py, width, shares=True),
         _x_axis(first, last, px, width, height, "Year of the last ring"),
     ]
     parts.append(f'<text class="axis-name" x="{LEFT}" y="{TOP - 11}">Probability</text>')
@@ -160,39 +164,127 @@ def probability_chart(
     return _svg(parts, width, height, f"Probability of each year from {first} to {last}")
 
 
-def support_chart(blocks: Sequence[Mapping[str, Any]], *, width: int, height: int) -> str:
-    """Evidence for the date in each block of rings: up supports it, down speaks against it."""
-    if not blocks:
+def curve_chart(
+    curve: Mapping[str, Sequence[Any]] | None,
+    support: Sequence[Mapping[str, Any]],
+    *,
+    width: int,
+    interactive: bool = True,
+) -> str:
+    """The sample and the references year by year: the picture that lets a person judge a date.
+
+    The years are cut into rows, so that each one stays wide enough to follow.
+    Stretches of rings that speak against the date are striped and say "weak".
+    """
+    if not curve:
         return ""
-    values = [float(block["support"]) for block in blocks]
-    limit = max(_nice_ticks(max(abs(value) for value in values) or 1.0))
-    first, last = min(block["from_ring"] for block in blocks), max(block["to_ring"] for block in blocks)
-    plot_width, plot_height = width - LEFT - RIGHT, height - TOP - BOTTOM
-
-    def px(ring: float) -> float:
-        return LEFT + (ring - first) / (last - first + 1) * plot_width
-
-    def py(value: float) -> float:
-        return TOP + (1 - (value + limit) / (2 * limit)) * plot_height
+    # A year has two rings where one of them is probably a false one.
+    rings = list(zip(curve["years"], curve["sample"], curve["expected"], strict=True))
+    first, last = rings[0][0], rings[-1][0]
+    plot_width = width - CURVE_LEFT - RIGHT
+    span = last - first + 1
+    rows = math.ceil(span / max(20, plot_width / YEAR_WIDTH))
+    years = max(20, math.ceil(span / rows / 10) * 10)
+    first = first // 10 * 10 if span + first % 10 <= rows * years else first
+    column = plot_width / years
+    plot_height = ROW_HEIGHT - 44
+    height = HEAD + rows * ROW_HEIGHT
 
     parts = [
-        '<defs><pattern id="against" width="6" height="6" patternUnits="userSpaceOnUse" '
-        'patternTransform="rotate(45)"><rect class="against-fill" width="6" height="6"/>'
-        '<rect class="against-stripe" width="2" height="6"/></pattern></defs>',
-        _x_axis(first, last, px, width, height, "Ring"),
-        f'<text class="axis-name" x="{LEFT}" y="{TOP - 11}">Supports the date (up) or speaks against it (down)</text>',
-        f'<line class="zero" x1="{LEFT}" x2="{width - RIGHT}" y1="{py(0):.1f}" y2="{py(0):.1f}"/>',
+        '<defs><pattern id="weak" width="6" height="6" patternUnits="userSpaceOnUse" '
+        'patternTransform="rotate(45)"><rect class="weak-stripe" width="1.5" height="6"/></pattern></defs>',
+        _curve_legend(width),
     ]
-    for block, value in zip(blocks, values):
-        start, stop = px(block["from_ring"]) + 1, px(block["to_ring"] + 1) - 1
-        top, bottom = min(py(value), py(0)), max(py(value), py(0))
-        verdict = "supports the date" if value >= 0 else "speaks against the date"
-        tip = f"Rings {block['from_ring']} to {block['to_ring']}, from {block['first_year']}\n{verdict} ({value:+.1f})"
+    for row in range(rows):
+        start, top = first + row * years, HEAD + row * ROW_HEIGHT
+        stop = start + years - 1
+
+        def px(year: float, start: int = start) -> float:
+            return CURVE_LEFT + (year - start + 0.5) * column
+
+        def py(value: float, top: int = top) -> float:
+            return top + 16 + (0.5 - max(-SIGNAL, min(SIGNAL, value)) / (2 * SIGNAL)) * plot_height
+
+        bottom = top + 16 + plot_height
+        for block in support:
+            low, high = max(block["years"][0], start), min(block["years"][1], stop)
+            if block["support"] >= 0 or low > high:
+                continue
+            left, right = px(low) - column / 2, px(high) + column / 2
+            parts.append(
+                f'<rect class="weak" x="{left:.1f}" y="{top + 16}" width="{right - left:.1f}" height="{plot_height}"/>'
+            )
+            if right - left > 34:
+                parts.append(
+                    f'<text class="weak-name" x="{(left + right) / 2:.1f}" y="{top + 12}" text-anchor="middle">weak</text>'
+                )
+        end = min(stop, last)
         parts.append(
-            f'<rect class="bar {"for" if value >= 0 else "against"}" x="{start:.1f}" y="{top:.1f}" '
-            f'width="{max(1.0, stop - start):.1f}" height="{max(1.0, bottom - top):.1f}" data-tip="{escape(tip)}"/>'
+            f'<line class="zero" x1="{px(max(start, rings[0][0])) - column / 2:.1f}" '
+            f'x2="{px(end) + column / 2:.1f}" y1="{py(0):.1f}" y2="{py(0):.1f}"/>'
         )
-    return _svg(parts, width, height, "Support for the date in each block of rings")
+        if row == 0:
+            parts.append(f'<text class="tick" x="0" y="{py(SIGNAL * 0.6) + 4:.1f}">wide</text>')
+            parts.append(f'<text class="tick" x="0" y="{py(-SIGNAL * 0.6) + 4:.1f}">narrow</text>')
+        for year in range(math.ceil(start / 10) * 10, min(stop, end) + 1, 10):
+            parts.append(
+                f'<line class="grid" x1="{px(year):.1f}" x2="{px(year):.1f}" y1="{top + 16}" y2="{bottom + 4}"/>'
+            )
+            if year % 20 == 0 or column > 9:
+                parts.append(
+                    f'<text class="tick" x="{px(year):.1f}" y="{bottom + 17}" text-anchor="middle">{year}</text>'
+                )
+        # Each row starts with the last year of the row above, so no step of the lines is lost.
+        shown = [ring for ring in rings if start - 1 <= ring[0] <= stop + 1]
+        for style, index in (("s2", 2), ("s1", 1)):
+            for run in _year_runs([(ring[0], ring[index]) for ring in shown]):
+                coordinates = " ".join(
+                    f"{min(max(px(year), CURVE_LEFT), width - RIGHT):.1f},{py(value):.1f}"
+                    for year, value in run
+                )
+                parts.append(f'<polyline class="line {style}" points="{coordinates}"/>')
+        if interactive:
+            for year, sample, expected in shown:
+                if start <= year <= stop:
+                    tip = f"{year}\nThis sample: {_growth(sample)}\nReferences: {_growth(expected)}"
+                    parts.append(
+                        f'<rect class="hit" x="{px(year) - column / 2:.1f}" y="{top + 16}" width="{column:.1f}" '
+                        f'height="{plot_height}" data-tip="{escape(tip)}"/>'
+                    )
+    return _svg(
+        parts, width, height, f"Growth of the sample and of the references from {rings[0][0]} to {last}"
+    )
+
+
+def _curve_legend(width: int) -> str:
+    entries = (("s1", "This sample"), ("s2", "Expected from the references"))
+    parts, x = [], CURVE_LEFT
+    for style, name in entries:
+        parts.append(f'<line class="line {style}" x1="{x}" x2="{x + 26}" y1="10" y2="10"/>')
+        parts.append(f'<text class="legend" x="{x + 33}" y="14">{name}</text>')
+        x += 33 + round(6.7 * len(name)) + 24
+    return "".join(parts)
+
+
+def _year_runs(points: Sequence[tuple[int, float | None]]) -> list[list[tuple[int, float]]]:
+    """Points that can be joined by a line: known values without a year in between."""
+    runs: list[list[tuple[int, float]]] = []
+    previous = None
+    for year, value in points:
+        if value is not None:
+            if previous is None or year - previous > 1:
+                runs.append([])
+            runs[-1].append((year, value))
+            previous = year
+    return [run for run in runs if len(run) > 1]
+
+
+def _growth(value: float | None) -> str:
+    if value is None:
+        return "no width"
+    size = "narrow" if value < 0 else "wide"
+    strength = "very " if abs(value) >= 1.5 else "" if abs(value) >= 0.5 else "about average, slightly "
+    return f"{strength}{size}"
 
 
 def offset_chart(offsets: Sequence[Mapping[str, Any]], *, width: int, height: int, chosen: int) -> str:
@@ -232,19 +324,6 @@ def offset_chart(offsets: Sequence[Mapping[str, Any]], *, width: int, height: in
     return _svg(parts, width, height, "Correlation for each shift")
 
 
-def percent(value: float | None) -> str:
-    """A probability in words that never claim more than the number holds."""
-    if value is None:
-        return "not known"
-    if value > 0.999:
-        return "more than 99.9%"
-    if value < 0.001:
-        return "less than 0.1%"
-    if value >= 0.985:
-        return f"{math.floor(value * 1000 + 1e-6) / 10:.1f}%"
-    return f"{value * 100:.{1 if value < 0.0095 else 0}f}%"
-
-
 # --------------------------------------------------------------------------
 # Parts
 
@@ -260,10 +339,10 @@ def _signed(number: int) -> str:
     return f"{number:+d}" if number else "0"
 
 
-def _grid(ticks: Sequence[float], py: Any, width: int, *, percent: bool = False) -> str:
+def _grid(ticks: Sequence[float], py: Any, width: int, *, shares: bool = False) -> str:
     parts = []
     for tick in ticks:
-        text = f"{tick * 100:g}%" if percent else f"{tick:g}"
+        text = f"{tick * 100:g}%" if shares else f"{tick:g}"
         parts.append(
             f'<line class="grid" x1="{LEFT}" x2="{width - RIGHT}" y1="{py(tick):.1f}" y2="{py(tick):.1f}"/>'
         )

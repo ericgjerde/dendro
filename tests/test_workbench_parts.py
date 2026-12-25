@@ -1,71 +1,27 @@
-"""The calculations behind the workbench: series, comparison, meaning, exports, charts and dating."""
+"""The parts of the workbench below the pages: series, meaning, files, scan pixels and jobs."""
 
 from __future__ import annotations
 
-import json
-import re
-import shutil
-from html.parser import HTMLParser
-from pathlib import Path
 from types import SimpleNamespace
-from xml.etree import ElementTree
 
 import cv2
 import numpy as np
 import pytest
 
-from dendro.imaging.session import new_path, new_session, validate_session
-from dendro.reference.chronology_index import MANIFEST_FILENAME, ChronologyIndex
 from dendro.reference.measurements import load_measurement_values
 from dendro.reference.tucson_parser import parse_rwl_file
-from dendro.workbench import charts, dating, scans
-from dendro.workbench.compare import compare_series
-from dendro.workbench.contract import complete_result
+from dendro.workbench import scans
+from dendro.workbench.compare import combine
 from dendro.workbench.errors import NotFound, ScanUnavailable, WorkbenchError
-from dendro.workbench.exports import confirmed_years, widths_csv, widths_tucson
+from dendro.workbench.exports import combined_csv, widths_csv, widths_tucson
 from dendro.workbench.jobs import Jobs
 from dendro.workbench.meaning import outer_ring_meaning
-from dendro.workbench.report import build_report
 from dendro.workbench.scans import OpenScan, ScanCache, find_rings
-from dendro.workbench.series import (
-    compare_paths,
-    find_series,
-    ring_count_status,
-    sample_series,
-    sapwood_rings,
-)
-from dendro.workbench.summary import describe_sample, last_years, open_points
+from dendro.workbench.series import sample_series, sapwood_rings
+from dendro.workbench.summary import describe_sample
 
-from .workbench_scan import ROOT, make_scan, real_widths, write_scan
-
-REFERENCES = ROOT / "data" / "reference" / MANIFEST_FILENAME
-
-
-def session_with(*paths: dict, dpi: float | None = 254.0) -> dict:
-    """A session on a scan of 2000 x 1000 pixels. At 254 DPI ten pixels are one millimeter."""
-    session = new_session(
-        sample_id="beam",
-        name="Beam",
-        scan={"file_name": "beam.tif", "sha256": "a" * 64, "width": 2000, "height": 1000, "bits": 16, "channels": 1},
-        metadata_dpi=dpi,
-    )
-    return validate_session({**session, "paths": list(paths)})
-
-
-def path_with(positions, *, path_id="a", gaps=(), reviewed=True, **values) -> dict:
-    marks = [item if isinstance(item, dict) else {"position_px": item} for item in positions]
-    row = 100 + 50 * (ord(path_id) - ord("a"))
-    path = new_path(path_id, path_id.upper(), [[0, row], [1900, row]])
-    return {**path, "boundaries": marks, "gaps": list(gaps), "reviewed": reviewed, **values}
-
-
-def positions_of(widths_mm: np.ndarray, start: float = 5.0) -> list[float]:
-    return [round(float(value), 3) for value in start + np.concatenate([[0], np.cumsum(widths_mm * 10)])]
-
-
-def pattern(count: int, seed: int = 1) -> np.ndarray:
-    return np.round(np.random.default_rng(seed).uniform(0.4, 1.6, count), 2)
-
+from .workbench_samples import path_with, pattern, positions_of, session_with
+from .workbench_scan import make_scan, write_scan
 
 # --------------------------------------------------------------------------
 # Series
@@ -109,59 +65,6 @@ def test_an_unfinished_last_ring_is_kept_out_of_the_dated_series():
 
 def test_widths_need_a_scale():
     assert sample_series(session_with(path_with([10, 20, 30]), dpi=None)) == []
-
-
-def test_ring_count_is_confirmed_only_when_two_reviewed_paths_agree():
-    widths = pattern(60)
-    same, fewer = positions_of(widths), positions_of(np.delete(widths, 30))
-
-    def status(*paths):
-        return ring_count_status(session_with(*paths), "a")
-
-    assert status(path_with(same, reviewed=False)) == "automatic"
-    assert status(path_with(same)) == "reviewed"
-    assert status(path_with(same), path_with(same, path_id="b", reviewed=False)) == "reviewed"
-    assert status(path_with(same), path_with(same, path_id="b")) == "verified"
-    assert status(path_with(same), path_with(fewer, path_id="b")) == "reviewed"
-
-
-# --------------------------------------------------------------------------
-# Comparison of two paths
-
-
-def test_comparison_finds_the_place_of_a_missed_ring():
-    first = real_widths(1787)
-    noise = np.random.default_rng(3).normal(1, 0.08, len(first))
-    # Ring 150 was missed on path B, so rings 150 and 151 became one.
-    second = first * noise
-    second = np.concatenate([second[:149], [second[149] + second[150]], second[151:]])
-
-    result = compare_series(first, second, "A", "B")
-
-    assert result["best_offset"] == 0 and not result["agrees"]
-    (step,) = result["steps"]
-    assert step["more_on"] == "a" and step["count"] == 1
-    assert step["rings_a"][0] <= 150 <= step["rings_a"][1] + 1
-    assert "Path A has one ring more than path B" in result["text"]
-
-
-def test_comparison_accepts_equal_counts_and_reports_a_shorter_outer_end():
-    first = real_widths(1787)
-    second = first * np.random.default_rng(4).normal(1, 0.08, len(first))
-
-    assert compare_series(first, second)["agrees"]
-    shorter = compare_series(first, second[:-3], "A", "B")
-    assert shorter["best_offset"] == -3 and not shorter["agrees"]
-    assert "Path A ends 3 rings later than path B" in shorter["text"]
-
-
-def test_comparison_does_not_judge_unrelated_or_short_series():
-    first, second = pattern(80, seed=1), pattern(80, seed=2)
-    unrelated = compare_series(first, second)
-    assert not unrelated["agrees"] and unrelated["steps"] == []
-    assert "do not match" in unrelated["text"]
-    short = compare_series(first[:12], first[:12])
-    assert short["best_offset"] is None and "too few rings" in short["text"]
 
 
 # --------------------------------------------------------------------------
@@ -285,48 +188,40 @@ def test_tucson_keeps_the_years_on_both_sides_of_a_gap(tmp_path):
     np.testing.assert_allclose(values / values.mean(), np.delete(widths, 20) / np.delete(widths, 20).mean(), rtol=0.01)
 
 
-def dated_view(**values) -> dict:
-    result = {"status": "recommended", "outer_ring_year": 1787}
-    return {"stale": False, "series": "a", "result": {**result, **values.pop("result", {})}, **values}
+def test_the_average_of_the_paths_has_its_own_file(tmp_path):
+    widths = np.round(pattern(60) + 0.4, 2)
+    positions = positions_of(widths[:50])
+    gap = {"start_px": positions[20] + 1, "end_px": positions[20] + 2, "rings": 1}
+    session = session_with(
+        path_with(positions, gaps=[gap]), path_with(positions_of(widths[10:]), path_id="b"), path_with([1, 9], path_id="c")
+    )
+    rings = combine(session)
+    target = tmp_path / "average.csv"
+    target.write_text(combined_csv(rings, last_year=1787))
 
-
-def test_only_a_valid_recommended_date_enters_an_export():
-    series = sample_series(session_with(path_with([10, 20, 30])))
-    assert confirmed_years(dated_view(), series, []) == {"a": 1787}
-    assert confirmed_years(dated_view(stale=True), series, []) == {}
-    assert confirmed_years(dated_view(result={"status": "placed"}), series, []) == {}
-    assert confirmed_years(None, series, []) == {}
-    assert last_years(dated_view(result={"status": "placed"}), series, []) == {"a": 1787}
-    assert last_years(dated_view(result={"status": "undated", "outer_ring_year": None}), series, []) == {}
-
-
-def test_a_second_path_gets_its_years_only_when_the_rings_match():
-    widths = pattern(80)
-    noise = np.random.default_rng(5).normal(1, 0.05, len(widths))
-
-    def years(other, dated="a"):
-        session = session_with(path_with(positions_of(widths)), path_with(positions_of(other), path_id="b"))
-        return last_years(dated_view(series=dated), sample_series(session), compare_paths(session))
-
-    assert years(widths * noise) == {"a": 1787, "b": 1787}
-    # Four outer rings of path B are lost.
-    assert years((widths * noise)[:-4]) == {"a": 1787, "b": 1783}
-    assert years((widths * noise)[:-4], dated="b") == {"b": 1787, "a": 1791}
-    # One ring in the middle was missed, or the paths come from different trees.
-    assert years(np.delete(widths, 40)) == {"a": 1787}
-    assert years(pattern(80, seed=9)) == {"a": 1787}
+    rows = target.read_text().splitlines()
+    assert rows[0] == "ring_index,calendar_year,width_mm,paths" and len(rows) == 61
+    count = [int(row.rsplit(",", 1)[1]) for row in rows[1:]]
+    # Rings 1 to 10 are on path A only, and ring 21 lies in its gap. The last ten are on path B only.
+    assert count == [1] * 10 + [2] * 10 + [1] + [2] * 29 + [1] * 10
+    assert rows[1].startswith("1,1728,") and rows[-1].startswith("60,1787,")
+    assert np.corrcoef(np.log(load_measurement_values(target)), np.log(widths))[0, 1] > 0.99
 
 
 # --------------------------------------------------------------------------
 # Summary
 
 
+def open_points(session: dict) -> list[dict]:
+    return describe_sample(session)["open_points"]
+
+
 def test_open_points_name_what_is_missing():
     session = session_with(path_with([10, 20, 30], reviewed=False))
-    texts = " ".join(item["text"] for item in open_points(session, []))
+    texts = " ".join(item["text"] for item in open_points(session))
     for part in ("scale is not confirmed", "which end is the pith side", "every ring was checked", "outer edge"):
         assert part in texts
-    assert open_points(session_with(dpi=None), [])[0]["text"].startswith("The scale is not set")
+    assert open_points(session_with(dpi=None))[0]["text"].startswith("The scale is not set")
 
 
 @pytest.mark.parametrize(
@@ -342,7 +237,7 @@ def test_open_points_name_what_is_missing():
 def test_wood_outside_the_last_mark_is_an_open_point(values, found):
     """The ring under the bark is easy to forget, and the date is then one year too early."""
     session = session_with(path_with([1850, 1860, 1870, 1880], **values))
-    points = [item for item in open_points(session, []) if item.get("last_ring")]
+    points = [item for item in open_points(session) if item.get("last_ring")]
     assert len(points) == found
     if found:
         assert "2.00 mm of wood outside the last mark" in points[0]["text"] and points[0]["path"] == "a"
@@ -350,23 +245,7 @@ def test_wood_outside_the_last_mark_is_an_open_point(values, found):
 
 def test_a_mark_at_the_end_of_the_path_leaves_no_open_point():
     session = session_with(path_with([1880, 1890, 1899], edge={"outer_edge": "bark"}))
-    assert not [item for item in open_points(session, []) if item.get("last_ring")]
-
-
-def test_a_changed_ring_makes_a_dating_result_stale():
-    session = session_with(path_with([10, 20, 30]))
-    series = find_series(session, "a")
-    stored = {
-        "at": "2026-12-24T00:00:00Z",
-        "series": "a",
-        "digest": series.digest,
-        "result": complete_result({"status": "recommended", "outer_ring_year": 1787, "summary": "Dated."}),
-    }
-    view = describe_sample(session, stored)["dating"]
-    assert view["stale"] is False and view["rings"] == 2
-    session["paths"][0]["boundaries"][1]["position_px"] = 21
-    view = describe_sample(session, stored)["dating"]
-    assert view["stale"] is True and view["label"] == "Dated"
+    assert not [item for item in open_points(session) if item.get("last_ring")]
 
 
 # --------------------------------------------------------------------------
@@ -554,106 +433,6 @@ def decode(data: bytes) -> np.ndarray:
 
 
 # --------------------------------------------------------------------------
-# Dating
-
-
-@pytest.fixture(scope="module")
-def references(tmp_path_factory) -> Path:
-    """The tracked references without the site that the test timber comes from."""
-    whole = tmp_path_factory.mktemp("references")
-    shutil.copy(REFERENCES, whole / MANIFEST_FILENAME)
-    reduced = tmp_path_factory.mktemp("references-without-vt013")
-    ChronologyIndex(whole).subset_excluding(site_ids=["VT013"]).save_manifest(reduced / MANIFEST_FILENAME)
-    return reduced
-
-
-def dating_input(widths: np.ndarray, **values) -> dating.DatingInput:
-    settings = {
-        "name": "North sill",
-        "species": "TSCA",
-        "location": (43.08, -72.43),
-        "year_from": 1600,
-        "year_to": 1900,
-        "ring_count": "reviewed",
-        "bark_edge": True,
-    }
-    return dating.DatingInput(widths_mm=widths, **{**settings, **values})
-
-
-def test_adapter_dates_a_real_timber_without_its_own_site(references):
-    messages = []
-    result = complete_result(dating.date_sample(dating_input(real_widths(1787)), references, messages.append))
-
-    assert (result["status"], result["outer_ring_year"]) == ("recommended", 1787)
-    assert "1787" in result["summary"] and result["probability"] is None
-    assert result["evidence"] and all(item["reference"] != "VT013" for item in result["evidence"])
-    best = result["evidence"][0]
-    assert best["t"] > 6 and best["first_year"] <= 1787 <= best["last_year"]
-    assert best["overlap"] <= best["last_year"] - best["first_year"] + 1
-    # The table shows every reference that the sentence counts.
-    matches = sum(item["t"] >= dating.MATCH_T for item in result["evidence"])
-    assert f"matches {matches} reference sites" in result["summary"]
-    assert result["sample"]["ring_count"] == "reviewed"
-    assert len(messages) >= 2
-    json.dumps(result, allow_nan=False)
-
-
-def test_adapter_never_gives_a_year_for_random_rings(references):
-    result = dating.date_sample(dating_input(pattern(90, seed=11)), references)
-    assert result["status"] != "recommended"
-    assert result["next_step"]
-
-
-def test_adapter_respects_the_possible_years(references):
-    result = dating.date_sample(dating_input(real_widths(1787), year_from=1790, year_to=1900), references)
-    assert result["outer_ring_year"] != 1787
-
-
-@pytest.mark.parametrize(
-    ("warning", "plain"),
-    [
-        (
-            "2 missing or zero widths retained in calendar order.",
-            "Rings without a width: 2. They keep their place in the ring count.",
-        ),
-        (
-            "Same-species coverage is extremely sparse (3 references). Recommendation is disabled.",
-            "References for this species and these years: 3. That is too few for a reliable date.",
-        ),
-        ("Detrending failed.", "Detrending failed."),
-    ],
-)
-def test_adapter_words_the_warnings_of_the_engine_plainly(warning, plain):
-    assert dating._plain_warning(warning) == plain
-
-
-def test_building_dating_waits_for_the_new_engine(references):
-    with pytest.raises(NotImplementedError):
-        dating.date_building([dating_input(pattern(60))], references)
-
-
-def test_contract_fills_missing_fields_and_accepts_numpy_values():
-    result = complete_result(
-        {
-            "status": "placed",
-            "outer_ring_year": np.int64(1787),
-            "probability": np.float32(0.5),
-            "year_range": (np.int64(1786), np.int64(1788)),
-            "posterior": np.array([[1787, 0.5]]),
-            "evidence": None,
-            "local_support": [{"support": float("nan")}],
-        }
-    )
-    assert result["year_range"] == [1786, 1788] and result["evidence"] == []
-    assert result["local_support"] == [{"support": None}] and result["warnings"] == []
-    json.dumps(result, allow_nan=False)
-    with pytest.raises(ValueError, match="unknown status"):
-        complete_result({"status": "certain"})
-    with pytest.raises(ValueError, match="without a year"):
-        complete_result({"status": "placed"})
-
-
-# --------------------------------------------------------------------------
 # Jobs
 
 
@@ -667,220 +446,11 @@ def test_jobs_report_progress_results_and_problems():
     def fail(progress):
         raise ValueError("The file is damaged")
 
-    def unavailable(progress):
-        raise NotImplementedError("Not yet")
-
-    ids = [jobs.start(work) for work in (finish, fail, unavailable)]
+    ids = [jobs.start(work) for work in (finish, fail)]
     jobs._pool.shutdown(wait=True)
-    done, failed, missing = (jobs.get(job_id) for job_id in ids)
+    done, failed = (jobs.get(job_id) for job_id in ids)
     assert done["state"] == "done" and done["result"] == {"answer": 1}
     assert failed["state"] == "failed" and failed["message"] == "The file is damaged."
-    assert missing["state"] == "unavailable" and missing["message"] == "Not yet."
+    assert not jobs.active(ids[0]) and not jobs.active("unknown")
     with pytest.raises(NotFound):
         jobs.get("unknown")
-
-
-# --------------------------------------------------------------------------
-# Charts and report
-
-SUPPORT = [
-    {"from_ring": 1, "to_ring": 20, "first_year": 1700, "support": 3.2},
-    {"from_ring": 21, "to_ring": 40, "first_year": 1720, "support": -1.4},
-]
-
-
-def test_charts_are_valid_svg_and_differ_by_more_than_color():
-    lines = [
-        charts.Line("Path A <1>", "s1", [(1, 0.5, "a"), (2, None, "gap"), (3, 0.0, "absent"), (4, 1.2, "b")]),
-        charts.Line("Path B", "s2", [(1, 0.4, "c"), (2, 0.7, "d")]),
-    ]
-    pictures = [
-        charts.line_chart(lines, width=600, height=200, x_name="Ring", log=True),
-        charts.line_chart(lines[:1], width=600, height=200, x_name="Ring"),
-        charts.probability_chart([[1786, 0.1], [1787, 0.85]], width=600, height=200, year_range=[1786, 1787], best=1787),
-        charts.support_chart(SUPPORT, width=600, height=200),
-        charts.offset_chart(
-            [{"offset": 0, "correlation": 0.8, "t": 9.0, "overlap": 40}], width=300, height=200, chosen=0
-        ),
-    ]
-    for picture in pictures:
-        ElementTree.fromstring(picture)
-    assert "Path A &lt;1&gt;" in pictures[0] and 'class="line s2"' in pictures[0]
-    assert 'class="bar against"' in pictures[3] and 'class="bar for"' in pictures[3]
-    css = (ROOT / "src/dendro/workbench/static/charts.css").read_text()
-    assert "stroke-dasharray" in css and "url(#against)" in css
-
-
-def test_charts_with_no_data_are_empty():
-    assert charts.line_chart([], width=600, height=200, x_name="Ring") == ""
-    assert charts.probability_chart([], width=600, height=200, year_range=None, best=None) == ""
-    assert charts.support_chart([], width=600, height=200) == ""
-
-
-def test_probabilities_never_claim_more_than_they_hold():
-    words = {
-        None: "not known",
-        0.99996: "more than 99.9%",
-        0.997: "99.7%",
-        0.99: "99.0%",
-        0.98999: "98.9%",
-        0.984: "98%",
-        0.42: "42%",
-        0.06: "6%",
-        0.0094: "0.9%",
-        0.001: "0.1%",
-        0.0002: "less than 0.1%",
-    }
-    assert {value: charts.percent(value) for value in words} == words
-
-
-class _Page(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.tags: list[tuple[str, dict]] = []
-        self.words: list[str] = []
-
-    def handle_starttag(self, tag, attrs):
-        self.tags.append((tag, dict(attrs)))
-
-    def handle_data(self, data):
-        self.words.append(data)
-
-
-def full_result(**values) -> dict:
-    return complete_result(
-        {
-            "status": "placed",
-            "outer_ring_year": 1787,
-            "probability": 0.81,
-            "placement_probability": 0.996,
-            "year_range": [1786, 1788],
-            "summary": "The last ring grew close to 1787.",
-            "next_step": "Check rings 20 to 30.",
-            "alternatives": [{"year": 1788, "probability": 0.12}],
-            "posterior": [[1786, 0.07], [1787, 0.81], [1788, 0.12]],
-            "rings_to_check": [
-                {"from_ring": 20, "to_ring": 30, "kind": "missing", "probability": 0.12, "years": [1760, 1770]},
-                {"from_ring": 5, "to_ring": 9, "kind": "extra", "count": 2, "probability": 0.4, "years": [1752, 1756]},
-                {"from_ring": 21, "to_ring": 40, "kind": "count", "probability": 0.19, "years": [1768, 1787]},
-            ],
-            "local_support": SUPPORT,
-            "evidence": [
-                {
-                    "reference": "VT012",
-                    "name": "<b>Guilford</b> Meeting House",
-                    "species": "TSCA",
-                    "distance_km": 41.2,
-                    "correlation": 0.61,
-                    "t": 9.1,
-                    "overlap": 40,
-                    "first_year": 1570,
-                    "last_year": 1869,
-                }
-            ],
-            "warnings": ["The place is not known."],
-            "sample": {"name": "Beam", "rings": 40, "species": ["TSCA", "PCRU"], "search": "free"},
-            "engine": "test engine 1",
-            **values,
-        }
-    )
-
-
-def report_for(result: dict | None, *, name: str = "Beam") -> str:
-    widths = pattern(40)
-    path = path_with(positions_of(widths), edge={"outer_edge": "bark", "last_ring_complete": "yes"})
-    session = session_with(path, path_with(positions_of(widths), path_id="b"))
-    session["sample"]["name"] = name
-    series = find_series(session, "a")
-    stored = result and {
-        "at": "2026-12-24T00:00:00Z",
-        "series": "a",
-        "digest": series.digest,
-        "settings": {
-            "rings": 40,
-            "species": "TSCA",
-            "location": [43.08, -72.43],
-            "year_from": 1600,
-            "year_to": 1900,
-            "ring_count": "reviewed",
-        },
-        "result": result,
-    }
-    scan = {**session["scan"], "file_name": "beam.tif"}
-    return build_report(
-        project={"name": "House & barn", "place": {"name": "Walpole"}, "years": {}},
-        session=session,
-        scan=scan,
-        description=describe_sample(session, stored),
-        preview=np.full((50, 100, 3), 180, dtype=np.uint8),
-    )
-
-
-def test_report_stands_alone_and_shows_everything():
-    page = _Page()
-    text = report_for(full_result())
-    page.feed(text)
-    words = " ".join(page.words)
-
-    tags = [tag for tag, _ in page.tags]
-    assert "script" not in tags and "link" not in tags and "img" not in tags
-    addresses = [value for _, attrs in page.tags for key, value in attrs.items() if key in ("href", "src")]
-    assert addresses and all(address.startswith("data:image/jpeg;base64,") for address in addresses)
-    assert "url(" not in text.replace("url(#against)", "")
-    for part in (
-        "1787",
-        "Dated to within two years",
-        "Check rings 20 to 30.",
-        "Probability of exactly this year: 81%",
-        "from 1786 to 1788",
-        "A ring may be missing",
-        "About 2 marks may be too many",
-        "Count these rings again",
-        "Guilford",
-        "Eastern hemlock",
-        "1570 to 1869",
-        "1600 to 1900",
-        "43.08, -72.43",
-        "Reviewed once by a person",
-        "The place is not known.",
-        "254 DPI",
-        "Bark edge present",
-        "test engine 1",
-        "Paths compared",
-        "a" * 64,
-    ):
-        assert part in words, part
-
-
-def test_report_escapes_every_text():
-    text = report_for(full_result(), name='<img src=x onerror="alert(1)">')
-    assert "<img" not in text and "<b>Guilford" not in text
-    assert "&lt;img" in text and "House &amp; barn" in text
-
-
-def test_report_gives_years_to_both_radii_and_keeps_labels_apart():
-    text = report_for(full_result(status="recommended"))
-    assert text.count("<tr><td>1780</td>") == 2
-    # Both paths start at the left edge, 50 pixels apart.
-    places = {name: float(y) for y, name in re.findall(r'<text x="0" y="([\d.]+)"[^>]*>([AB]) pith side', text)}
-    assert abs(places["A"] - places["B"]) > 2000 / 46
-
-
-def test_report_lists_ring_numbers_until_the_date_is_confirmed():
-    text = report_for(full_result(status="placed"))
-    assert "<tr><td>1780</td>" not in text and text.count("<tr><td>31</td>") == 2
-    assert "Year, if the date is correct" in text
-
-
-def test_report_shows_distances_only_when_one_is_known():
-    evidence = full_result()["evidence"]
-    assert "41 km" in report_for(full_result())
-    unknown = report_for(full_result(evidence=[{**evidence[0], "distance_km": None}]))
-    assert "Distance" not in unknown and "Guilford" in unknown
-
-
-def test_report_of_an_undated_sample_makes_no_claim():
-    text = report_for(None)
-    assert "has not been dated yet" in text
-    assert "The date will be a cutting date" in text
-    assert not re.search(r"Cut (in|between|during)", text)

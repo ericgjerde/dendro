@@ -7,26 +7,16 @@ import io
 import math
 import re
 import string
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 import numpy as np
 
 from ..imaging.path_sampler import widths_to_tucson
+from .compare import Combination
 from .errors import WorkbenchError
 from .series import Series
-from .summary import last_years
 
 _RUN_LETTERS = string.ascii_lowercase + string.digits
-
-
-def confirmed_years(
-    dating: Mapping[str, Any] | None, series: Sequence[Series], comparisons: Sequence[Mapping[str, Any]]
-) -> dict[str, int]:
-    """Year of the last ring of each series. Only a recommended date that is still valid counts."""
-    if not dating or dating["result"]["status"] != "recommended":
-        return {}
-    return last_years(dating, series, comparisons)
 
 
 def widths_csv(series: Series, last_year: int | None = None) -> str:
@@ -48,6 +38,24 @@ def widths_csv(series: Series, last_year: int | None = None) -> str:
         year = [last_year - len(series.rings) + ring.number] if last_year is not None else []
         width = "" if math.isnan(ring.width_mm) else f"{ring.width_mm:.4f}"
         writer.writerow([index, *year, width, ring.number, ring.kind, "yes" if ring.uncertain else "no"])
+    return stream.getvalue()
+
+
+def combined_csv(rings: Combination, last_year: int | None = None) -> str:
+    """The average of all paths that match, and how many paths have a width for each ring."""
+    paths = np.zeros(len(rings.widths), dtype=int)
+    for item in rings.used:
+        paths[np.unique(item.positions[np.isfinite(item.series.widths_mm)])] += 1
+    known = np.flatnonzero(np.isfinite(rings.widths))
+    stream = io.StringIO()
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(
+        ["ring_index", *(["calendar_year"] if last_year is not None else []), "width_mm", "paths"]
+    )
+    for index, place in enumerate(range(known[0], known[-1] + 1), start=1):
+        year = [last_year - len(rings.widths) + place + 1] if last_year is not None else []
+        width = rings.widths[place]
+        writer.writerow([index, *year, "" if math.isnan(width) else f"{width:.4f}", paths[place]])
     return stream.getvalue()
 
 

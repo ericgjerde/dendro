@@ -21,7 +21,7 @@ TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", 
 @pytest.fixture(scope="module")
 def client(tmp_path_factory):
     folder = tmp_path_factory.mktemp("pages")
-    client = start(folder / "house", folder / "no-references")
+    client = start(folder / "house")
     yield client
     client.server.shutdown()
     client.server.server_close()
@@ -80,7 +80,8 @@ def test_every_import_and_every_link_names_a_shipped_file():
 
 def test_the_wheel_takes_every_file_of_the_page():
     settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert settings["tool"]["setuptools"]["package-data"]["dendro.workbench"] == ["static/*"]
+    data = settings["tool"]["setuptools"]["package-data"]
+    assert data["dendro.workbench"] == ["static/*"] and "data/*.npz" in data["dendro.dating"]
     assert all(path.is_file() for path in FILES), "The pattern static/* does not reach a folder inside static."
 
 

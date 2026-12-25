@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from dendro.imaging.session import new_path, new_session, path_length_px, rings_along_path, validate_session
+from dendro.workbench import dating
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "dendro" / "workbench" / "static"
 NODE = shutil.which("node")
@@ -279,3 +281,11 @@ result = out;
     assert (result["inside"], result["twice"], result["added"], result["stopped"]) == (-1, -1, 1, 45)
     assert result["path"]["gaps"] == [{"start_px": 45, "end_px": 75, "rings": None}]
     session_with([result["path"]])
+
+
+def test_the_page_and_the_report_say_the_same_probability():
+    percent = re.search(r"function percent\(.*?\n}", (STATIC / "ui.js").read_text(encoding="utf-8"), re.DOTALL)[0]
+    rng = random.Random(3)
+    values = [None, 0, 0.0099, 0.01, 0.29, 0.57, 0.98999, 0.99, 0.9949, 0.99949, 0.9995, 1]
+    values += [rng.random() for _ in range(500)] + [1 - rng.random() / 50 for _ in range(500)]
+    assert run(f"{percent}\nresult = data.map(percent);", values) == [dating.percent(value) for value in values]

@@ -40,6 +40,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"dendro.dating" = ["data/*.npz"]
 "dendro.workbench" = ["static/*"]
 
 [tool.setuptools.dynamic]

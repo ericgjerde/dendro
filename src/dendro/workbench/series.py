@@ -4,16 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
 from ..imaging.session import MM_PER_INCH, Ring, ring_widths, rings_along_path
-from .compare import compare_series
-
-RING_COUNTS = ("verified", "reviewed", "automatic")
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,40 +83,6 @@ def path_series(session: Mapping[str, Any], path: Mapping[str, Any]) -> list[Ser
 
 def sample_series(session: Mapping[str, Any]) -> list[Series]:
     return [series for path in session["paths"] for series in path_series(session, path)]
-
-
-def find_series(session: Mapping[str, Any], key: str) -> Series | None:
-    return next((series for series in sample_series(session) if series.key == key), None)
-
-
-def compare_paths(session: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Compare the outermost rings of every two paths."""
-    outer = [series for series in sample_series(session) if series.is_outermost]
-    results = []
-    for index, first in enumerate(outer):
-        for second in outer[index + 1 :]:
-            result = compare_series(first.widths_mm, second.widths_mm, first.path_name, second.path_name)
-            results.append({"a": first.path_id, "b": second.path_id, **result})
-    return results
-
-
-def ring_count_status(
-    session: Mapping[str, Any], path_id: str, comparisons: Sequence[Mapping[str, Any]] | None = None
-) -> str:
-    """How well the number of rings on a path is known.
-
-    ``automatic``: nobody looked at every ring. ``reviewed``: a person did.
-    ``verified``: another reviewed path of the sample gives the same count.
-    """
-    reviewed = {path["id"] for path in session["paths"] if path["reviewed"]}
-    if path_id not in reviewed:
-        return "automatic"
-    if comparisons is None:
-        comparisons = compare_paths(session) if len(reviewed) > 1 else []
-    for item in comparisons:
-        if item["agrees"] and path_id in (item["a"], item["b"]) and {item["a"], item["b"]} <= reviewed:
-            return "verified"
-    return "reviewed"
 
 
 def sapwood_rings(path: Mapping[str, Any], series: Series) -> int | None:

@@ -16,13 +16,13 @@ from typing import Any
 import numpy as np
 
 from ..imaging.session import SOFTWARE
-from .charts import Line, line_chart, percent, probability_chart, support_chart
-from .exports import confirmed_years
-from .meaning import BUILDING_NOTE, outer_ring_meaning
+from .charts import Line, curve_chart, line_chart, probability_chart
+from .dating import percent, wood_name
+from .meaning import BUILDING_NOTE
+from .results import confirmed_years
 from .scans import jpeg
 from .series import Series, path_series
-from .species import species_name
-from .summary import last_years, scale_text
+from .summary import scale_text
 
 CHART_WIDTH = 720
 EDGE_WORDS = {
@@ -34,12 +34,12 @@ EDGE_WORDS = {
 YEAR_WORDS = {
     "recommended": "year of the last dated ring",
     "placed": "year of the last dated ring, certain to within two years",
-    "candidate": "possible year of the last ring, not confirmed",
-    "undated": "no reliable year",
+    "candidate": "possible year of the last dated ring, not confirmed",
+    "undated": "for the last ring",
 }
 YES_NO = {"yes": "Yes", "no": "No", "unknown": "Not recorded"}
 RING_COUNT_WORDS = {
-    "verified": "Confirmed on two radii",
+    "verified": "Confirmed on two paths",
     "reviewed": "Reviewed once by a person",
     "automatic": "Automatic, not reviewed",
 }
@@ -56,21 +56,21 @@ def build_report(
     description: Mapping[str, Any],
     preview: np.ndarray,
 ) -> str:
-    dating = description["dating"]
+    dating, comparisons = description["dating"], description["comparisons"]
     series = [(path, item) for path in session["paths"] for item in path_series(session, path)]
-    rings, comparisons = [item for _, item in series], description["comparisons"]
-    years = last_years(dating, rings, comparisons)
+    years = confirmed_years(dating)
     name = session["sample"]["name"]
     place = project["place"]["name"]
     sections = [
         _verdict(dating),
-        _edge(session, series, description),
+        _edge(session, description),
         _scan(session, scan, preview),
-        _widths(series, years, dating),
+        _widths(series, years),
         _evidence(dating),
-        _comparison(session, comparisons),
+        _company(dating),
+        _comparison(series, comparisons),
         _open_points(description["open_points"], dating),
-        _measurements(series, confirmed_years(dating, rings, comparisons)),
+        _measurements(series, years),
         _method(session, scan, dating),
     ]
     subject = ", ".join(part for part in (project["name"], place) if part)
@@ -89,53 +89,33 @@ def _verdict(dating: Mapping[str, Any] | None) -> str:
     if not dating:
         return _section("Result", "<p>This sample is measured. It has not been dated yet.</p>")
     result = dating["result"]
-    year = result["outer_ring_year"]
-    shown = "No date" if result["status"] == "undated" else str(year)
-    caption = YEAR_WORDS[result["status"]]
-    facts = []
-    if result["probability"] is not None:
-        facts.append(f"Probability of exactly this year: {percent(result['probability'])}.")
-    if result["placement_probability"] is not None:
-        facts.append(f"Probability within two years of it: {percent(result['placement_probability'])}.")
-    if result["year_range"]:
-        first, last = result["year_range"]
-        facts.append(
-            f"With 95% probability the year is {first}."
-            if first == last
-            else f"With 95% probability the year is from {first} to {last}."
-        )
-    stale = (
-        "<p><strong>The rings have changed since this date was calculated. Date the sample again.</strong></p>"
+    old = (
+        "The rings have changed since this date was calculated. Date the sample again."
         if dating["stale"]
-        else ""
+        else dating["news"]
     )
-    next_step = (
-        f"<p><strong>Next step:</strong> {escape(result['next_step'])}</p>" if result["next_step"] else ""
-    )
+    texts = [result["summary"]]
+    if dating["company"]:
+        texts += dating["company"]["sentences"]
+    texts += dating["basis"]
+    year, _, margin = dating["year_text"].partition(" ± ")
+    if margin:
+        year += f"<small> ± {margin}</small>"
+    step = result["next_step"]
     body = (
-        f'<div class="verdict"><div class="year"><strong>{escape(shown)}</strong><span>{escape(caption)}</span></div>'
-        f"<div><h3>{escape(dating['label'])}</h3>{stale}<p>{escape(result['summary'])}</p>"
-        f"{f'<p>{escape(" ".join(facts))}</p>' if facts else ''}{next_step}</div></div>"
+        f'<div class="verdict"><div class="year"><strong>{year}</strong>'
+        f"<span>{escape(YEAR_WORDS[result['status']])}</span></div><div><h3>{escape(dating['label'])}</h3>"
+        f"{f'<p><strong>{escape(old)}</strong></p>' if old else ''}<p>{escape(texts[0])}</p>"
+        f"{f'<p><strong>Next step:</strong> {escape(step)}</p>' if step else ''}"
+        f"<p>{escape(' '.join(texts[1:]))}</p></div></div>"
     )
     return _section("Result", body)
 
 
-def _edge(
-    session: Mapping[str, Any],
-    series: Sequence[tuple[Mapping[str, Any], Series]],
-    description: Mapping[str, Any],
-) -> str:
-    meaning = description["dating"]["meaning"] if description["dating"] else None
+def _edge(session: Mapping[str, Any], description: Mapping[str, Any]) -> str:
+    source = description["dating"] or description["combined"]
+    meaning = source["meaning"] if source else None
     lead = ""
-    if meaning is None:
-        meaning = next(
-            (
-                outer_ring_meaning(path, item)
-                for path, item in series
-                if item.key == description["default_series"]
-            ),
-            None,
-        )
     if meaning:
         reasons = " ".join(meaning["reasons"])
         lead = (
@@ -214,11 +194,7 @@ def _label_base(
     return base
 
 
-def _widths(
-    series: Sequence[tuple[Mapping[str, Any], Series]],
-    years: Mapping[str, int],
-    dating: Mapping[str, Any] | None,
-) -> str:
+def _widths(series: Sequence[tuple[Mapping[str, Any], Series]], years: Mapping[str, int]) -> str:
     parts = []
     for _, item in series:
         last = years.get(item.key)
@@ -231,7 +207,7 @@ def _widths(
             [Line(item.name, "s1", points)],
             width=CHART_WIDTH,
             height=190,
-            x_name="Ring, counted from the pith side" if last is None else _year_word(dating),
+            x_name="Ring, counted from the pith side" if last is None else "Year",
             interactive=False,
         )
         parts.append(f"<figure><figcaption>Path {escape(item.name)}</figcaption>{chart}</figure>")
@@ -242,10 +218,20 @@ def _widths(
 
 
 def _evidence(dating: Mapping[str, Any] | None) -> str:
-    if not dating:
-        return ""
+    """Everything behind the date. An undated sample has no year, so it has no evidence for one."""
+    if not dating or dating["result"]["status"] == "undated":
+        return f"<p>{escape(dating['outside']['text'])}</p>" if dating and dating["outside"] else ""
     result = dating["result"]
     parts = []
+    if chart := curve_chart(result["curve"], result["local_support"], width=CHART_WIDTH, interactive=False):
+        weak = any(block["support"] < 0 for block in result["local_support"])
+        parts.append(
+            "<p>The solid line shows the wide and narrow rings of this sample, with the last ring in "
+            f"{result['outer_ring_year']}. The dashed line shows what the reference trees predict for the same years. "
+            "The closer both lines rise and fall together, the better the date."
+            f"{' Striped stretches marked “weak” do not support this date.' if weak else ''}</p>"
+            f"<figure>{chart}</figure>"
+        )
     if result["posterior"]:
         chart = probability_chart(
             result["posterior"],
@@ -254,78 +240,116 @@ def _evidence(dating: Mapping[str, Any] | None) -> str:
             year_range=result["year_range"],
             best=result["outer_ring_year"],
         )
-        parts.append(f"<figure>{chart}</figure>")
-    if result["local_support"]:
-        chart = support_chart(result["local_support"], width=CHART_WIDTH, height=170)
-        parts.append(f"<figure>{chart}</figure>")
-    if result["rings_to_check"]:
+        parts.append(f"<figure>{chart}</figure>{_table(['Probability', ''], _chances(dating), numbers={1})}")
+    if dating["outside"]:
+        parts.append(f"<p>{escape(dating['outside']['text'])}</p>")
+    if dating["checks"]:
         rows = [
-            [
-                f"{item['from_ring']} to {item['to_ring']}",
-                _question(item),
-                f"{item['years'][0]} to {item['years'][1]}",
-                percent(item["probability"]),
-            ]
-            for item in result["rings_to_check"]
+            [check["question"], f"{check['years'][0]} to {check['years'][1]}", percent(check["probability"])]
+            for check in dating["checks"]
         ]
-        parts.append(_table(["Rings to check", "Question", "Years", "Probability of an error"], rows))
-    if result["evidence"]:
         parts.append(
-            "<p>Each reference is a set of dated trees from one site. The correlation r shows how well the wide and "
-            "narrow rings agree (1 is perfect). The t value also counts the number of shared years. "
-            "One value above 3.5 can be chance, because many years are tried. Several high values at the "
-            "same year are strong evidence.</p>"
+            _table(
+                ["Rings to check", "Years", "Probability of an error"], rows, numbers={2}, css="wide-first"
+            )
         )
-        located = any(item["distance_km"] is not None for item in result["evidence"])
-        rows = [
-            [
-                item["name"],
-                species_name(item["species"]),
-                *([_kilometers(item["distance_km"])] if located else []),
-                f"{item['correlation']:.2f}",
-                f"{item['t']:.1f}",
-                str(item["overlap"]),
-                f"{item['first_year']} to {item['last_year']}",
-            ]
-            for item in result["evidence"]
-        ]
-        head = [
-            "Reference site",
-            "Species",
-            *(["Distance"] if located else []),
-            "r",
-            "t",
-            "Shared years",
-            "Years covered",
-        ]
-        parts.append(_table(head, rows, numbers=set(range(2, len(head) - 1))))
+    if result["evidence"]:
+        parts.append(_references(result["evidence"]))
     if result["alternatives"]:
         others = ", ".join(
-            str(item["year"])
-            + (f" ({percent(item['probability'])})" if item["probability"] is not None else "")
-            for item in result["alternatives"]
+            f"{item['year']} ({percent(item['probability'])})" for item in result["alternatives"]
         )
         parts.append(f"<p>Other years that were considered: {escape(others)}.</p>")
+    if dating["likely_wood"]:
+        kinds = ", ".join(
+            f"{item['name']} ({percent(item['probability'])})" for item in dating["likely_wood"]
+        )
+        parts.append(
+            f"<p>The rings fit references of these kinds of wood best: {escape(kinds)}. This is a ranking, not an "
+            "identification of the wood.</p>"
+        )
     return _section("Evidence", "".join(parts), css="evidence") if parts else ""
 
 
-def _question(check: Mapping[str, Any]) -> str:
-    """What to look for in these rings."""
-    number = check.get("count") or 1
-    if check["kind"] == "missing":
-        return "A ring may be missing" if number == 1 else f"About {number} rings may be missing"
-    if check["kind"] == "extra":
-        return "One mark may be too many" if number == 1 else f"About {number} marks may be too many"
-    return "Count these rings again"
+def _chances(dating: Mapping[str, Any]) -> list[list[str]]:
+    result = dating["result"]
+    year = result["outer_ring_year"]
+    rows = [
+        [f"The last dated ring grew in {year}", percent(result["probability"])],
+        [f"It grew from {year - 2} to {year + 2}", percent(result["placement_probability"])],
+        ["The rings fit no year of the references", percent(result["undatable_probability"])],
+    ]
+    if result["year_range"]:
+        first, last = result["year_range"]
+        text = str(first) if first == last else f"{first} to {last}"
+        rows.append(["Shortest range that holds 95% of the probability", text])
+    return rows
 
 
-def _comparison(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, Any]]) -> str:
-    if not comparisons:
-        return ""
-    names = {path["id"]: path["name"] for path in session["paths"]}
+def _references(evidence: Sequence[Mapping[str, Any]]) -> str:
+    located = any(item["distance_km"] is not None for item in evidence)
     rows = [
         [
-            f"{names[item['a']]} and {names[item['b']]}",
+            item["name"] if item["confirmed"] else f"{item['name']} *",
+            wood_name(item["species"]),
+            *([_kilometers(item["distance_km"])] if located else []),
+            f"{item['correlation']:.2f}",
+            f"{item['t']:.1f}",
+            str(item["overlap"]),
+            f"{item['first_year']} to {item['last_year']}",
+        ]
+        for item in evidence
+    ]
+    head = [
+        "Reference site",
+        "Wood",
+        *(["Distance"] if located else []),
+        "r",
+        "t",
+        "Shared years",
+        "Years covered",
+    ]
+    doubtful = any(not item["confirmed"] for item in evidence)
+    return (
+        "<p>The date rests on all reference sites together. These carried the most weight. Each site is a set of "
+        "dated trees. The correlation r shows how well its wide and narrow rings agree with the sample (1 is "
+        "perfect). The t value also counts the shared years: a higher value is stronger evidence.</p>"
+        f"{_table(head, rows, numbers=set(range(2, len(head) - 1)))}"
+        f"{'<p>* No other site confirms the dates of this reference.</p>' if doubtful else ''}"
+    )
+
+
+def _company(dating: Mapping[str, Any] | None) -> str:
+    """Relative dates to the other timbers. They hold without any calendar year."""
+    if not dating or not dating["company"] or not dating["company"]["matches"]:
+        return ""
+    rows = [
+        [
+            match["text"],
+            percent(match["probability"]),
+            f"{match['correlation']:.2f}",
+            f"{match['t']:.1f}",
+            str(match["overlap"]),
+        ]
+        for match in dating["company"]["matches"]
+    ]
+    note = (
+        "<p>These relative dates come from the rings of the timbers. They also hold when no calendar year is known. "
+        "“Ends” means the last measured ring.</p>"
+    )
+    head = ["Relative date", "Probability", "r", "t", "Shared years"]
+    return _section("Other timbers of the building", note + _table(head, rows, numbers={1, 2, 3, 4}))
+
+
+def _comparison(
+    series: Sequence[tuple[Mapping[str, Any], Series]], comparisons: Sequence[Mapping[str, Any]]
+) -> str:
+    if not comparisons:
+        return ""
+    names = {item.key: item.name for _, item in series}
+    rows = [
+        [
+            f"{names[item['first']]} and {names[item['second']]}",
             "" if item["correlation"] is None else f"{item['correlation']:.2f}",
             "" if item["t"] is None else f"{item['t']:.1f}",
             str(item["overlap"]),
@@ -398,15 +422,23 @@ def _method(session: Mapping[str, Any], scan: Mapping[str, Any], dating: Mapping
                 )
             )
     if dating:
-        used = dating["settings"]
-        location = used.get("location")
+        used, result = dating["settings"], dating["result"]
+        location, bank = used["location"], result["reference_bank"]
+        paths = ", ".join(dating["names"].get(item["series"], item["name"]) for item in dating["used"])
         rows += [
-            ("Dated series", f"Path {dating['series_name'] or dating['series']}, {used.get('rings')} rings"),
-            ("Species", species_name(used.get("species"))),
+            (
+                "Dated series",
+                f"{'Paths' if len(dating['used']) > 1 else 'Path'} {paths}, {used['rings']} rings",
+            ),
+            ("Kind of wood", wood_name(used["species"])),
             ("Place", f"{location[0]:g}, {location[1]:g}" if location else "Not given"),
-            ("Possible years of the last ring", f"{used.get('year_from')} to {used.get('year_to')}"),
-            ("Ring count", RING_COUNT_WORDS.get(used.get("ring_count"), "Not given")),
-            ("Dating engine", dating["result"]["engine"]),
+            ("Possible years of the last ring", f"{used['year_from']} to {used['year_to']}"),
+            (
+                "Ring count",
+                f"{RING_COUNT_WORDS[used['ring_count']]}{', set by hand' if used['by_hand'] else ''}",
+            ),
+            ("Dating engine", result["engine"]),
+            ("References", f"{bank['version']}, fingerprint {bank['fingerprint']}"),
             ("Date calculated", _moment(dating["at"])),
         ]
     rows += [
@@ -434,10 +466,6 @@ def _moment(text: str) -> str:
     return f"{_day(moment)}, {moment:%H:%M %Z}"
 
 
-def _year_word(dating: Mapping[str, Any]) -> str:
-    return "Year" if dating["result"]["status"] == "recommended" else "Year, if the date is correct"
-
-
 def _kilometers(distance: float | None) -> str:
     return "Not known" if distance is None else f"{distance:.0f} km"
 
@@ -450,7 +478,9 @@ def _section(title: str, body: str, css: str = "") -> str:
     return f"<section{f' class={css!r}' if css else ''}><h2>{escape(title)}</h2>{body}</section>"
 
 
-def _table(head: Sequence[str], rows: Iterable[Sequence[str]], numbers: set[int] = frozenset()) -> str:
+def _table(
+    head: Sequence[str], rows: Iterable[Sequence[str]], numbers: set[int] = frozenset(), css: str = ""
+) -> str:
     def cells(tag: str, values: Sequence[str]) -> str:
         return "".join(
             f"<{tag}{' class=number' if index in numbers else ''}>{escape(str(value))}</{tag}>"
@@ -458,7 +488,8 @@ def _table(head: Sequence[str], rows: Iterable[Sequence[str]], numbers: set[int]
         )
 
     body = "".join(f"<tr>{cells('td', row)}</tr>" for row in rows)
-    return f"<table><thead><tr>{cells('th', head)}</tr></thead><tbody>{body}</tbody></table>"
+    kind = f' class="{css}"' if css else ""
+    return f"<table{kind}><thead><tr>{cells('th', head)}</tr></thead><tbody>{body}</tbody></table>"
 
 
 def _style() -> str:
@@ -481,9 +512,10 @@ h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
 p { margin: 0 0 .7rem; }
 .verdict { display: grid; grid-template-columns: auto 1fr; gap: 2rem; align-items: start; }
 .verdict h3 { margin-top: .5rem; font-size: 1.2rem; }
-.year { max-width: 12rem; }
+.year { width: min-content; min-width: 11rem; }
 .year strong { display: block; font-size: 4rem; line-height: 1.1; font-variant-numeric: lining-nums;
   white-space: nowrap; }
+.year small { font-size: .55em; }
 .year span { color: var(--soft); font-size: .9rem; }
 figure { margin: 0 0 1rem; }
 figcaption { font-weight: 600; margin-bottom: .2rem; }

@@ -7,41 +7,43 @@ from itertools import pairwise
 from statistics import median
 from typing import Any
 
+from ..dating import RadiusComparison
+from ..dating.report import describe_radii
 from ..imaging.session import path_length_px
-from .contract import STATUS_LABELS
-from .meaning import outer_ring_meaning
-from .series import (
-    Series,
-    compare_paths,
-    count_kinds,
-    find_series,
-    mean_width,
-    mm_per_px,
-    path_series,
-    ring_count_status,
-    sample_series,
-    sapwood_rings,
-)
+from .compare import Combination, combine, measured_rings, path_title, shift_table
+from .dating import page_words
+from .meaning import common_edge_meaning, outer_ring_meaning
+from .results import view_dating
+from .series import Series, count_kinds, mean_width, mm_per_px, path_series, sapwood_rings
+
+ROLES = {
+    "reference": "",
+    "agree": "Same ring count as path {reference}",
+    "unclear": "Fits path {reference}, but the ring count is not certain",
+    "differ": "Fits path {reference}, with another ring count",
+    "unmatched": "Does not fit path {reference}, so it is not used",
+    "gap": "Not used, because a gap with an unknown number of rings separates it from path {reference}",
+    "short": "Not used, because it has fewer than 20 measured rings",
+    "flat": "Not used, because all its rings have the same width",
+    "off": "",
+}
 
 
 def describe_sample(
     session: Mapping[str, Any], stored_dating: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
     """Rings, edge meaning and open points, computed from a saved session."""
-    comparisons = compare_paths(session)
-    paths = {}
-    for path in session["paths"]:
-        paths[path["id"]] = {
-            "ring_count": ring_count_status(session, path["id"], comparisons),
-            "series": [_describe_series(path, series) for series in path_series(session, path)],
-        }
-    default = default_series(session, comparisons)
+    combination = combine(session)
+    comparisons = describe_comparisons(session, combination)
     return {
-        "paths": paths,
+        "paths": {
+            path["id"]: {"series": [_describe_series(path, series) for series in path_series(session, path)]}
+            for path in session["paths"]
+        },
+        "combined": describe_combination(session, combination),
         "comparisons": comparisons,
-        "default_series": default.key if default else None,
-        "open_points": open_points(session, comparisons),
-        "dating": view_dating(session, stored_dating, comparisons),
+        "open_points": open_points(session, combination, comparisons),
+        "dating": view_dating(session, stored_dating),
     }
 
 
@@ -58,65 +60,89 @@ def _describe_series(path: Mapping[str, Any], series: Series) -> dict[str, Any]:
     }
 
 
-def default_series(
-    session: Mapping[str, Any], comparisons: Sequence[Mapping[str, Any]] | None = None
-) -> Series | None:
-    """The best series to date: a checked count first, then the most rings."""
-    rank = {"verified": 2, "reviewed": 1, "automatic": 0}
-    return max(
-        sample_series(session),
-        key=lambda item: (rank[ring_count_status(session, item.path_id, comparisons)], len(item.rings)),
-        default=None,
-    )
-
-
-def view_dating(
-    session: Mapping[str, Any],
-    stored: Mapping[str, Any] | None,
-    comparisons: Sequence[Mapping[str, Any]] | None = None,
+def describe_combination(
+    session: Mapping[str, Any], combination: Combination | None
 ) -> dict[str, Any] | None:
-    """A stored dating result with its meaning for the present state of the sample."""
-    if not stored:
+    """What a date would rest on: the paths, their common ring count and the outer edge."""
+    if combination is None:
         return None
-    series = find_series(session, stored["series"])
-    result = stored["result"]
-    view = {
-        "settings": {},
-        **stored,
-        "label": STATUS_LABELS.get(result["status"], "No date"),
-        "stale": series is None or series.digest != stored["digest"],
-        "series_name": series.name if series else None,
-        "rings": len(series.rings) if series else None,
-        "meaning": None,
-        "ring_count_now": None,
+    reviewed = {path["id"] for path in session["paths"] if path["reviewed"]}
+    longest = combination.reference.series
+    problems = {
+        "": "",
+        "short": "Dating needs at least 20 measured rings. "
+        f"The longest path has {measured_rings(longest.widths_mm)}.",
+        "flat": "All rings have the same width, so they show no pattern to compare.",
     }
-    if series:
-        path = next(item for item in session["paths"] if item["id"] == series.path_id)
-        view["meaning"] = outer_ring_meaning(path, series, result["outer_ring_year"], result["status"])
-        view["ring_count_now"] = ring_count_status(session, path["id"], comparisons)
-    return view
+    return {
+        "series": [
+            {
+                "key": item.series.key,
+                "name": item.series.name,
+                "rings": len(item.series.rings),
+                "role": item.role,
+                "used": item.used,
+                "note": ROLES[item.role].format(reference=longest.name),
+                "reviewed": item.series.path_id in reviewed,
+            }
+            for item in combination.members
+        ],
+        "rings": len(combination.widths),
+        "ring_count": combination.ring_count,
+        "problem": problems[combination.problem],
+        "meaning": common_edge_meaning(session, [(item.series, item.offset) for item in combination.used]),
+    }
 
 
-def last_years(
-    dating: Mapping[str, Any] | None, series: Sequence[Series], comparisons: Sequence[Mapping[str, Any]]
-) -> dict[str, int]:
-    """Year of the last ring of each series that the dating result fixes.
+def describe_comparisons(session: Mapping[str, Any], combination: Combination | None) -> list[dict[str, Any]]:
+    """Each path against the longest one, with the sentence of the engine.
 
-    The result dates one series. Another path of the sample gets its years from
-    it when both show the same rings without a missed or a false one.
+    ``open`` says that a person should look at the two paths.
     """
-    if not dating or dating["stale"] or dating["result"]["status"] == "undated":
-        return {}
-    year = dating["result"]["outer_ring_year"]
-    years = {dating["series"]: year}
-    outer = {item.path_id: item.key for item in series if item.is_outermost}
-    for item in comparisons:
-        if not item["matches"] or item["steps"]:
-            continue
-        for path, other, shift in (("a", "b", 1), ("b", "a", -1)):
-            if outer[item[path]] == dating["series"]:
-                years[outer[item[other]]] = year + shift * item["best_offset"]
-    return years
+    if combination is None:
+        return []
+    series = {path_title(item.series): item.series for item in combination.members}
+    keys = {name: item.key for name, item in series.items()}
+    found = []
+    for item in combination.comparisons:
+        first, second = series[item.first], series[item.second]
+        found.append(
+            {
+                "first": first.key,
+                "second": second.key,
+                "status": item.status,
+                "open": item.status != "agree" or _different_ends(session, first, second, item),
+                "text": page_words(describe_radii(item)),
+                "offset": item.offset,
+                "overlap": item.overlap,
+                "correlation": None if item.correlation is None else round(item.correlation, 3),
+                "t": None if item.t is None else round(item.t, 1),
+                "differences": [
+                    {
+                        "longer": keys[place.longer],
+                        "longer_rings": list(place.longer_rings),
+                        "shorter": keys[place.shorter],
+                        "shorter_rings": list(place.shorter_rings),
+                    }
+                    for place in item.differences
+                ],
+                "shifts": shift_table(first, second, item.offset or 0),
+            }
+        )
+    return found
+
+
+def _different_ends(
+    session: Mapping[str, Any], first: Series, second: Series, item: RadiusComparison
+) -> bool:
+    """Whether one path ends earlier and nothing in the record of its outer edge explains it."""
+    if not item.offset:
+        return False
+    early = second if item.offset < 0 else first
+    edge = next(path["edge"] for path in session["paths"] if path["id"] == early.path_id)
+    unmeasured = edge["unmeasured_outer_rings"]
+    explained = edge["outer_edge"] == "none" or unmeasured is None or unmeasured >= abs(item.offset)
+    return early.is_outermost and not explained
 
 
 def scale_text(scale: Mapping[str, Any]) -> str:
@@ -163,7 +189,11 @@ def wood_outside_last_mark(session: Mapping[str, Any], path: Mapping[str, Any]) 
     return rest * scale if rest > max(3.0, 0.3 * median(near)) else None
 
 
-def open_points(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+def open_points(
+    session: Mapping[str, Any],
+    combination: Combination | None,
+    comparisons: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
     """Everything a careful reader should know before trusting the widths."""
     points = []
 
@@ -214,8 +244,14 @@ def open_points(session: Mapping[str, Any], comparisons: Sequence[Mapping[str, A
                 path_id,
                 last_ring=True,
             )
-    names = {path["id"]: path["name"] for path in session["paths"]}
+    for item in combination.members if combination else ():
+        if item.role == "short" or (item.role == "reference" and combination.problem == "short"):
+            add(
+                "rings",
+                f"Path {item.series.name} has fewer than 20 measured rings. That is too few to compare or date it.",
+                item.series.path_id,
+            )
     for item in comparisons:
-        if not item["agrees"]:
-            add("compare", f"Paths {names[item['a']]} and {names[item['b']]}: {item['text']}")
+        if item["open"]:
+            add("compare", item["text"])
     return points

@@ -27,19 +27,19 @@ RUN_FILE = ".workbench-run.json"
 )
 @click.option("--no-browser", is_flag=True, help="Print the address and do not open a browser.")
 @click.option(
-    "--reference",
-    "-r",
-    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    "--bank",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
     default=None,
-    help="Folder with reference chronologies. Default: data/reference.",
+    help="Use this reference bank instead of the built-in one.",
 )
-def workbench(project_dir: Path | None, port: int | None, no_browser: bool, reference: Path | None):
+def workbench(project_dir: Path | None, port: int | None, no_browser: bool, bank: Path | None):
     """Measure and date tree rings in your browser, from scan to report.
 
     PROJECT_DIR holds the scans, measurements and reports. It is created when it
     does not exist. Without it, the current folder is used if it is a project,
     and ./dendro-project otherwise.
     """
+    from .dating import DatingEngine
     from .project import Project
     from .server import Workbench, WorkbenchServer
 
@@ -49,11 +49,15 @@ def workbench(project_dir: Path | None, port: int | None, no_browser: bool, refe
         if not no_browser:
             webbrowser.open(running)
         return
+    engine = DatingEngine(bank and bank.resolve())
+    # Without the built-in bank a person can still measure. A wrong file is a mistake to fix now.
+    if bank and (problem := engine.describe()["problem"]):
+        raise click.ClickException(problem)
     try:
         project = Project(folder)
     except (OSError, WorkbenchError) as exc:
         raise click.ClickException(f"The project folder {folder} cannot be used. {exc}") from exc
-    application = Workbench(project, (reference or Path.cwd() / "data" / "reference").resolve())
+    application = Workbench(project, engine)
     server = _bind(WorkbenchServer, application, port)
 
     run_file = project.folder / RUN_FILE

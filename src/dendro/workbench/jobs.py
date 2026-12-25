@@ -12,7 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from .errors import NotFound, sentence
+from .errors import NotFound, WorkbenchError, sentence
 
 KEPT_JOBS = 50
 
@@ -48,6 +48,10 @@ class Jobs:
             view["seconds"] = round(job.get("ended", time.monotonic()) - job["started"], 1)
             return view
 
+    def active(self, job_id: str) -> bool:
+        with self._lock:
+            return self._jobs.get(job_id, {}).get("state") in ("waiting", "running")
+
     def close(self) -> None:
         self._pool.shutdown(wait=False, cancel_futures=True)
 
@@ -60,10 +64,9 @@ class Jobs:
         self._update(job_id, state="running", message="Starting")
         try:
             result = work(lambda message: self._update(job_id, message=message))
-        except NotImplementedError as exc:
-            self._update(job_id, state="unavailable", message=sentence(exc), ended=time.monotonic())
         except Exception as exc:
-            traceback.print_exc(file=sys.stderr)
+            if not isinstance(exc, WorkbenchError):
+                traceback.print_exc(file=sys.stderr)
             self._update(job_id, state="failed", message=sentence(exc), ended=time.monotonic())
         else:
             self._update(job_id, state="done", message="Finished", result=result, ended=time.monotonic())

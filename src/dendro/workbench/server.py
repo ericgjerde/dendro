@@ -19,7 +19,7 @@ import threading
 import time
 import traceback
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,18 +36,25 @@ from ..imaging.session import (
     session_bytes,
     utc_now,
 )
-from . import dating as engine
-from .charts import Line, line_chart, offset_chart, probability_chart, support_chart
-from .compare import compare_series
-from .contract import complete_result
+from .charts import Line, curve_chart, line_chart, offset_chart, probability_chart
+from .compare import RING_COUNTS, Combination, combine, shift_table
+from .dating import DatingEngine, DatingRequest
 from .errors import NotFound, ScanUnavailable, WorkbenchError, sentence
-from .exports import confirmed_years, widths_csv, widths_tucson
+from .exports import combined_csv, widths_csv, widths_tucson
 from .jobs import Jobs
 from .project import Project, check_number, check_years
 from .report import build_report
+from .results import (
+    confirmed_years,
+    relative_date,
+    ring_count_by_hand,
+    stored_dating,
+    strongest_matches,
+    view_dating,
+)
 from .scans import OpenScan, ScanCache, detection_start, find_rings, jpeg
-from .series import RING_COUNTS, Series, find_series, json_widths, ring_count_status, sample_series
-from .summary import default_series, describe_sample, view_dating
+from .series import Series, json_widths, sample_series
+from .summary import describe_combination, describe_sample
 
 MAX_JSON_BYTES = 32 * 1024 * 1024
 PRESENCE_SECONDS = 15
@@ -133,15 +140,16 @@ def picture(data: bytes, content_type: str = "image/png") -> Reply:
 class Workbench:
     """The application behind the pages. One instance serves one project."""
 
-    def __init__(self, project: Project, reference_dir: Path):
+    def __init__(self, project: Project, engine: DatingEngine):
         self.project = project
-        self.reference_dir = reference_dir
+        self.engine = engine
         self.scans = ScanCache()
         self.jobs = Jobs()
         self.stop: Callable[[], None] = lambda: None
         self._lock = threading.Lock()
         self._present: dict[str, dict[str, float]] = {}
         self._tickets: dict[str, tuple[Path, str]] = {}
+        self._building_job = ""
 
     # ----------------------------------------------------------------------
     # Project
@@ -173,10 +181,7 @@ class Workbench:
                     "scan_name": session["scan"]["file_name"],
                     "scan_available": bool(scan and scan["available"]),
                     "path_count": len(session["paths"]),
-                    "rings": max(
-                        (item["rings"] for path in description["paths"].values() for item in path["series"]),
-                        default=0,
-                    ),
+                    "rings": description["combined"]["rings"] if description["combined"] else 0,
                     "open_points": len(description["open_points"]),
                     "dating": _short_dating(description["dating"]),
                     "notice": notice,
@@ -198,7 +203,7 @@ class Workbench:
 
     @route("GET", "/references")
     def references(self, call: Call) -> dict[str, Any]:
-        return engine.describe_references(self.reference_dir)
+        return self.engine.describe()
 
     @route("POST", "/quit")
     def quit(self, call: Call) -> dict[str, Any]:
@@ -374,7 +379,7 @@ class Workbench:
         kind = call.names[1]
         if kind in ("pair", "shifts"):
             svg = self._pair_chart(session, call, kind, width, height)
-        elif kind in ("probability", "support"):
+        elif kind in ("probability", "curve"):
             dating = view_dating(session, self.project.load_dating(call.names[0]))
             if not dating:
                 raise NotFound("This sample has not been dated yet.")
@@ -388,20 +393,21 @@ class Workbench:
                     best=result["outer_ring_year"],
                 )
             else:
-                svg = support_chart(result["local_support"], width=width, height=height)
+                svg = curve_chart(result["curve"], result["local_support"], width=width)
         else:
             raise NotFound("There is no such chart.")
         return Reply(svg.encode("utf-8"), "image/svg+xml", headers={"Cache-Control": "no-store"})
 
     def _pair_chart(self, session: dict[str, Any], call: Call, kind: str, width: int, height: int) -> str:
-        outer = {item.path_id: item for item in sample_series(session) if item.is_outermost}
-        first, second = outer.get(call.query.get("a", "")), outer.get(call.query.get("b", ""))
+        series = {item.key: item for item in sample_series(session)}
+        first, second = series.get(call.query.get("first", "")), series.get(call.query.get("second", ""))
         if first is None or second is None:
             raise NotFound("These paths have no rings to compare yet.")
-        shift = int(call.number("shift", 0, -1000, 1000))
+        shift = int(call.number("shift", 0, -10_000, 10_000))
         if kind == "shifts":
-            offsets = compare_series(first.widths_mm, second.widths_mm)["offsets"]
-            return offset_chart(offsets, width=width, height=height, chosen=shift)
+            middle = int(call.number("middle", 0, -10_000, 10_000))
+            rows = shift_table(first, second, middle)
+            return offset_chart(rows, width=width, height=height, chosen=shift)
         # Both paths end together at shift 0. The numbers on the axis are those of the first path.
         moved = len(first.rings) - len(second.rings) + shift
         lines = [_line(first, "s1", 0), _line(second, "s2", moved)]
@@ -409,39 +415,65 @@ class Workbench:
             lines,
             width=width,
             height=height,
-            x_name=f"Ring of path {first.path_name}, counted from the pith side",
+            x_name=f"Ring of path {first.name}, counted from the pith side",
             log=True,
         )
 
     # ----------------------------------------------------------------------
     # Dating
 
+    @route("GET", "/samples/:id/combined")
+    def combined(self, call: Call) -> dict[str, Any] | None:
+        """The common series of a sample when some paths are left out."""
+        session, _ = self.project.load_sample(call.names[0])
+        without = [key for key in call.query.get("without", "").split(",") if key]
+        return describe_combination(session, combine(session, without))
+
     @route("POST", "/samples/:id/date")
     def date_sample(self, call: Call) -> dict[str, Any]:
         sample_id, values = call.names[0], call.json()
         session, _ = self.project.load_sample(sample_id)
-        series = find_series(session, str(values.get("series", "")))
-        if series is None:
-            raise WorkbenchError("Choose a path with measured rings.")
+        without = values.get("without", [])
+        if not isinstance(without, list) or not all(isinstance(key, str) for key in without):
+            raise WorkbenchError("The paths to leave out are not valid.")
+        rings = combine(session, without)
+        if rings is None:
+            raise WorkbenchError("Choose at least one path with measured rings.")
         years = check_years(values.get("year_from"), values.get("year_to"))
         latitude = check_number(values.get("latitude"), "The latitude", -90, 90, optional=True)
         longitude = check_number(values.get("longitude"), "The longitude", -180, 180, optional=True)
-        species = values.get("species") or None
-        if species is not None and not re.fullmatch(r"[A-Z]{4}", str(species)):
-            raise WorkbenchError("The species is not valid.")
-        ring_count = values.get("ring_count")
-        if ring_count not in RING_COUNTS:
+        if (latitude is None) != (longitude is None):
+            raise WorkbenchError("Enter both latitude and longitude, or leave both empty.")
+        place = None if latitude is None else (float(latitude), float(longitude))
+        by_hand = values.get("ring_count")
+        if by_hand is not None and by_hand not in RING_COUNTS:
             raise WorkbenchError("Say how well the ring count is known.")
-        request = _dating_input(
-            session, series, species, latitude, longitude, years["from"], years["to"], ring_count
-        )
+        request = self._request(session, rings, str(values.get("species") or ""), by_hand)
+        span = (years["from"], years["to"])
 
         def work(progress: Callable[[str], None]) -> dict[str, Any]:
-            result = complete_result(engine.date_sample(request, self.reference_dir, progress))
-            self.project.save_dating(sample_id, _stored_dating(series, request, result))
+            result = self.engine.date(request, place, span, progress)
+            self.project.save_dating(
+                sample_id,
+                stored_dating(
+                    request, result, place=place, years=span, by_hand=by_hand is not None, without=without
+                ),
+            )
             return {"status": result["status"]}
 
         return {"job": self.jobs.start(work)}
+
+    def _request(
+        self, session: Mapping[str, Any], rings: Combination, species: str, by_hand: str | None
+    ) -> DatingRequest:
+        description = describe_combination(session, rings)
+        return DatingRequest(
+            name=session["sample"]["name"],
+            rings=rings,
+            species=self.engine.check_wood(species),
+            ring_count=by_hand or rings.ring_count,
+            bark_edge=description["meaning"]["kind"] == "cutting_date",
+        )
 
     @route("GET", "/jobs/:id")
     def job(self, call: Call) -> dict[str, Any]:
@@ -449,28 +481,39 @@ class Workbench:
 
     @route("POST", "/building")
     def date_building(self, call: Call) -> dict[str, Any]:
-        """Date every measured sample of the project together."""
-        chosen = []
-        place, years = self.project.settings["place"], self.project.settings["years"]
-        for sample_id in self.project.sample_ids():
-            session, _ = self.project.load_sample(sample_id)
-            stored = self.project.load_dating(sample_id)
-            series = (stored and find_series(session, stored["series"])) or default_series(session)
-            if series is None:
-                continue
-            used = stored.get("settings", {}) if stored else {}
-            location = used.get("location") or (place["latitude"], place["longitude"])
-            request = _dating_input(
-                session,
-                series,
-                session["sample"]["wood"] or None,
-                *location,
-                used.get("year_from") or years["from"],
-                used.get("year_to") or years["to"],
-                ring_count_status(session, series.path_id),
+        """Date every measured sample of the project together. Each sample gets its result from this."""
+        settings = self.project.settings
+        latitude, longitude = settings["place"]["latitude"], settings["place"]["longitude"]
+        if latitude is None or longitude is None:
+            raise WorkbenchError(
+                "Enter the latitude and longitude of the building in the project settings first."
             )
-            chosen.append((sample_id, series, request))
-        requests = [request for _, _, request in chosen]
+        place, years = (latitude, longitude), (settings["years"]["from"], settings["years"]["to"])
+        chosen, left_out = [], []
+        for sample_id in self.project.sample_ids():
+            try:
+                session, _ = self.project.load_sample(sample_id)
+            except WorkbenchError:
+                left_out.append({"name": sample_id, "reason": "Its file cannot be read."})
+                continue
+            name = session["sample"]["name"]
+            dating = view_dating(session, self.project.load_dating(sample_id))
+            without = dating["settings"]["without"] if dating else []
+            rings = combine(session, without)
+            if rings is None:
+                without, rings = [], combine(session)
+            if rings is None:
+                left_out.append({"name": name, "reason": "It has no measured rings."})
+                continue
+            by_hand = ring_count_by_hand(dating)
+            try:
+                request = self._request(session, rings, session["sample"]["wood"], by_hand)
+            except WorkbenchError as exc:
+                if exc.code != "invalid":
+                    raise
+                raise WorkbenchError(f"{name}: {sentence(exc)}") from exc
+            chosen.append((sample_id, request, {"by_hand": by_hand is not None, "without": without}))
+        requests = [request for _, request, _ in chosen]
         if len(requests) < 2:
             raise WorkbenchError("Measure at least two samples first.")
         name, uses = Counter(request.name for request in requests).most_common(1)[0]
@@ -478,33 +521,69 @@ class Workbench:
             raise WorkbenchError(f"{uses} samples have the name {name}. Give each sample its own name first.")
 
         def work(progress: Callable[[str], None]) -> dict[str, Any]:
-            results = engine.date_building(requests, self.reference_dir, progress)
-            rows = [
-                {
-                    "sample_id": sample_id,
-                    **_stored_dating(series, request, complete_result({"supported_by": [], **result})),
-                }
-                for (sample_id, series, request), result in zip(chosen, results, strict=True)
-            ]
-            atomic_write_json(self._building_file, {"at": utc_now(), "rows": rows})
+            found = self.engine.date_together(requests, place, years, progress)
+            rows = []
+            for (sample_id, request, asked), result in zip(chosen, found["timbers"], strict=True):
+                stored = stored_dating(
+                    request,
+                    result,
+                    place=place,
+                    years=years,
+                    together={
+                        "timbers": len(chosen),
+                        "matches": _own_matches(request.name, found["matches"]),
+                    },
+                    **asked,
+                )
+                self.project.save_dating(sample_id, stored)
+                rows.append({"sample_id": sample_id, "name": request.name, **stored})
+            record = {
+                "at": utc_now(),
+                "rows": rows,
+                "matches": found["matches"],
+                "left_out": left_out,
+                "warnings": found["warnings"],
+            }
+            atomic_write_json(self._building_file, record)
             return {"timbers": len(rows)}
 
-        return {"job": self.jobs.start(work)}
+        self._building_job = self.jobs.start(work)
+        return {"job": self._building_job}
 
     @route("GET", "/building")
     def show_building(self, call: Call) -> dict[str, Any]:
+        """The last joint result. ``job`` names a calculation that still runs."""
+        job = self._building_job if self.jobs.active(self._building_job) else None
+        empty = {"job": job, "at": None, "rows": [], "matches": [], "left_out": [], "warnings": []}
         if not self._building_file.exists():
-            return {"at": None, "rows": []}
-        stored = read_session(self._building_file)
-        rows = []
+            return empty
+        stored = {**empty, **read_session(self._building_file)}
+        rows, names = [], {}
         for row in stored["rows"]:
             try:
                 session, _ = self.project.load_sample(row["sample_id"])
             except NotFound:
                 continue  # The sample was taken out of the project.
-            view = view_dating(session, row)
-            rows.append({**view, "name": session["sample"]["name"]})
-        return {"at": stored["at"], "rows": rows}
+            if view := view_dating(session, row):
+                names[row["name"]] = session["sample"]["name"]
+                latest = self.project.load_dating(row["sample_id"])
+                replaced = latest is not None and latest["at"] != row["at"]
+                rows.append({**view, "name": session["sample"]["name"], "replaced": replaced})
+        for row in rows:
+            # A timber with too few rings has no partners.
+            partners = row["result"].get("supported_by", [])
+            row["supported_by"] = [names[name] for name in partners if name in names]
+        # A sample can have a new name since then.
+        matches = strongest_matches(
+            [
+                {**match, "first": names[match["first"]], "second": names[match["second"]]}
+                for match in stored["matches"]
+                if match["first"] in names and match["second"] in names
+            ]
+        )
+        for match in matches:
+            match["text"] = relative_date(match)
+        return {**stored, "job": job, "rows": rows, "matches": matches}
 
     @property
     def _building_file(self) -> Path:
@@ -519,8 +598,8 @@ class Workbench:
         sample_id, kind = call.names[0], call.json().get("kind")
         session, _ = self.project.load_sample(sample_id)
         description = describe_sample(session, self.project.load_dating(sample_id))
-        series = sample_series(session)
-        years = confirmed_years(description["dating"], series, description["comparisons"])
+        dating, series = description["dating"], sample_series(session)
+        years = confirmed_years(dating)
         folder = self.project.folder / "measurements"
         if kind == "session":
             return {"files": [self._write(folder / f"{sample_id}.session.json", session_bytes(session))]}
@@ -545,13 +624,15 @@ class Workbench:
         if not series:
             raise WorkbenchError("There are no measured rings to export.")
         if kind == "csv":
+            files = {item.key: widths_csv(item, years.get(item.key)) for item in series}
+            rings = combine(session, dating["settings"]["without"] if dating else [])
+            if rings and len(rings.used) > 1:
+                last = dating["result"]["outer_ring_year"] if years and not dating["news"] else None
+                files["average"] = combined_csv(rings, last)
             return {
                 "files": [
-                    self._write(
-                        folder / f"{sample_id}-{item.key}.csv",
-                        widths_csv(item, years.get(item.key)).encode(),
-                    )
-                    for item in series
+                    self._write(folder / f"{sample_id}-{name}.csv", text.encode())
+                    for name, text in files.items()
                 ]
             }
         if kind == "tucson":
@@ -625,45 +706,17 @@ def _line(series: Series, style: str, moved: int) -> Line:
     return Line(f"Path {series.path_name}", style, points)
 
 
-def _dating_input(
-    session: Mapping[str, Any],
-    series: Series,
-    species: str | None,
-    latitude: float | None,
-    longitude: float | None,
-    year_from: int,
-    year_to: int,
-    ring_count: str,
-) -> engine.DatingInput:
-    path = next(item for item in session["paths"] if item["id"] == series.path_id)
-    return engine.DatingInput(
-        name=session["sample"]["name"],
-        widths_mm=series.widths_mm,
-        species=species,
-        location=None if latitude is None or longitude is None else (float(latitude), float(longitude)),
-        year_from=year_from,
-        year_to=year_to,
-        ring_count=ring_count,
-        bark_edge=path["edge"]["outer_edge"] == "bark" and series.is_outermost,
-    )
-
-
-def _stored_dating(series: Series, request: engine.DatingInput, result: Mapping[str, Any]) -> dict[str, Any]:
-    """A result together with what was asked, whatever the engine repeats of it."""
-    return {
-        "at": utc_now(),
-        "series": series.key,
-        "digest": series.digest,
-        "settings": {
-            "rings": len(request.widths_mm),
-            "species": request.species,
-            "location": request.location and list(request.location),
-            "year_from": request.year_from,
-            "year_to": request.year_to,
-            "ring_count": request.ring_count,
-        },
-        "result": result,
-    }
+def _own_matches(name: str, matches: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The matches of one timber. ``offset`` is the last ring of the other timber minus its own."""
+    own = []
+    for match in matches:
+        if name in (match["first"], match["second"]):
+            first = match["first"] == name
+            other = match["second"] if first else match["first"]
+            own.append(
+                {**match, "first": name, "second": other, "offset": match["offset"] * (1 if first else -1)}
+            )
+    return own
 
 
 def _short_dating(dating: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -672,7 +725,6 @@ def _short_dating(dating: Mapping[str, Any] | None) -> dict[str, Any] | None:
     return {
         "status": dating["result"]["status"],
         "label": dating["label"],
-        "year": dating["result"]["outer_ring_year"],
         "stale": dating["stale"],
         "headline": dating["meaning"]["headline"] if dating["meaning"] else "",
     }
