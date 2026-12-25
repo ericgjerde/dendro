@@ -830,7 +830,8 @@ def test_exports_without_rings_are_refused(client, sample):
 # The server ends by itself after this time, so a test run that is killed cannot leave one behind.
 SERVER_SECONDS = 120
 COMMAND = f"""
-import os, threading
+import os, signal, threading
+signal.signal(signal.SIGINT, signal.default_int_handler)  # A shell switches it off for background jobs.
 limit = threading.Timer({SERVER_SECONDS}, os._exit, (3,))
 limit.daemon = True
 limit.start()
