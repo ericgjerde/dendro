@@ -32,7 +32,7 @@ def test_gap_near_bark_does_not_shift_the_calendar(tmp_path):
     result = CliRunner().invoke(
         cli,
         [
-            "date",
+            "date-classic",
             str(sample),
             "--reference",
             str(REFERENCE),
@@ -117,7 +117,7 @@ def test_audit_cli_no_trials():
 
 @pytest.mark.parametrize("option", ["--material-group", "--species", "--states"])
 def test_empty_constraint_cannot_turn_into_unrestricted_search(option):
-    result = CliRunner().invoke(cli, ["date", str(NH001), option, " "])
+    result = CliRunner().invoke(cli, ["date-classic", str(NH001), option, " "])
     assert result.exit_code == 2
 
 

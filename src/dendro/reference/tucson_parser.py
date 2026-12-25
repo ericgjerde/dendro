@@ -7,7 +7,8 @@ Data Bank (ITRDB). This module handles both:
 - .crn files: Chronology files (site means with sample depth)
 
 Format specification:
-- RWL: cols 1-8 series ID, cols 9-12 start year, then 6-char integer values.
+- RWL: cols 1-8 series ID, cols 9-12 start year, then ten 6-char integer values
+  (cols 13-72). Text after col 72 is not data; some files put a ring count there.
   Stop marker is either 999 (0.01 mm precision) or -9999 (0.001 mm precision).
 - CRN: cols 1-6 (standard ITRDB) or 1-8 site ID, next 4 cols decade year
   (the first line may carry the true first year instead), then ten 7-char
@@ -20,12 +21,24 @@ import csv
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from .metadata import parse_noaa_template
+from .metadata import decode_text, parse_noaa_template
+
+
+class TucsonFormatError(ValueError):
+    """A measurement file that cannot be read without guessing a year or a width."""
+
+    def __init__(self, message: str, *, path: Path | None = None, line: int | None = None):
+        place = ", ".join(part for part in (str(path or ""), f"line {line}" if line else "") if part)
+        super().__init__(f"{place}: {message}" if place else message)
+        self.reason = message
+        self.path = path
+        self.line = line
 
 
 @dataclass
@@ -36,6 +49,7 @@ class RingWidthSeries:
     start_year: int
     end_year: int
     values: np.ndarray  # Ring widths (contiguous from start_year..end_year, NaN for gaps)
+    unit_mm: float | None = None  # Millimeters per stored unit, as the stop marker declares
 
     @property
     def years(self) -> np.ndarray:
@@ -91,6 +105,7 @@ class RWLFile:
 
     series: dict[str, RingWidthSeries] = field(default_factory=dict)
     metadata: dict = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
 
     def to_dataframe(self) -> pd.DataFrame:
         """Convert all series to a DataFrame with year index."""
@@ -108,7 +123,35 @@ class RWLFile:
         return df.mean(axis=1)
 
 
-def parse_rwl_file(filepath: str | Path) -> RWLFile:
+# Each stop marker declares the unit of its series, in millimeters.
+_RWL_UNITS_MM = {999: 0.01, -9999: 0.001}
+_RWL_MISSING_CODES = {-7, -8, -888, -999, -8888}
+_RWL_DATA_END = 72
+_RWL_YEAR_FIELD = re.compile(r" *-?[0-9]+")
+_RWL_INTEGER = re.compile(r"-?[0-9]+")
+_TUCSON_HEADER_NUMBERS = {" 1 ", " 2 ", " 3 "}
+# Header text has words. A damaged measurement line has single wrong characters.
+_WORD = re.compile(r"[^\W\d_]{2}")
+# Four numbers in columns of 6 characters are widths. Header lines of the ITRDB have two at most.
+_ROW_OF_WIDTHS = re.compile(r"(?: {5}[0-9]| {4}[-0-9][0-9]| {3}[-0-9][0-9]{2}| {2}[-0-9][0-9]{3}| [-0-9][0-9]{4}){4}")
+
+# Limits from 17,324 ITRDB series. The longest real run of absent rings is 19.
+# Widths in the declared unit have medians below 10 mm. The parts of a broken
+# core differ by up to 2.9 times, and parts in two different units by 6 or more.
+_MAX_ABSENT_RINGS = 50
+_MAX_WIDTH_MM = 100.0
+_MAX_MEDIAN_WIDTH_MM = 10.0
+_MAX_SEGMENT_RATIO = 5.0
+
+# One measurement line: (line number, first year, values by column).
+type _RWLRecord = tuple[int, int, list[int | None]]
+
+
+def _split_lines(text: str) -> list[str]:
+    return re.split(r"\r\n|\r|\n", text)
+
+
+def parse_rwl_file(filepath: str | Path, *, strict: bool = True) -> RWLFile:
     """
     Parse a Tucson format .rwl file accurately.
 
@@ -116,72 +159,245 @@ def parse_rwl_file(filepath: str | Path) -> RWLFile:
     measurements (`999`) in 0.001 mm (`-9999`) files are never treated as stop
     markers, and maps each value to its explicit line calendar year so internal
     gaps (e.g. broken cores) produce NaNs instead of shifting subsequent years.
+
+    A line or series that cannot be read without a guess raises
+    ``TucsonFormatError`` with the file and line. With ``strict=False`` only
+    that series is left out. Both modes raise when no series can be read.
+    ``RWLFile.warnings`` lists each series left out and each reading to check.
     """
     filepath = Path(filepath)
-
-    with open(filepath, encoding="utf-8", errors="replace") as f:
-        lines = f.readlines()
-
-    rwl = RWLFile()
+    rwl = parse_rwl_text(decode_text(filepath.read_bytes()), path=filepath, strict=strict)
     rwl.metadata["filename"] = filepath.name
-
-    # Collect raw parsed lines per series first so we know each series' stop marker.
-    raw_lines_by_series: dict[str, list[tuple[int, list[int | None]]]] = {}
-
-    for line in lines:
-        line = line.rstrip("\n\r")
-        if not line or len(line) < 12:
-            continue
-        if line.startswith("#") or "ITRDB" in line.upper():
-            continue
-
-        parsed = _parse_rwl_line(line)
-        if parsed is None:
-            continue
-
-        series_id, year, values, _ = parsed
-        raw_lines_by_series.setdefault(series_id, []).append((year, values))
-
-    for series_id, records in raw_lines_by_series.items():
-        # The stop marker is a property of each series, not of the file: ITRDB
-        # files can mix 0.01 mm (999) and 0.001 mm (-9999) series.
-        series_uses_neg9999 = any(-9999 in vals for _, vals in records)
-        stop_marker = -9999 if series_uses_neg9999 else 999
-
-        year_to_value: dict[int, float] = {}
-        for line_year, vals in records:
-            for offset, v in enumerate(vals):
-                # Blank or unreadable field: the year stays a gap (NaN).
-                if v is None:
-                    continue
-                if v == stop_marker or v == -9999:
-                    break
-                # Standard Tucson missing-value sentinels inside active series
-                if v < 0:
-                    continue
-                year_to_value[line_year + offset] = float(v)
-
-        if not year_to_value:
-            continue
-
-        start_year = min(year_to_value)
-        end_year = max(year_to_value)
-        length = end_year - start_year + 1
-        values_arr = np.full(length, np.nan, dtype=np.float64)
-        for yr, val in year_to_value.items():
-            values_arr[yr - start_year] = val
-
-        rwl.series[series_id] = RingWidthSeries(
-            series_id=series_id,
-            start_year=start_year,
-            end_year=end_year,
-            values=values_arr,
-        )
-
     return rwl
 
 
-def _parse_rwl_line(line: str) -> tuple[str, int, list[int | None], bool] | None:
+def parse_rwl_text(text: str, *, path: Path | None = None, strict: bool = True) -> RWLFile:
+    """Parse the text of a .rwl file. See ``parse_rwl_file``; ``path`` only names the source in errors."""
+    lines = _split_lines(text)
+    rwl = RWLFile()
+
+    # Collect raw parsed lines per series first so we know each series' stop marker.
+    records: dict[str, list[_RWLRecord]] = {}
+    # What blocks a reading: (line number, series ID, reason).
+    problems: list[tuple[int, str, str]] = []
+
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        line_id = line[:8].strip()
+        is_header = line[6:9] in _TUCSON_HEADER_NUMBERS and not _ROW_OF_WIDTHS.search(line)
+        notes: list[str] = []
+        try:
+            parsed = _parse_rwl_line(line, notes)
+            # A complete file ends with a line end or a full column.
+            if parsed and number == len(lines) and _ends_inside_column(line):
+                raise ValueError("the file ends inside a value")
+        except ValueError as exc:
+            if records or not is_header:
+                problems.append((number, line_id, str(exc)))
+            continue
+        if parsed is not None:
+            series_id, year, values, _ = parsed
+            records.setdefault(series_id, []).append((number, year, values))
+            rwl.warnings.extend(f"line {number}: {note}" for note in notes)
+        elif is_header or not records and _WORD.search(line, 8) and not _ROW_OF_WIDTHS.search(line):
+            continue
+        elif any(char.isdigit() for char in (line if records else line[8:])):
+            problems.append((number, line_id, _unreadable_line_reason(line)))
+        elif records:
+            rwl.warnings.append(f"line {number}: ignored the text {line.strip()[:40]!r}")
+
+    problems.extend(_resolve_negative_years(records))
+
+    damaged = {series_id for _, series_id, _ in problems}
+    for series_id, series_records in records.items():
+        if series_id in damaged:
+            continue
+        try:
+            series, notes = _assemble_rwl_series(series_id, series_records, lines)
+        except TucsonFormatError as exc:
+            problems.append((exc.line or series_records[0][0], series_id, exc.reason))
+            continue
+        rwl.warnings.extend(notes)
+        if series is not None:
+            rwl.series[series_id] = series
+
+    problems.sort()
+    for number, series_id, reason in problems:
+        dropped = f"left out series {series_id}: " if series_id in records else ""
+        rwl.warnings.append(f"line {number}: {dropped}{reason}")
+    if problems and (strict or not rwl.series):
+        number, _, reason = problems[0]
+        raise TucsonFormatError(reason, path=path, line=number)
+    if not rwl.series:
+        raise TucsonFormatError("the file has no ring widths", path=path)
+
+    wide = sum(_median_width_mm(series) > _MAX_MEDIAN_WIDTH_MM for series in rwl.series.values())
+    if wide:
+        rwl.warnings.append(
+            f"{wide} of {len(rwl.series)} series have a median width above {_MAX_MEDIAN_WIDTH_MM:g} mm "
+            "in the unit of their stop marker; the file may use another unit"
+        )
+    return rwl
+
+
+def _unreadable_line_reason(line: str) -> str:
+    if "\t" in line:
+        return "the line has tabs, but Tucson columns have a fixed width"
+    return f"{line.rstrip()[:40]!r} is not a complete measurement line"
+
+
+def _ends_inside_column(line: str) -> bool:
+    return len(line) < _RWL_DATA_END and len(line) % 6 != 0 and not line[-1].isspace()
+
+
+def _median_width_mm(series: RingWidthSeries) -> float:
+    grown = series.values[series.values > 0]
+    return float(np.median(grown)) * (series.unit_mm or 0.0) if grown.size else 0.0
+
+
+def _lines_continue(lines: list[_RWLRecord]) -> bool | None:
+    """Whether each line starts where the line before it ends. None when no pair of lines can show it."""
+    links = [
+        year + len(values) == next_year
+        for (_, year, values), (_, next_year, _) in zip(lines, lines[1:])
+        if not _RWL_UNITS_MM.keys() & set(values)
+    ]
+    return all(links) if links else None
+
+
+def _resolve_negative_years(records: dict[str, list[_RWLRecord]]) -> list[tuple[int, str, str]]:
+    """
+    Settle lines such as ``ABCDEFG-1005``: ID ``ABCDEFG-`` in 1005, or ID ``ABCDEFG`` in -1005.
+
+    Years only go up along a series, so two lines that follow each other show
+    which reading is right. Without such a pair the year stays open, and the
+    series is returned as a problem.
+    """
+    problems: list[tuple[int, str, str]] = []
+    for series_id in [key for key in records if len(key) == 8 and key.endswith("-")]:
+        lines = records[series_id]
+        if any(year < 1000 for _, year, _ in lines):
+            continue  # A space separates a shorter year from the ID.
+        short_id = series_id[:7].rstrip()
+        negative = [(number, -year, values) for number, year, values in lines] + records.get(short_id, [])
+        if _lines_continue(negative):
+            del records[series_id]
+            records[short_id] = negative
+        elif _lines_continue(lines) is None:
+            number, year, _ = lines[0]
+            problems.append((number, series_id, f"the year can be {year} or -{year}; use an ID of 6 characters"))
+    return problems
+
+
+def _assemble_rwl_series(
+    series_id: str, records: list[_RWLRecord], lines: list[str]
+) -> tuple[RingWidthSeries | None, list[str]]:
+    """Put the values of one series on their years. Raise when a year or a width is in doubt."""
+    # The stop marker is a property of each series, not of the file: ITRDB
+    # files can mix 0.01 mm (999) and 0.001 mm (-9999) series.
+    stop_marker = -9999 if any(-9999 in values for _, _, values in records) else 999
+    unit_mm = _RWL_UNITS_MM[stop_marker]
+    notes: list[str] = []
+    year_to_value: dict[int, float] = {}
+    line_of_year: dict[int, int] = {}
+    unknown_codes: set[int] = set()
+    segments: list[list[float]] = [[]]
+    next_year: int | None = None
+    stop_year: int | None = None
+
+    for number, line_year, values in records:
+        if next_year is not None and line_year != next_year:
+            raise TucsonFormatError(
+                f"series {series_id} continues in {line_year} instead of {next_year}", line=number
+            )
+        if stop_year is not None:
+            segments.append([])
+            if stop_marker == 999 and stop_year % 10 == 9 and line_year == stop_year + 1:
+                notes.append(
+                    f"line {number}: the 999 of series {series_id} in {stop_year} is read as a stop marker; "
+                    "a ring of 9.99 mm looks the same"
+                )
+        stopped = stop_marker in values
+        count = values.index(stop_marker) if stopped else len(values)
+        if count > 10 or any(value not in (None, stop_marker) for value in values[count:]):
+            raise TucsonFormatError(f"series {series_id} has a value after its stop marker", line=number)
+        if not stopped and values[-1] == 999 and _ends_inside_column(lines[number - 1]):
+            raise TucsonFormatError("the line ends inside the value '999'", line=number)
+
+        for year, value in enumerate(values[:count], line_year):
+            if year in line_of_year:
+                raise TucsonFormatError(
+                    f"series {series_id} has a second value for {year}; line {line_of_year[year]} has the first",
+                    line=number,
+                )
+            line_of_year[year] = number
+            # Blank or unreadable field: the year stays a gap (NaN).
+            if value is None:
+                continue
+            # Standard Tucson missing-value sentinels inside active series
+            if value < 0:
+                if value not in _RWL_MISSING_CODES:
+                    unknown_codes.add(value)
+                continue
+            if value * unit_mm > _MAX_WIDTH_MM:
+                raise TucsonFormatError(
+                    f"series {series_id} has an impossible width of {value * unit_mm:g} mm in {year}", line=number
+                )
+            year_to_value[year] = float(value)
+            segments[-1].append(float(value))
+        next_year = None if stopped else line_year + count
+        stop_year = line_year + count if stopped else None
+
+    first_line, last_line = records[0][0], records[-1][0]
+    if next_year is not None:
+        raise TucsonFormatError(
+            f"series {series_id} has no stop marker (999 or -9999) after {next_year - 1}; the file may be cut",
+            line=last_line,
+        )
+    if unknown_codes:
+        codes = ", ".join(str(code) for code in sorted(unknown_codes))
+        notes.append(f"line {first_line}: series {series_id} uses {codes}, read as missing rings")
+    if not year_to_value:
+        return None, [*notes, f"line {first_line}: series {series_id} has no measured rings"]
+
+    start_year = min(year_to_value)
+    end_year = max(year_to_value)
+    if end_year > date.today().year:
+        raise TucsonFormatError(f"series {series_id} ends in the future, in {end_year}", line=last_line)
+    length = end_year - start_year + 1
+    values_arr = np.full(length, np.nan, dtype=np.float64)
+    for yr, val in year_to_value.items():
+        values_arr[yr - start_year] = val
+
+    bounds = np.concatenate(([-1], np.flatnonzero(values_arr != 0), [length]))
+    absent = np.diff(bounds) - 1
+    if absent.max() > _MAX_ABSENT_RINGS:
+        year = start_year + int(bounds[absent.argmax()]) + 1
+        raise TucsonFormatError(
+            f"series {series_id} has {absent.max()} zero widths in a row from {year}", line=line_of_year[year]
+        )
+
+    medians = [float(np.median(grown)) for part in segments if len(grown := [w for w in part if w > 0]) >= 5]
+    for before, after in zip(medians, medians[1:]):
+        if max(before / after, after / before) > _MAX_SEGMENT_RATIO:
+            notes.append(
+                f"line {first_line}: the median width of series {series_id} changes from {before:g} to {after:g} "
+                "at a break; the parts may use different units"
+            )
+
+    return RingWidthSeries(
+        series_id=series_id,
+        start_year=start_year,
+        end_year=end_year,
+        values=values_arr,
+        unit_mm=unit_mm,
+    ), notes
+
+
+def _parse_rwl_line(
+    line: str, notes: list[str] | None = None
+) -> tuple[str, int, list[int | None], bool] | None:
     """
     Parse a single line of an RWL file.
 
@@ -194,69 +410,96 @@ def _parse_rwl_line(line: str) -> tuple[str, int, list[int | None], bool] | None
     ``year + i``. A blank or non-numeric field followed by later values is
     returned as ``None`` so it leaves a gap instead of shifting later years.
 
+    Raises ValueError when the line has a year and widths that do not fit the
+    columns. ``notes`` collects readings that need a check.
+
     Returns:
         Tuple of (series_id, year, values, is_end_marker) or None if unparseable
     """
-    if len(line) < 12:
+    notes = [] if notes is None else notes
+    data = line[12:_RWL_DATA_END]
+    if not any(char.isdigit() for char in data):
         return None
 
     series_id = line[:8].strip()
-    year_str = line[8:12].strip()
+    year_field = line[8:12]
     # A 5-character negative year ("ABC01  -1005") borrows column 8 from the
     # ID field. Only accepted when a space separates the ID from the sign.
     if line[6:8] == " -" and line[8:12].isdigit():
         series_id = line[:7].strip()
-        year_str = "-" + line[8:12]
+        year_field = "-" + line[8:12]
+    # The year must end in column 12: 1950 one column too far left reads as 950.
+    if not _RWL_YEAR_FIELD.fullmatch(year_field):
+        return None
+    year = int(year_field)
     if not series_id:
-        return None
+        raise ValueError("the line has widths but no series ID")
+    if "\t" in line.rstrip():
+        raise ValueError(_unreadable_line_reason(line))
+    if line[80:].strip():
+        raise ValueError("the line has text after column 80; two lines may be joined")
 
-    try:
-        year = int(year_str)
-    except (ValueError, IndexError):
-        return None
+    # One (column, end, text) per value. A value must lie inside one column.
+    tokens = [(match.start() // 6, match.end(), match.group()) for match in re.finditer(r"\S+", data)]
+    columns = [column for column, _, _ in tokens]
+    texts = [text for _, _, text in tokens]
+    runs_past_end = len(line) > _RWL_DATA_END and not line[71].isspace() and not line[72].isspace()
+    if (
+        runs_past_end
+        or len(set(columns)) < len(columns)
+        or any((end - 1) // 6 != column for column, end, _ in tokens)
+    ):
+        # A typing error can move values out of their columns. Their years are
+        # still certain when each year of the decade has exactly one number.
+        if (
+            runs_past_end
+            or tokens[0][1] != 6
+            or len(texts) != 10 - year % 10
+            or not all(_RWL_INTEGER.fullmatch(text) and int(text) not in _RWL_UNITS_MM for text in texts)
+        ):
+            raise ValueError("the widths do not fit the 6-character columns")
+        notes.append(f"the widths of series {series_id} do not fit the columns; read as {len(texts)} numbers in order")
+        return series_id, year, [int(text) for text in texts], False
 
-    values: list[int | None] = []
-    is_end = False
-
-    for pos in range(12, len(line), 6):
-        val_str = line[pos:pos + 6].strip()
-        val: int | None = None
-        if val_str:
-            try:
-                val = int(val_str)
-            except ValueError:
-                val = None
-        if val == 999 or val == -9999:
-            is_end = True
-        values.append(val)
-
-    while values and values[-1] is None:
-        values.pop()
-
-    if not values:
-        return None
-
-    return series_id, year, values, is_end
+    values: list[int | None] = [None] * (columns[-1] + 1)
+    for column, _, text in tokens:
+        if _RWL_INTEGER.fullmatch(text):
+            values[column] = int(text)
+        elif any(char.isdigit() for char in text):
+            raise ValueError(f"{text!r} is not a whole number")
+    # A stop marker may be out of line. A shorter width may be a longer one that was cut.
+    markers = {str(marker) for marker in _RWL_UNITS_MM}
+    if _ends_inside_column(line) and texts[-1] not in markers:
+        raise ValueError(f"the line ends inside the value {texts[-1]!r}")
+    if gaps := [str(year + column) for column, value in enumerate(values) if value is None]:
+        notes.append(f"series {series_id} has no width for {', '.join(gaps)}")
+    if any(end % 6 and text not in markers for _, end, text in tokens):
+        notes.append(f"some widths of series {series_id} are not aligned to the right of their columns")
+    # Some programs write the stop marker of a full decade in an 11th column.
+    if line[_RWL_DATA_END:_RWL_DATA_END + 6].strip() in markers:
+        values += [None] * (10 - len(values)) + [int(line[_RWL_DATA_END:_RWL_DATA_END + 6])]
+    return series_id, year, values, any(value in _RWL_UNITS_MM for value in values)
 
 
 # CRN integers are written right-justified in their fixed-width fields.
 _CRN_INT_FIELD = re.compile(r" *-?\d+")
+_CRN_DEPTH_FIELD = re.compile(r" *\d+| +")
 _CRN_MISSING_VALUES = {9990, -999}
 
 # One CRN slot: (index value, sample depth), or None for padding/missing.
 type _CRNSlot = tuple[int, int] | None
 
 
-def _parse_crn_data_line(line: str, id_width: int) -> tuple[str, int, list[_CRNSlot], bool] | None:
+def _parse_crn_data_line(line: str, id_width: int) -> tuple[str, int, list[_CRNSlot], str] | None:
     """
     Split a CRN line under a fixed-column layout (``id_width`` is 6 or 8).
 
-    Returns ``(line_id, year, slots, clean)`` or None when the line is not a
+    Returns ``(line_id, year, slots, problem)`` or None when the line is not a
     data line under this layout (header, statistics trailer, comment, text).
     ``slots[i]`` is the i-th 7-char value/depth pair, None when it is padding
-    or missing. ``clean`` is True when every pair is a right-justified integer
-    pair and the line ends on a pair boundary, which is how a line read under
-    the correct layout looks.
+    or missing. ``problem`` is empty when every pair is blank or has
+    right-justified integers and the line ends on a pair boundary or with a
+    label such as "STD". A line read under the correct layout looks like that.
     """
     data_start = id_width + 4
     if line.startswith("#") or len(line) < data_start + 7:
@@ -273,34 +516,49 @@ def _parse_crn_data_line(line: str, id_width: int) -> tuple[str, int, list[_CRNS
         return None
 
     # Standard CRN has up to 10 value/depth pairs per line (7 chars each).
-    body = line[data_start:data_start + 70]
-    clean = len(line.rstrip()) <= data_start + 70 and len(body.rstrip()) % 7 == 0
+    body = line[data_start:data_start + 70].rstrip()
+    body += " " * (-len(body) % 7)
+    problem = "the line has more than ten values" if line[data_start + 70:data_start + 71].isdigit() else ""
     slots: list[_CRNSlot] = []
     numeric_pairs = 0
-    for pos in range(0, len(body) - 6, 7):
-        val_field = body[pos:pos + 4]
-        depth_field = body[pos + 4:pos + 7]
-        if not _CRN_INT_FIELD.fullmatch(val_field) or (
-            depth_field.strip() and not _CRN_INT_FIELD.fullmatch(depth_field)
-        ):
-            clean = False
+    has_depths = lacks_depth = False
+    for pos in range(0, len(body), 7):
+        pair = body[pos:pos + 7]
+        if not pair.strip():
+            slots.append(None)
+            continue
+        if not _CRN_INT_FIELD.fullmatch(pair[:4]) or not _CRN_DEPTH_FIELD.fullmatch(pair[4:]):
+            problem = problem or f"{pair.rstrip()!r} is not a value with its number of samples"
         try:
-            val = int(val_field.strip())
-            depth = int(depth_field.strip()) if depth_field.strip() else 1
+            val = int(pair[:4])
+            depth = 1 if pair[4:] == "   " else int(pair[4:])
         except ValueError:
-            # Blank or unreadable pair: keep the slot so later years do not shift.
+            # Unreadable pair: keep the slot so later years do not shift.
             slots.append(None)
             continue
         numeric_pairs += 1
+        has_depths |= pair[4:] != "   "
         if val in _CRN_MISSING_VALUES or depth <= 0:
             slots.append(None)
         else:
             slots.append((val, depth))
+            lacks_depth |= pair[4:] == "   "
 
     if not numeric_pairs:
         return None
+    if has_depths and lacks_depth:
+        problem = problem or "a value has no number of samples"
 
-    return line_id, int(year_field), slots, clean
+    return line_id, int(year_field), slots, problem
+
+
+def _has_crn_data(line: str, id_width: int) -> bool:
+    """Tell if a line is meant to have values. This is also true if it is too damaged to be split."""
+    if line.startswith("#") or line[6:9] in {" 1 ", " 2 ", " 3 "}:
+        return False
+    body = line[id_width:]
+    # Header lines have names. The line after the data has decimal numbers.
+    return sum(map(str.isdigit, body)) >= 10 and sum(map(str.isalpha, body)) < 3 and body.count(".") < 2
 
 
 def _score_crn_layout(lines: list[str], id_width: int) -> tuple[int, int, int] | None:
@@ -322,7 +580,7 @@ def _score_crn_layout(lines: list[str], id_width: int) -> tuple[int, int, int] |
         for prev, nxt in zip(parsed, parsed[1:])
         if nxt[1] == prev[1] - prev[1] % 10 + 10
     )
-    clean_lines = sum(1 for p in parsed if p[3])
+    clean_lines = sum(1 for p in parsed if not p[3])
     return decade_steps, clean_lines, len(parsed)
 
 
@@ -372,33 +630,38 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
     Supports standard ITRDB 6-char site-ID format (cols 1-6 ID, 7-10 year,
     11-80 ten 7-char value/depth pairs) as well as 8-char site-ID variants.
     Preserves exact calendar years across leading/internal `9990` missing codes.
+
+    Returns None if the file has no chronology data. Raises TucsonFormatError if
+    a data line is damaged or does not continue the line before it, for example
+    because the file has several chronologies.
     """
     filepath = Path(filepath)
 
-    with open(filepath, encoding="utf-8", errors="replace") as f:
-        lines = [line.rstrip("\n\r") for line in f.readlines()]
+    lines = _split_lines(decode_text(filepath.read_bytes()))
 
     metadata = _parse_crn_header(lines)
 
     year_to_val: dict[int, float] = {}
     year_to_depth: dict[int, int] = {}
     data_line_id: str | None = None
+    next_year: int | None = None
+    next_line = ""  # The ID and the year that the next data line must have
 
     layout = _detect_crn_layout(lines)
     if layout is None:
         return None
     id_width, _ = layout
 
-    for line in lines:
+    for number, line in enumerate(lines, 1):
         parsed = _parse_crn_data_line(line, id_width)
         if parsed is None:
+            # The rest of a file that was cut can be shorter than the ID and the year.
+            cut = next_line and line.strip() and (line.startswith(next_line) or next_line.startswith(line))
+            if cut or _has_crn_data(line, id_width):
+                raise TucsonFormatError("cannot read this line of values", path=filepath, line=number)
             continue
 
-        line_id, line_year, slots, _ = parsed
-        if data_line_id is None:
-            data_line_id = line_id
-        elif line_id != data_line_id:
-            continue
+        line_id, line_year, slots, problem = parsed
 
         # Slot 0 normally holds the year in the year field. A first line that
         # starts mid-decade comes in two forms:
@@ -410,6 +673,19 @@ def parse_crn_file(filepath: str | Path) -> Chronology | None:
         offset = line_year % 10
         if offset and all(cell is None for cell in slots[:offset]):
             line_year -= offset
+
+        if not problem and data_line_id is not None:
+            if line_id != data_line_id:
+                problem = f"the ID changes from {data_line_id!r} to {line_id!r}"
+            elif line_year != next_year:
+                problem = f"the values start in {line_year}, but the line before ends in {next_year - 1}"
+            if problem:
+                problem += ". A file must have one chronology without missing lines"
+        if problem:
+            raise TucsonFormatError(problem, path=filepath, line=number)
+        data_line_id = line_id
+        next_year = line_year + (len(slots) if line_year % 10 else 10)
+        next_line = f"{line_id:<{id_width}}{next_year:>4}"
 
         for slot, cell in enumerate(slots):
             if cell is None:

@@ -22,7 +22,7 @@ uv build --no-build-isolation --python .venv/bin/python
 
 ## Larger local experiments
 
-These studies require the original 165 raw RWL files under `data/reference`. The current index should report 151 active masters, 14 excluded alternate channels and no parse failures. See the [paired validation](validation/external-v2/README.md) for the current counts and external replay commands. A new download can yield different inputs. Record the index fingerprint and retain all reports for the release. Keep calibration sites separate from new evaluation sites.
+These studies require the original 165 raw RWL files under `data/reference`. The current index should report 149 active masters, 16 excluded files (14 alternate channels and two with wrong content) and no parse failures. See the [paired validation](validation/external-v2/README.md) for the current counts and external replay commands. A new download can yield different inputs. Record the index fingerprint and retain all reports for the release. Keep calibration sites separate from new evaluation sites.
 
 ```sh
 reports=$(mktemp -d)

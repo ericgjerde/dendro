@@ -56,4 +56,4 @@ for f in predictions.csv replicates.csv results.json; do
 done
 ```
 
-The [v1 snapshot](../../../data/external_validation/reference-v1.json) is frozen. The [v2 lock](../../../data/external_validation/corrections-v2.json) pins the [corrected reference bank](../../../data/reference/.dendro-reference-manifest.json) and a second sample digest after code translation. Both variants verify the original selection first. The [release commands](../../release-checklist.md#larger-local-experiments) reproduce the internal studies with the 165 original raw files.
+Each study loads its own frozen catalog, [v1](../../../data/external_validation/reference-v1.json) or [v2](../../../data/external_validation/reference-v2.json). Changes to the live [reference manifest](../../../data/reference/.dendro-reference-manifest.json) do not reach a replay. The [v2 lock](../../../data/external_validation/corrections-v2.json) pins the v2 catalog and a second sample digest after code translation. Both variants verify the original selection first. The [release commands](../../release-checklist.md#larger-local-experiments) reproduce the internal studies with the 165 original raw files.

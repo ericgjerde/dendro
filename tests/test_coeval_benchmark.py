@@ -62,6 +62,7 @@ def _write_rwl(
             lines.append(
                 f"{series_id:<8}{first_year + offset:>4}" + "".join(f"{value:>6}" for value in values)
             )
+        lines.append(f"{series_id:<8}{first_year + 150:>4}{-9999:>6}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sidecar = path.with_name(f"{path.stem}-rwl-noaa.txt")
     sidecar.write_text(

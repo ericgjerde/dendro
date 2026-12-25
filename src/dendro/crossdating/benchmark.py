@@ -738,10 +738,8 @@ def discover_benchmark_cases(
         rwl_path = Path(metadata.filepath)
         if not rwl_path.is_file():
             continue
-        try:
-            rwl = parse_rwl_file(rwl_path)
-        except Exception:
-            continue
+        # The index leaves out damaged series in the same way and names them.
+        rwl = parse_rwl_file(rwl_path, strict=False)
 
         eligible: list[BenchmarkCase] = []
         for series_id, series in sorted(rwl.series.items()):
@@ -929,7 +927,7 @@ def run_benchmark_case(
 
     rwl = rwl_cache.get(case.test_file)
     if rwl is None:
-        rwl = parse_rwl_file(case.test_file)
+        rwl = parse_rwl_file(case.test_file, strict=False)
         rwl_cache[case.test_file] = rwl
     series = rwl.series[case.series_id]
 

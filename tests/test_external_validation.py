@@ -212,7 +212,24 @@ def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
     current = study.load_reference(catalog, corrected=True)
     migrated = study.ChronologyIndex()
     migrated.load_manifest(study.ORIGINAL_SNAPSHOT)
-    assert migrated.fingerprint == current.fingerprint != original.fingerprint
+    # Migration also gives five entries the site name of the other collections from the same place or trees.
+    corrected = {
+        "ME050": ("me050", "Ironbound Island"),
+        "NY025": ("Mohonk Lake 1996 Update", "Mohonk Lake"),
+        "MA020": ("Tekoa Mountain Wildlife Management Area", "Tekoa Mountain"),
+        "ME034": ("Acadia National Park Stand 6", "Acadia National Park Regional"),
+        "ME035": ("Acadia National Park Stand 8", "Acadia National Park Regional"),
+    }
+    for entry in current.entries:
+        if entry.site_id in corrected:
+            frozen, name = corrected[entry.site_id]
+            assert entry.site_name == frozen
+            entry.site_name = name
+    # It also leaves out two files with wrong content, which the frozen study still has.
+    errors = {"me/me015.rwl": "density, labelled as ring width", "me/me041.rwl": "its years are one too late"}
+    assert migrated.excluded_channels == current.excluded_channels | errors
+    assert migrated.entries == [e for e in current.entries if e.site_id not in ("ME015", "ME041")]
+    assert current.fingerprint != original.fingerprint
     assert not current.skipped_files
     with (study.ROOT / "docs/resources/reference-sources.csv").open() as stream:
         audit = {row["reference"]: row for row in csv.DictReader(stream)}
@@ -229,8 +246,23 @@ def test_corrected_snapshot_agrees_with_audit_and_offline_migration():
     assert [e.site_id for e in current.search(species=["ACSA"])] == ["NY052"]
     assert {e.site_id for e in current.search(species=["ACSH"])} == {"NY048", "VT003", "VT004"}
     old = json.loads(study.ORIGINAL_SNAPSHOT.read_bytes())
-    new = json.loads(study.SNAPSHOT.read_bytes())
+    new = json.loads(study.CORRECTED_SNAPSHOT.read_bytes())
     assert new["source_fingerprints"] == old["source_fingerprints"]
+
+
+@pytest.mark.parametrize("corrected, entries", [(False, 165), (True, 151)])
+def test_replays_use_frozen_catalogs_and_ignore_the_live_manifest(corrected, entries, monkeypatch, tmp_path):
+    from dendro.reference import chronology_index
+
+    # A new manifest format and a missing live bank must not reach either study.
+    monkeypatch.setattr(chronology_index, "MANIFEST_FORMAT_VERSION", 99)
+    monkeypatch.setattr(study, "REFERENCE_DIR", tmp_path / "absent")
+    catalog = json.loads((study.STUDY / "collections.json").read_bytes())
+    lock = json.loads((study.STUDY / "corrections-v2.json").read_bytes()) if corrected else catalog
+    index = study.load_reference(catalog, corrected=corrected)
+    assert len(index) == entries
+    assert index.fingerprint == lock["reference_fingerprint"]
+    assert index.data_dir is None
 
 
 def test_corrected_study_is_paired_and_predictions_reproduce_report():

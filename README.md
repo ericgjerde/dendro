@@ -8,7 +8,7 @@ Read the [external test on 1,634 new samples](docs/external-validation.md), [int
 
 ## Start with the offline example
 
-Use CPython 3.15 on macOS or Linux and [uv](https://docs.astral.sh/uv/). Run from the repository root. The tracked snapshot contains 151 precomputed whole-ring Northeast masters. The original 165-file snapshot remains available for historical replay. A fresh clone can run this example without downloading any tree-ring data.
+Use CPython 3.15 on macOS or Linux and [uv](https://docs.astral.sh/uv/). Run from the repository root. The tracked snapshot contains 149 precomputed whole-ring Northeast masters. The original 165-file snapshot remains available for historical replay. A fresh clone can run this example without downloading any tree-ring data.
 
 ```sh
 uv sync --locked --extra dev
@@ -93,6 +93,14 @@ dendro info --reference data/samples/reference --json
 dendro parse data/samples/reference/nh/nh001.rwl
 ```
 
-Downloads report new, cached, failed and unparseable files. Changes to reference bytes and NOAA sidecars invalidate the snapshot. The [CRN validation corpus](docs/crn-validation.md) is separate from production. Its Tennessee chestnut records validate parsing and metadata. Northeastern chestnut dating still needs local evidence.
+The default is the seven Northeast states. `--states` takes the code of any US state, and `canada` for all Canadian sites. To download the sites around a place, give its latitude and longitude. NOAA's [study search](https://www.ncei.noaa.gov/access/paleo-search/api) then finds them, so this sends the position to NOAA.
+
+```sh
+dendro download --near 43.2 -71.5 --radius 150 --species TSCA,PIST --output data/samples/nearby
+```
+
+A lost connection or a busy server gets three new attempts. A file is saved only if it is complete: it must have the size in NOAA's listing, and an error page is refused. If a file fails, run the same command again to get the missing files. Files already on disk do not change without `--overwrite`. The command names those that differ from NOAA's current files.
+
+The [reference layer page](docs/reference-layer.md) explains how files are read and checked, which references are independent, and which problems NOAA's files have. Downloads report new, cached, failed and unparseable files. Changes to reference bytes and NOAA sidecars invalidate the snapshot. The [CRN validation corpus](docs/crn-validation.md) is separate from production. Its Tennessee chestnut records validate parsing and metadata. Northeastern chestnut dating still needs local evidence.
 
 Use [local scan validation](docs/local-scan-validation.md) to register known-date cases, record reference exclusions and run `dendro validate-suite`. Scan replay checks saved human-reviewed boundaries. Testing automatic boundary selection requires independent annotations. The [release checklist](docs/release-checklist.md) lists commands for tests, locked builds, holdouts and full-corpus experiments.
