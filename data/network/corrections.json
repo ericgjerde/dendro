@@ -1,0 +1,1527 @@
+{
+ "format": "dendro-network-corrections-1",
+ "shifts": [
+  {
+   "site": "ME041",
+   "years": -1,
+   "reason": "19 of 21 independent cedar sites match best one year earlier."
+  },
+  {
+   "site": "OH015",
+   "years": -1,
+   "reason": "The site matches the network one year earlier."
+  },
+  {
+   "site": "VA024",
+   "years": -2,
+   "reason": "The site matches the network two years earlier."
+  },
+  {
+   "site": "IN017",
+   "years": 1,
+   "reason": "The site matches the network one year later."
+  },
+  {
+   "site": "MA012",
+   "series": "phd6a",
+   "years": 74,
+   "reason": "The series matches its own site and the network 74 years later."
+  },
+  {
+   "site": "MA012",
+   "series": "phd6b",
+   "years": 74,
+   "reason": "The series matches its own site and the network 74 years later."
+  },
+  {
+   "site": "MA012",
+   "series": "phd7",
+   "years": 74,
+   "reason": "The series matches its own site and the network 74 years later."
+  }
+ ],
+ "cuts": [
+  {
+   "site": "MI004",
+   "before": 1745,
+   "reason": "Before about 1740 the four oldest trees match the network one year earlier than stated."
+  },
+  {
+   "site": "NH006",
+   "before": 1666,
+   "reason": "Before about 1665 all trees match the network three years earlier than stated."
+  }
+ ],
+ "excluded_series": [
+  {
+   "site": "CAN690",
+   "series": "mie25n",
+   "reason": "no support at its date",
+   "shift": -425,
+   "probability": 0.0944,
+   "best": 3.9,
+   "stated": -0.7
+  },
+  {
+   "site": "CANA269",
+   "series": "ATR2",
+   "reason": "no support at its date",
+   "shift": -73,
+   "probability": 0.4892,
+   "best": 5.4,
+   "stated": -0.4
+  },
+  {
+   "site": "CANA269",
+   "series": "MAGJ3",
+   "reason": "no support at its date",
+   "shift": -70,
+   "probability": 0.2345,
+   "best": 4.5,
+   "stated": 0.7
+  },
+  {
+   "site": "CANA269",
+   "series": "Mdrso2",
+   "reason": "fits another date",
+   "shift": -1,
+   "probability": 0.9997,
+   "best": 14.1,
+   "stated": -8.0
+  },
+  {
+   "site": "IL019",
+   "series": "GCW02B",
+   "reason": "no support at its date",
+   "shift": -358,
+   "probability": 0.0885,
+   "best": 3.6,
+   "stated": -7.0
+  },
+  {
+   "site": "IL032",
+   "series": "NSS06B",
+   "reason": "no support at its date",
+   "shift": -218,
+   "probability": 0.1006,
+   "best": 4.3,
+   "stated": 0.6
+  },
+  {
+   "site": "IN031",
+   "series": "DWV12A",
+   "reason": "fits another date",
+   "shift": -149,
+   "probability": 0.9999,
+   "best": 15.8,
+   "stated": 1.1
+  },
+  {
+   "site": "IN031",
+   "series": "DWV12B",
+   "reason": "fits another date",
+   "shift": -149,
+   "probability": 0.9998,
+   "best": 15.2,
+   "stated": -0.9
+  },
+  {
+   "site": "IN034",
+   "series": "HES01A",
+   "reason": "no support at its date",
+   "shift": -320,
+   "probability": 0.0389,
+   "best": 3.3,
+   "stated": -0.5
+  },
+  {
+   "site": "IN034",
+   "series": "HES07A",
+   "reason": "no support at its date",
+   "shift": -268,
+   "probability": 0.0347,
+   "best": 3.1,
+   "stated": -0.3
+  },
+  {
+   "site": "IN042",
+   "series": "206n",
+   "reason": "no support at its date",
+   "shift": -200,
+   "probability": 0.0362,
+   "best": 3.0,
+   "stated": 0.5
+  },
+  {
+   "site": "KY002",
+   "series": "820422",
+   "reason": "fits another date",
+   "shift": 1,
+   "probability": 1.0,
+   "best": 31.6,
+   "stated": -1.5
+  },
+  {
+   "site": "MA001",
+   "series": "293122",
+   "reason": "no support at its date",
+   "shift": -3,
+   "probability": 0.9822,
+   "best": 10.2,
+   "stated": -3.9
+  },
+  {
+   "site": "MA008",
+   "series": "fhd15",
+   "reason": "no support at its date",
+   "shift": 108,
+   "probability": 0.2219,
+   "best": 5.0,
+   "stated": -1.6
+  },
+  {
+   "site": "MA021",
+   "series": "hf613b",
+   "reason": "no support at its date",
+   "shift": -123,
+   "probability": 0.218,
+   "best": 5.4,
+   "stated": 0.3
+  },
+  {
+   "site": "MA023",
+   "series": "ACU49A",
+   "reason": "fits another date",
+   "shift": -1,
+   "probability": 0.9993,
+   "best": 13.5,
+   "stated": 1.2
+  },
+  {
+   "site": "MA023",
+   "series": "ACU51B",
+   "reason": "no support at its date",
+   "shift": -92,
+   "probability": 0.1462,
+   "best": 4.7,
+   "stated": 0.4
+  },
+  {
+   "site": "MA028",
+   "series": "MBL03A",
+   "reason": "fits another date",
+   "shift": -38,
+   "probability": 1.0,
+   "best": 42.3,
+   "stated": 2.8
+  },
+  {
+   "site": "MA028",
+   "series": "MBL06A",
+   "reason": "fits another date",
+   "shift": -85,
+   "probability": 1.0,
+   "best": 21.1,
+   "stated": 0.9
+  },
+  {
+   "site": "MA029",
+   "series": "MBL31B",
+   "reason": "no support at its date",
+   "shift": -181,
+   "probability": 0.029,
+   "best": 2.8,
+   "stated": 0.6
+  },
+  {
+   "site": "MA029",
+   "series": "MBL33A",
+   "reason": "no support at its date",
+   "shift": -7,
+   "probability": 0.0581,
+   "best": 3.7,
+   "stated": -2.7
+  },
+  {
+   "site": "MA029",
+   "series": "MBL33B",
+   "reason": "no support at its date",
+   "shift": -221,
+   "probability": 0.0279,
+   "best": 2.8,
+   "stated": 0.3
+  },
+  {
+   "site": "MA029",
+   "series": "MBL42A",
+   "reason": "fits another date",
+   "shift": -55,
+   "probability": 1.0,
+   "best": 27.8,
+   "stated": 2.4
+  },
+  {
+   "site": "MD008",
+   "series": "2  61",
+   "reason": "fits another date",
+   "shift": -1,
+   "probability": 1.0,
+   "best": 19.7,
+   "stated": -4.1
+  },
+  {
+   "site": "MD008",
+   "series": "2 152",
+   "reason": "no support at its date",
+   "shift": -6,
+   "probability": 0.9644,
+   "best": 9.7,
+   "stated": -5.6
+  },
+  {
+   "site": "ME",
+   "series": "150205",
+   "reason": "no support at its date",
+   "shift": -256,
+   "probability": 0.5541,
+   "best": 7.1,
+   "stated": -1.5
+  },
+  {
+   "site": "ME",
+   "series": "150903",
+   "reason": "no support at its date",
+   "shift": -1,
+   "probability": 0.9683,
+   "best": 9.9,
+   "stated": -5.4
+  },
+  {
+   "site": "ME",
+   "series": "150905",
+   "reason": "no support at its date",
+   "shift": -2,
+   "probability": 0.95,
+   "best": 9.3,
+   "stated": -3.3
+  },
+  {
+   "site": "ME005",
+   "series": "855031",
+   "reason": "no support at its date",
+   "shift": -338,
+   "probability": 0.0479,
+   "best": 2.9,
+   "stated": -6.9
+  },
+  {
+   "site": "ME005",
+   "series": "855032",
+   "reason": "no support at its date",
+   "shift": -305,
+   "probability": 0.0482,
+   "best": 2.7,
+   "stated": -9.3
+  },
+  {
+   "site": "ME028",
+   "series": "13-20C",
+   "reason": "no support at its date",
+   "shift": -82,
+   "probability": 0.318,
+   "best": 5.6,
+   "stated": -1.1
+  },
+  {
+   "site": "ME038",
+   "series": "AD30-124",
+   "reason": "no support at its date",
+   "shift": -259,
+   "probability": 0.0881,
+   "best": 3.8,
+   "stated": -1.0
+  },
+  {
+   "site": "ME038",
+   "series": "E3-6",
+   "reason": "no support at its date",
+   "shift": 1,
+   "probability": 0.1292,
+   "best": 4.4,
+   "stated": 0.4
+  },
+  {
+   "site": "ME038",
+   "series": "F30-19",
+   "reason": "no support at its date",
+   "shift": -313,
+   "probability": 0.3913,
+   "best": 7.4,
+   "stated": -2.6
+  },
+  {
+   "site": "ME038",
+   "series": "J11-15",
+   "reason": "no support at its date",
+   "shift": -62,
+   "probability": 0.3441,
+   "best": 5.5,
+   "stated": -0.8
+  },
+  {
+   "site": "ME038",
+   "series": "J11-20",
+   "reason": "no support at its date",
+   "shift": -54,
+   "probability": 0.3355,
+   "best": 5.9,
+   "stated": -2.6
+  },
+  {
+   "site": "ME038",
+   "series": "P43-61",
+   "reason": "no support at its date",
+   "shift": -302,
+   "probability": 0.0897,
+   "best": 3.8,
+   "stated": 0.1
+  },
+  {
+   "site": "ME038",
+   "series": "V35-16",
+   "reason": "no support at its date",
+   "shift": -466,
+   "probability": 0.1374,
+   "best": 4.2,
+   "stated": 0.2
+  },
+  {
+   "site": "MI015",
+   "series": "14-4",
+   "reason": "no support at its date",
+   "shift": -430,
+   "probability": 0.1142,
+   "best": 4.5,
+   "stated": 0.8
+  },
+  {
+   "site": "MI024",
+   "series": "HMC2045N",
+   "reason": "no support at its date",
+   "shift": -320,
+   "probability": 0.124,
+   "best": 4.2,
+   "stated": 0.5
+  },
+  {
+   "site": "MI024",
+   "series": "HMC4037E",
+   "reason": "no support at its date",
+   "shift": -67,
+   "probability": 0.048,
+   "best": 3.0,
+   "stated": -1.1
+  },
+  {
+   "site": "MI029",
+   "series": "OXB008",
+   "reason": "no support at its date",
+   "shift": 85,
+   "probability": 0.3281,
+   "best": 5.2,
+   "stated": -0.7
+  },
+  {
+   "site": "MI036",
+   "series": "HMCYB07C",
+   "reason": "fits another date",
+   "shift": -40,
+   "probability": 0.9999,
+   "best": 15.4,
+   "stated": 1.5
+  },
+  {
+   "site": "NH006",
+   "series": "MPM215A",
+   "reason": "no support at its date",
+   "shift": -198,
+   "probability": 0.2022,
+   "best": 4.7,
+   "stated": -0.5
+  },
+  {
+   "site": "NH006",
+   "series": "MPM70A",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "MPM70B",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "MPM70C",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "MPM71A",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "MPM71B",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "MPM71C",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "SPM07A",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "SPM07B",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "SPM07C",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NH006",
+   "series": "SPM08B",
+   "reason": "The early group of this site is three years off in relation to its later part."
+  },
+  {
+   "site": "NY041",
+   "series": "BEHNY07",
+   "reason": "fits another date",
+   "shift": -95,
+   "probability": 0.9998,
+   "best": 15.5,
+   "stated": 6.6
+  },
+  {
+   "site": "NY041",
+   "series": "LF03",
+   "reason": "no support at its date",
+   "shift": 66,
+   "probability": 0.211,
+   "best": 4.7,
+   "stated": -1.7
+  },
+  {
+   "site": "NY047",
+   "series": "PLM19A",
+   "reason": "no support at its date",
+   "shift": -39,
+   "probability": 0.0974,
+   "best": 3.9,
+   "stated": -3.3
+  },
+  {
+   "site": "NY047",
+   "series": "PLM19B",
+   "reason": "no support at its date",
+   "shift": -526,
+   "probability": 0.1306,
+   "best": 4.1,
+   "stated": -7.1
+  },
+  {
+   "site": "NY052",
+   "series": "NGR24b",
+   "reason": "no support at its date",
+   "shift": -53,
+   "probability": 0.2951,
+   "best": 5.6,
+   "stated": 0.7
+  },
+  {
+   "site": "VA001",
+   "series": "3 161",
+   "reason": "no support at its date",
+   "shift": 1,
+   "probability": 0.912,
+   "best": 8.8,
+   "stated": -0.7
+  },
+  {
+   "site": "VA001",
+   "series": "3 172",
+   "reason": "fits another date",
+   "shift": 1,
+   "probability": 1.0,
+   "best": 22.1,
+   "stated": -3.7
+  },
+  {
+   "site": "VA001",
+   "series": "3 191",
+   "reason": "no support at its date",
+   "shift": -104,
+   "probability": 0.0513,
+   "best": 3.4,
+   "stated": -1.2
+  },
+  {
+   "site": "VA001",
+   "series": "3 251",
+   "reason": "no support at its date",
+   "shift": -170,
+   "probability": 0.0902,
+   "best": 3.9,
+   "stated": -1.2
+  },
+  {
+   "site": "VA007",
+   "series": "010381",
+   "reason": "fits another date",
+   "shift": -2,
+   "probability": 0.998,
+   "best": 12.2,
+   "stated": 4.7
+  },
+  {
+   "site": "VA007",
+   "series": "010382",
+   "reason": "fits another date",
+   "shift": -1,
+   "probability": 0.991,
+   "best": 10.4,
+   "stated": -3.7
+  },
+  {
+   "site": "VA024",
+   "series": "16A",
+   "reason": "no support at its date",
+   "shift": -293,
+   "probability": 0.4369,
+   "best": 6.1,
+   "stated": -0.9
+  },
+  {
+   "site": "VA024",
+   "series": "21A",
+   "reason": "no support at its date",
+   "shift": -355,
+   "probability": 0.0952,
+   "best": 4.1,
+   "stated": 0.0
+  },
+  {
+   "site": "VA024",
+   "series": "63A",
+   "reason": "no support at its date",
+   "shift": -504,
+   "probability": 0.2309,
+   "best": 4.9,
+   "stated": -1.2
+  },
+  {
+   "site": "VA024",
+   "series": "64C",
+   "reason": "no support at its date",
+   "shift": -532,
+   "probability": 0.0779,
+   "best": 3.5,
+   "stated": -3.5
+  },
+  {
+   "site": "VA031",
+   "series": "zlbe05b",
+   "reason": "no support at its date",
+   "shift": -577,
+   "probability": 0.134,
+   "best": 4.4,
+   "stated": -2.9
+  },
+  {
+   "site": "VA032",
+   "series": "fhtc23a",
+   "reason": "no support at its date",
+   "shift": -616,
+   "probability": 0.0317,
+   "best": 2.7,
+   "stated": 0.9
+  },
+  {
+   "site": "VA032",
+   "series": "fhtc23b",
+   "reason": "no support at its date",
+   "shift": -93,
+   "probability": 0.2892,
+   "best": 6.0,
+   "stated": -1.1
+  },
+  {
+   "site": "VA033",
+   "series": "gpqa08",
+   "reason": "no support at its date",
+   "shift": -236,
+   "probability": 0.2714,
+   "best": 5.6,
+   "stated": -6.0
+  },
+  {
+   "site": "VA033",
+   "series": "gpqa17",
+   "reason": "no support at its date",
+   "shift": 1,
+   "probability": 0.8575,
+   "best": 8.3,
+   "stated": -5.6
+  },
+  {
+   "site": "VA035",
+   "series": "crwo01",
+   "reason": "no support at its date",
+   "shift": -139,
+   "probability": 0.2857,
+   "best": 5.6,
+   "stated": 0.8
+  },
+  {
+   "site": "VA038",
+   "series": "ET32B",
+   "reason": "no support at its date",
+   "shift": -329,
+   "probability": 0.0587,
+   "best": 3.6,
+   "stated": -0.1
+  },
+  {
+   "site": "VA044",
+   "series": "NZPLOC19",
+   "reason": "no support at its date",
+   "shift": -198,
+   "probability": 0.0797,
+   "best": 4.1,
+   "stated": 0.3
+  },
+  {
+   "site": "VA20",
+   "series": "4000",
+   "reason": "fits another date",
+   "shift": -5,
+   "probability": 1.0,
+   "best": 20.7,
+   "stated": -1.0
+  },
+  {
+   "site": "VA20",
+   "series": "4001",
+   "reason": "fits another date",
+   "shift": -5,
+   "probability": 1.0,
+   "best": 18.7,
+   "stated": -1.0
+  },
+  {
+   "site": "VA20",
+   "series": "4002",
+   "reason": "fits another date",
+   "shift": -4,
+   "probability": 1.0,
+   "best": 19.1,
+   "stated": 1.0
+  },
+  {
+   "site": "VA20",
+   "series": "4023",
+   "reason": "fits another date",
+   "shift": -2,
+   "probability": 0.9994,
+   "best": 19.0,
+   "stated": 11.7
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S06C",
+   "reason": "no support at its date",
+   "shift": -393,
+   "probability": 0.0983,
+   "best": 4.1,
+   "stated": 0.2
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S16C",
+   "reason": "no support at its date",
+   "shift": -131,
+   "probability": 0.134,
+   "best": 4.6,
+   "stated": -2.6
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S45C",
+   "reason": "no support at its date",
+   "shift": -459,
+   "probability": 0.1123,
+   "best": 4.3,
+   "stated": -0.1
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S46A",
+   "reason": "no support at its date",
+   "shift": -231,
+   "probability": 0.1015,
+   "best": 4.0,
+   "stated": 0.7
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S47C",
+   "reason": "no support at its date",
+   "shift": -459,
+   "probability": 0.0988,
+   "best": 4.0,
+   "stated": 0.8
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S50B",
+   "reason": "no support at its date",
+   "shift": -436,
+   "probability": 0.0581,
+   "best": 3.3,
+   "stated": -1.8
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S50C",
+   "reason": "no support at its date",
+   "shift": -184,
+   "probability": 0.0763,
+   "best": 4.0,
+   "stated": 0.7
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S55B",
+   "reason": "no support at its date",
+   "shift": -428,
+   "probability": 0.0647,
+   "best": 3.5,
+   "stated": -0.5
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S55C",
+   "reason": "no support at its date",
+   "shift": -428,
+   "probability": 0.0379,
+   "best": 3.0,
+   "stated": -0.2
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S56B",
+   "reason": "no support at its date",
+   "shift": -215,
+   "probability": 0.1089,
+   "best": 4.2,
+   "stated": 1.0
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S56C",
+   "reason": "no support at its date",
+   "shift": 1,
+   "probability": 0.1221,
+   "best": 4.4,
+   "stated": -0.4
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S57A",
+   "reason": "no support at its date",
+   "shift": -91,
+   "probability": 0.1768,
+   "best": 5.0,
+   "stated": 0.2
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S57B",
+   "reason": "no support at its date",
+   "shift": -136,
+   "probability": 0.0612,
+   "best": 3.6,
+   "stated": -0.6
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S57C",
+   "reason": "no support at its date",
+   "shift": -295,
+   "probability": 0.183,
+   "best": 5.0,
+   "stated": -5.2
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S58A",
+   "reason": "no support at its date",
+   "shift": -136,
+   "probability": 0.071,
+   "best": 3.8,
+   "stated": -0.2
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S58B",
+   "reason": "no support at its date",
+   "shift": -16,
+   "probability": 0.2224,
+   "best": 5.0,
+   "stated": -2.9
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S58C",
+   "reason": "no support at its date",
+   "shift": -137,
+   "probability": 0.4028,
+   "best": 5.9,
+   "stated": 0.6
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S60B",
+   "reason": "no support at its date",
+   "shift": -292,
+   "probability": 0.0649,
+   "best": 3.4,
+   "stated": 1.0
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S23C",
+   "reason": "no support at its date",
+   "shift": -209,
+   "probability": 0.1023,
+   "best": 4.3,
+   "stated": -1.4
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S33C",
+   "reason": "no support at its date",
+   "shift": -141,
+   "probability": 0.1213,
+   "best": 4.4,
+   "stated": 0.5
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S47A",
+   "reason": "no support at its date",
+   "shift": -45,
+   "probability": 0.019,
+   "best": 2.3,
+   "stated": -0.9
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S47B",
+   "reason": "no support at its date",
+   "shift": -210,
+   "probability": 0.1058,
+   "best": 4.4,
+   "stated": -2.1
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S47C",
+   "reason": "no support at its date",
+   "shift": -112,
+   "probability": 0.2328,
+   "best": 5.4,
+   "stated": -0.9
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S64A",
+   "reason": "no support at its date",
+   "shift": -263,
+   "probability": 0.0407,
+   "best": 3.1,
+   "stated": 0.3
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S64B",
+   "reason": "no support at its date",
+   "shift": -197,
+   "probability": 0.1148,
+   "best": 4.2,
+   "stated": 0.2
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S64C",
+   "reason": "no support at its date",
+   "shift": -216,
+   "probability": 0.0534,
+   "best": 3.4,
+   "stated": 0.3
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S69B",
+   "reason": "no support at its date",
+   "shift": -168,
+   "probability": 0.0894,
+   "best": 3.9,
+   "stated": -0.0
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S75C",
+   "reason": "no support at its date",
+   "shift": -65,
+   "probability": 0.0864,
+   "best": 4.0,
+   "stated": 0.8
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S89A",
+   "reason": "no support at its date",
+   "shift": -98,
+   "probability": 0.1424,
+   "best": 4.5,
+   "stated": -0.1
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S92B",
+   "reason": "no support at its date",
+   "shift": -21,
+   "probability": 0.0918,
+   "best": 4.2,
+   "stated": 0.6
+  },
+  {
+   "site": "VT004",
+   "series": "BM-S97C",
+   "reason": "no support at its date",
+   "shift": -36,
+   "probability": 0.3797,
+   "best": 6.1,
+   "stated": -1.3
+  },
+  {
+   "site": "VT006",
+   "series": "BH-R66A",
+   "reason": "no support at its date",
+   "shift": -373,
+   "probability": 0.0375,
+   "best": 2.9,
+   "stated": -1.5
+  },
+  {
+   "site": "VT007",
+   "series": "BB-E57A",
+   "reason": "no support at its date",
+   "shift": -2,
+   "probability": 0.0977,
+   "best": 3.4,
+   "stated": -4.2
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B25B",
+   "reason": "no support at its date",
+   "shift": -5,
+   "probability": 0.0876,
+   "best": 4.1,
+   "stated": -1.7
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B26B",
+   "reason": "no support at its date",
+   "shift": -234,
+   "probability": 0.0866,
+   "best": 4.1,
+   "stated": -0.0
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B36A",
+   "reason": "no support at its date",
+   "shift": -248,
+   "probability": 0.0618,
+   "best": 3.8,
+   "stated": -1.0
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B38A",
+   "reason": "no support at its date",
+   "shift": -315,
+   "probability": 0.0374,
+   "best": 3.2,
+   "stated": 0.4
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B40B",
+   "reason": "no support at its date",
+   "shift": -126,
+   "probability": 0.0439,
+   "best": 3.2,
+   "stated": 0.6
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B42B",
+   "reason": "no support at its date",
+   "shift": -175,
+   "probability": 0.1015,
+   "best": 4.3,
+   "stated": -0.5
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B46A",
+   "reason": "no support at its date",
+   "shift": -116,
+   "probability": 0.1916,
+   "best": 4.9,
+   "stated": -0.3
+  },
+  {
+   "site": "VT008",
+   "series": "BH-B53B",
+   "reason": "no support at its date",
+   "shift": -254,
+   "probability": 0.0407,
+   "best": 3.3,
+   "stated": 0.6
+  },
+  {
+   "site": "WI012",
+   "series": "WBE12A",
+   "reason": "no support at its date",
+   "shift": -186,
+   "probability": 0.4182,
+   "best": 5.5,
+   "stated": -0.8
+  },
+  {
+   "site": "WV015",
+   "series": "BAR001A",
+   "reason": "no support at its date",
+   "shift": 3,
+   "probability": 0.8248,
+   "best": 7.8,
+   "stated": -0.9
+  },
+  {
+   "site": "WV016",
+   "series": "BAR202A",
+   "reason": "no support at its date",
+   "shift": -428,
+   "probability": 0.0368,
+   "best": 2.8,
+   "stated": 0.7
+  },
+  {
+   "site": "WV022",
+   "series": "KBS101A",
+   "reason": "no support at its date",
+   "shift": -108,
+   "probability": 0.4362,
+   "best": 6.6,
+   "stated": -0.0
+  },
+  {
+   "site": "WV032",
+   "series": "0208a",
+   "reason": "no support at its date",
+   "shift": -388,
+   "probability": 0.1145,
+   "best": 4.3,
+   "stated": -0.2
+  }
+ ],
+ "excluded_sites": [
+  {
+   "site": "CANA628",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -515,
+   "probability": 0.1627,
+   "best": 4.6,
+   "stated": -1.9
+  },
+  {
+   "site": "CANA629",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -331,
+   "probability": 0.5958,
+   "best": 6.4,
+   "stated": -2.5
+  },
+  {
+   "site": "CANA630",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -94,
+   "probability": 0.2032,
+   "best": 4.7,
+   "stated": -10.5
+  },
+  {
+   "site": "CANA657",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -345,
+   "probability": 0.2263,
+   "best": 5.1,
+   "stated": -0.8
+  },
+  {
+   "site": "ME015",
+   "reason": "The file is labelled ring width but holds a density. Its values run against the sum of the site's own earlywood and latewood widths."
+  },
+  {
+   "site": "MI027",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -83,
+   "probability": 0.0754,
+   "best": 3.8,
+   "stated": -1.3
+  },
+  {
+   "site": "MI031",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -408,
+   "probability": 0.1274,
+   "best": 3.2,
+   "stated": -1.4
+  },
+  {
+   "site": "NY048",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -1,
+   "probability": 0.3963,
+   "best": 6.0,
+   "stated": -7.8
+  },
+  {
+   "site": "NY051",
+   "reason": "Longleaf pine from the southern states, used in a New York building. The stated place is not where the trees grew."
+  },
+  {
+   "site": "WI061",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -246,
+   "probability": 0.1599,
+   "best": 4.7,
+   "stated": -3.6
+  }
+ ],
+ "unconfirmed_sites": [
+  {
+   "site": "CAN705",
+   "shift": 0,
+   "probability": 0.766,
+   "best": 8.1,
+   "stated": 8.1
+  },
+  {
+   "site": "CANA043",
+   "shift": 0,
+   "probability": 0.9877,
+   "best": 12.2,
+   "stated": 12.2
+  },
+  {
+   "site": "CANA636",
+   "shift": 0,
+   "probability": 0.9707,
+   "best": 10.6,
+   "stated": 10.6
+  },
+  {
+   "site": "CANA654",
+   "shift": 0,
+   "probability": 0.976,
+   "best": 10.2,
+   "stated": 10.2
+  },
+  {
+   "site": "CANA656",
+   "shift": 0,
+   "probability": 0.1776,
+   "best": 4.4,
+   "stated": 4.4
+  },
+  {
+   "site": "CANA658",
+   "shift": 0,
+   "probability": 0.1112,
+   "best": 3.9,
+   "stated": 3.9
+  },
+  {
+   "site": "IN037",
+   "shift": 0,
+   "probability": 0.4625,
+   "best": 6.9,
+   "stated": 6.9
+  },
+  {
+   "site": "IN046",
+   "shift": -223,
+   "probability": 0.083,
+   "best": 3.9,
+   "stated": 2.4
+  },
+  {
+   "site": "MA021",
+   "shift": -195,
+   "probability": 0.2313,
+   "best": 4.7,
+   "stated": 2.9
+  },
+  {
+   "site": "MA022",
+   "shift": -431,
+   "probability": 0.1388,
+   "best": 4.0,
+   "stated": 2.4
+  },
+  {
+   "site": "MA034",
+   "shift": 0,
+   "probability": 0.9294,
+   "best": 9.6,
+   "stated": 9.6
+  },
+  {
+   "site": "MD009",
+   "shift": -437,
+   "probability": 0.2476,
+   "best": 5.2,
+   "stated": 4.3
+  },
+  {
+   "site": "ME027",
+   "shift": 0,
+   "probability": 0.2157,
+   "best": 4.9,
+   "stated": 4.9
+  },
+  {
+   "site": "ME028",
+   "shift": 0,
+   "probability": 0.6578,
+   "best": 7.4,
+   "stated": 7.4
+  },
+  {
+   "site": "ME031",
+   "shift": 0,
+   "probability": 0.9604,
+   "best": 9.4,
+   "stated": 9.4
+  },
+  {
+   "site": "ME033",
+   "shift": -536,
+   "probability": 0.2822,
+   "best": 5.0,
+   "stated": 3.6
+  },
+  {
+   "site": "ME034",
+   "shift": 0,
+   "probability": 0.9357,
+   "best": 9.1,
+   "stated": 9.1
+  },
+  {
+   "site": "ME035",
+   "reason": "too short to check"
+  },
+  {
+   "site": "ME037",
+   "shift": -360,
+   "probability": 0.15,
+   "best": 4.4,
+   "stated": 0.3
+  },
+  {
+   "site": "ME048",
+   "shift": -90,
+   "probability": 0.621,
+   "best": 7.7,
+   "stated": 6.7
+  },
+  {
+   "site": "MI015",
+   "shift": 0,
+   "probability": 0.5501,
+   "best": 5.8,
+   "stated": 5.8
+  },
+  {
+   "site": "MI017",
+   "shift": -70,
+   "probability": 0.0626,
+   "best": 2.2,
+   "stated": 1.8
+  },
+  {
+   "site": "MI032",
+   "shift": -115,
+   "probability": 0.3362,
+   "best": 5.6,
+   "stated": 0.5
+  },
+  {
+   "site": "MI035",
+   "shift": 0,
+   "probability": 0.7866,
+   "best": 7.5,
+   "stated": 7.5
+  },
+  {
+   "site": "MI036",
+   "shift": 0,
+   "probability": 0.9874,
+   "best": 10.5,
+   "stated": 10.5
+  },
+  {
+   "site": "NC5",
+   "shift": -567,
+   "probability": 0.2682,
+   "best": 5.2,
+   "stated": 4.0
+  },
+  {
+   "site": "NY043",
+   "shift": 0,
+   "probability": 0.6274,
+   "best": 5.8,
+   "stated": 5.8
+  },
+  {
+   "site": "NY050",
+   "shift": 0,
+   "probability": 0.3387,
+   "best": 5.9,
+   "stated": 5.9
+  },
+  {
+   "site": "NY052",
+   "shift": -397,
+   "probability": 0.2601,
+   "best": 4.9,
+   "stated": 1.8
+  },
+  {
+   "site": "NY053",
+   "shift": 0,
+   "probability": 0.1869,
+   "best": 3.5,
+   "stated": 3.5
+  },
+  {
+   "site": "NY055",
+   "shift": -310,
+   "probability": 0.8071,
+   "best": 6.9,
+   "stated": 2.7
+  },
+  {
+   "site": "VA001",
+   "shift": 0,
+   "probability": 0.9645,
+   "best": 9.4,
+   "stated": 9.4
+  },
+  {
+   "site": "VA018",
+   "shift": 0,
+   "probability": 0.1793,
+   "best": 4.5,
+   "stated": 4.5
+  },
+  {
+   "site": "VA031",
+   "shift": -136,
+   "probability": 0.471,
+   "best": 5.9,
+   "stated": 1.5
+  },
+  {
+   "site": "VA038",
+   "shift": 0,
+   "probability": 0.9801,
+   "best": 10.0,
+   "stated": 10.0
+  },
+  {
+   "site": "VA039",
+   "shift": 0,
+   "probability": 0.2162,
+   "best": 4.8,
+   "stated": 4.8
+  },
+  {
+   "site": "VA044",
+   "shift": -306,
+   "probability": 0.1471,
+   "best": 4.4,
+   "stated": 2.1
+  },
+  {
+   "site": "VA047",
+   "shift": -189,
+   "probability": 0.1698,
+   "best": 4.4,
+   "stated": 2.9
+  },
+  {
+   "site": "VT003",
+   "shift": 0,
+   "probability": 0.197,
+   "best": 4.9,
+   "stated": 4.9
+  },
+  {
+   "site": "VT004",
+   "shift": -361,
+   "probability": 0.201,
+   "best": 5.2,
+   "stated": 4.7
+  },
+  {
+   "site": "VT008",
+   "shift": 0,
+   "probability": 0.9574,
+   "best": 9.1,
+   "stated": 9.1
+  },
+  {
+   "site": "WV027",
+   "shift": 0,
+   "probability": 0.9262,
+   "best": 8.1,
+   "stated": 8.1
+  }
+ ]
+}

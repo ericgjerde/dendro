@@ -70,3 +70,6 @@ Thumbs.db
 !.beads/issues.jsonl
 !.beads/interactions.jsonl
 !.beads/metadata.json
+
+# Archive files of the reference network (see data/network/README.md)
+data/network/files/
