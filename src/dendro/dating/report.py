@@ -7,6 +7,7 @@ import numpy as np
 from .building import BuildingDating
 from .replicates import CombinedRadii, RadiusComparison
 from .single import ENGINE, LIKELY, SHORT_SERIES, SeriesDating
+from .species import species_name
 
 
 def percent(probability: float) -> str:
@@ -123,6 +124,7 @@ def to_dict(result: SeriesDating) -> dict:
                 "reference": item.reference,
                 "name": item.name,
                 "species": item.species,
+                "species_name": species_name(item.species),
                 "distance_km": None if item.distance_km is None else round(item.distance_km),
                 "correlation": round(item.correlation, 3),
                 "t": round(item.t, 2),

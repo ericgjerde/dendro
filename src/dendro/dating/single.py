@@ -20,6 +20,7 @@ from .alignment import (
 from .bank import FIRST_YEAR, LAST_YEAR, ReferenceBank, default_bank, distance_km
 from .model import NetworkModel, wood_group
 from .series import standardize_widths
+from .species import species_codes, species_name
 
 ENGINE = "network-1"
 CONFIDENT = 0.99
@@ -126,19 +127,16 @@ def classify(probability: float, placement: float) -> str:
 
 
 def resolve_species(species: str | Sequence[str] | None, bank: ReferenceBank) -> tuple[list[str], np.ndarray]:
-    """Turn codes, a wood group or nothing into species hypotheses with weights."""
+    """Turn names, codes, a wood group or nothing into species hypotheses with weights."""
     names = [species] if isinstance(species, str) else list(species or [])
     codes: list[str] = []
     counts = {str(code): int((bank.species == code).sum()) for code in set(bank.species)}
     for name in names or WOOD_GROUPS:
-        if name.lower() in WOOD_GROUPS:
-            codes += sorted(c for c in counts if counts[c] >= 2 and wood_group(c) == name.lower())
-        elif name.strip().isalpha() and len(name.strip()) == 4:
-            codes.append(name.strip().upper())
+        group = name.strip().lower()
+        if group in WOOD_GROUPS:
+            codes += sorted(c for c in counts if counts[c] >= 2 and wood_group(c) == group)
         else:
-            raise ValueError(
-                f"Unknown species {name!r}. Use a four-letter code such as TSCA, or {', '.join(WOOD_GROUPS)}."
-            )
+            codes += species_codes(name, counts)
     codes = list(dict.fromkeys(codes))
     weights = np.sqrt([max(counts.get(code, 0), 1) for code in codes])
     return codes, weights / weights.sum()
@@ -383,7 +381,8 @@ def add_warnings(result: SeriesDating, bank: ReferenceBank) -> None:
     for code in result.species if len(result.species) <= 3 else ():
         if code not in known:
             result.warnings.append(
-                f"The bank has no {code} reference. The search uses related {wood_group(code)} species."
+                f"The bank has no reference for {species_name(code)} ({code}). "
+                f"The search uses related {wood_group(code)} species."
             )
     if result.location is not None:
         groups = {wood_group(code) for code in result.species}

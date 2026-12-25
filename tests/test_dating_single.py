@@ -8,7 +8,9 @@ import pytest
 from dendro.dating import NetworkModel, ReferenceBank, date_series
 from dendro.dating.report import to_dict
 from dendro.dating.series import standardize_widths
-from dendro.dating.single import classify
+from dendro.dating.single import classify, resolve_species
+from dendro.dating.species import GROUPS, NAMES
+from dendro.reference.metadata import SPECIES_CODES
 from tests.dating_world import PLACE, World
 
 
@@ -105,7 +107,30 @@ def test_unknown_species_and_place(world, model):
 
 def test_species_without_references_uses_relatives(world, model):
     result = date_series(world.tree(1789, 150), model=model, species="CADE", location=PLACE)
-    assert any("no CADE reference" in warning for warning in result.warnings)
+    assert any("no reference for American chestnut" in warning for warning in result.warnings)
+
+
+def test_species_can_be_names_codes_or_groups(world, model):
+    def codes(*species):
+        return resolve_species(species, world.bank)[0]
+
+    assert codes("Eastern  Hemlock") == codes("tsca") == ["TSCA"]
+    assert codes("white-pine", "hemlock") == ["PIST", "TSCA"]
+    # A group holds only species with references. "pine" is a group, never a code.
+    assert codes("pine") == ["PIST"] and codes("oak") == ["QUAL"]
+    assert codes("conifer") == ["PIST", "TSCA"]
+    assert codes("spruce") == ["PCGL", "PCMA", "PCRU"]  # none of them is in this bank
+    with pytest.raises(ValueError, match="Did you mean hemlock"):
+        codes("hemlok")
+    with pytest.raises(ValueError, match="Unknown species 'ABCD'"):
+        codes("ABCD")
+
+
+def test_every_name_leads_to_one_known_code():
+    names = [name.lower() for known in NAMES.values() for name in known]
+    assert len(names) == len(set(names)) and not set(names) & set(GROUPS)
+    assert set(NAMES) <= set(SPECIES_CODES)
+    assert {code for codes in GROUPS.values() for code in codes} <= set(NAMES)
 
 
 def test_a_known_gap_is_bridged(world, model):

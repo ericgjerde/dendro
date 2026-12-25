@@ -23,6 +23,8 @@ from ..dating import (
 from ..dating.alignment import RING_COUNT
 from ..dating.bank import distance_km
 from ..dating.report import building_to_dict, describe_radii, percent, radii_to_dict, to_dict
+from ..dating.single import resolve_species
+from ..dating.species import species_codes, species_name
 from ..reference.measurements import load_measurement_values
 from ..reference.tucson_parser import parse_rwl_file
 
@@ -72,8 +74,8 @@ def _options(*options):
 
 SPECIES = click.option(
     "--species", "-p", default=None,
-    help="Species codes such as TSCA, separated by commas, or conifer, ring-porous or diffuse-porous. "
-    "Leave it out if the wood is unknown.",
+    help="Kind of wood: hemlock, white oak, spruce, a code such as TSCA, or conifer, ring-porous or "
+    "diffuse-porous. Separate several with commas. Leave it out if the wood is unknown.",
 )  # fmt: skip
 LOCATION = click.option(
     "--location", "-l", type=Location(), help="Where the tree grew: LAT,LON or a state such as NH."
@@ -117,7 +119,7 @@ def _bank(path: Path | None) -> ReferenceBank:
 def _codes(species: str | None) -> list[str] | None:
     codes = [code.strip() for code in (species or "").split(",") if code.strip()]
     if species is not None and not codes:
-        raise click.BadParameter("Give at least one species code.", param_hint="--species")
+        raise click.BadParameter("Give at least one species.", param_hint="--species")
     return codes or None
 
 
@@ -170,7 +172,7 @@ def _show(record: dict) -> None:
     for item in record["evidence"][:5]:
         away = "" if item["distance_km"] is None else f", {item['distance_km']} km"
         click.echo(
-            f"  Reference {item['reference']} {item['name']} ({item['species']}{away}): "
+            f"  Reference {item['reference']} {item['name']} ({item['species_name']}{away}): "
             f"r = {item['correlation']:.2f}, t = {item['t']:.1f}, {item['overlap']} rings"
         )
     for warning in record["warnings"]:
@@ -402,9 +404,9 @@ def bank_info(bank_path, species, location, json_output):
     """List species and sites. With --location, show the nearest sites first."""
     try:
         bank = _bank(bank_path)
+        wanted = set(resolve_species(_codes(species), bank)[0]) if species else set()
     except (ValueError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
-    wanted = {code.upper() for code in _codes(species) or []}
     sites = [site for site in bank.sites if not wanted or site.species in wanted]
     away = {}
     if location:
@@ -444,7 +446,8 @@ def bank_info(bank_path, species, location, json_output):
                 min(site.first_year for site in of_species),
                 max(site.last_year for site in of_species),
             )
-            click.echo(f"  {codes[index]}  {counts[index]:3d} sites, {first}–{last}")
+            name = species_name(codes[index])
+            click.echo(f"  {codes[index]}  {counts[index]:3d} sites, {first}–{last}  {name}")
         return
     for site in sites[:25]:
         distance = f"{away[site.site_id]:5.0f} km  " if location else ""
@@ -471,8 +474,15 @@ def _verdict(check) -> str:
     return "not confirmed"
 
 
+def _one_species(name: str) -> str:
+    codes = species_codes(name)
+    if len(codes) > 1:
+        raise ValueError(f"{name} stands for several species. Name one, such as {species_name(codes[0])}.")
+    return codes[0]
+
+
 SITE_OPTIONS = _options(
-    click.option("--species", "-p", required=True, help="Species code of the site, such as TSCA."),
+    click.option("--species", "-p", required=True, help="Species of the site, such as hemlock or TSCA."),
     click.option(
         "--location", "-l", type=Location(), required=True, help="Where the trees grew: LAT,LON or a state."
     ),
@@ -483,7 +493,7 @@ SITE_OPTIONS = _options(
 def _check(path, species, location, bank, name):
     series = _dated(path)
     model = NetworkModel(bank, ~bank.related(name, *location))
-    whole, segments, checks = check_site(model, species.strip().upper(), *location, series)
+    whole, segments, checks = check_site(model, _one_species(species), *location, series)
     click.echo(f"{path.name} {whole.first_year}–{whole.last_year}: {_verdict(whole)}")
     for part in segments:
         if part.shift:
@@ -534,7 +544,7 @@ def bank_add(site_file, species, location, bank_path, site_id, name, output):
             raise ValueError("The whole site fits other years. Correct its dates first.")
         wrong = {check.name for check in checks if check.verdict == "misdated"}
         site = ReferenceSite(
-            site_id, name, species.strip().upper(), *location, 0, 0, 0, confirmed=whole.verdict == "confirmed"
+            site_id, name, _one_species(species), *location, 0, 0, 0, confirmed=whole.verdict == "confirmed"
         )
         larger = bank.with_site(site, [item for key, item in series.items() if key not in wrong])
         larger.save(output)

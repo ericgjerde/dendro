@@ -53,7 +53,9 @@ def test_date_prints_a_result(folder):
     result = run("date", folder / "sill.csv", "-p", "TSCA", "-l", PLACE, "--bank", folder / "bank.npz")
     assert result.exit_code == 0, result.output
     assert "sill (130 rings): RECOMMENDED 1786" in result.output
-    assert "Reference T" in result.output
+    assert "Reference T" in result.output and "(eastern hemlock, " in result.output
+    named = run("date", folder / "sill.csv", "-p", "hemlock", "-l", PLACE, "--bank", folder / "bank.npz")
+    assert named.output == result.output
 
 
 def test_date_json_and_output_agree(folder, tmp_path):
@@ -185,6 +187,8 @@ def test_bank_commands(world, tmp_path):
         (["date", "sill.csv", "-l", "143,-72"], "Latitude"),
         (["date", "sill.csv", "-p", "hemlock tree"], "Unknown species"),
         (["date", "sill.csv", "-p", " , "], "at least one species"),
+        (["bank", "info", "--bank", "bank.npz", "-p", "hemlok"], "Did you mean hemlock"),
+        (["bank", "check", "own.rwl", "--bank", "bank.npz", "-p", "spruce", "-l", "NH"], "several species"),
         (["date", "sill.csv", "--era-start", "1900", "--era-end", "1800"], "earliest year"),
         (["date", "short.csv"], "At least 20"),
         (["date", "broken.csv"], "broken.csv"),
@@ -198,6 +202,7 @@ def test_errors_are_short_and_clear(folder, monkeypatch, arguments, message):
     monkeypatch.chdir(folder)
     write_csv(folder / "short.csv", np.ones(8))
     (folder / "broken.csv").write_text("ring_index,width_mm\n1,abc\n2,1.0\n")
+    write_rwl(folder / "own.rwl", {"A": (1800, np.ones(60))})
     if arguments[0].startswith("date") and "--bank" not in arguments:
         arguments = [*arguments, "--bank", "bank.npz"]
     result = run(*arguments)
