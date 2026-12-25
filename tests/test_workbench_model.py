@@ -1,0 +1,230 @@
+"""The measuring model of the page gives the same rings as Python and keeps sessions valid."""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from dendro.imaging.session import new_path, new_session, path_length_px, rings_along_path, validate_session
+
+STATIC = Path(__file__).resolve().parents[1] / "src" / "dendro" / "workbench" / "static"
+NODE = shutil.which("node")
+pytestmark = pytest.mark.skipif(NODE is None, reason="Node is not installed")
+
+
+def run(script: str, data) -> dict:
+    """Run JavaScript that reads ``data`` and assigns ``result``."""
+    code = f"""
+import {{ readFileSync }} from "node:fs";
+import * as model from {json.dumps((STATIC / "model.js").as_uri())};
+const data = JSON.parse(readFileSync(0, "utf8"));
+let result;
+{script}
+process.stdout.write(JSON.stringify(result));
+"""
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", code], input=json.dumps(data), capture_output=True, text=True, timeout=60
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def session_with(paths: list[dict]) -> dict:
+    session = new_session(
+        sample_id="beam",
+        name="Beam",
+        scan={"file_name": "beam.tif", "sha256": "a" * 64, "width": 3000, "height": 1000, "bits": 8, "channels": 1},
+        metadata_dpi=254,
+    )
+    return validate_session({**session, "paths": paths})
+
+
+def random_path(rng: random.Random) -> dict:
+    points = [[rng.randint(0, 200), rng.randint(0, 999)]]
+    for _ in range(rng.randint(1, 4)):
+        points.append([points[-1][0] + rng.randint(100, 600), rng.randint(0, 999)])
+    length = path_length_px(points)
+    marks = sorted({round(rng.uniform(0, length), 2) for _ in range(rng.randint(0, 60))})
+    gaps, previous = [], 0.0
+    for _ in range(rng.randint(0, 3)):
+        start = rng.uniform(previous, length)
+        end = min(length, start + rng.uniform(1, 80))
+        if end - start >= 1:
+            gaps.append({"start_px": start, "end_px": end, "rings": rng.choice([None, 1, 2, 3])})
+            previous = end
+    marks = [value for value in marks if not any(gap["start_px"] < value < gap["end_px"] for gap in gaps)]
+    return {
+        **new_path("a", "A", points),
+        "boundaries": [
+            {
+                "position_px": value,
+                "absent": rng.choice([0, 0, 0, 0, 1, 2]),
+                "uncertain": rng.random() < 0.1,
+                "confidence": rng.choice([None, 0.2, 0.9]),
+            }
+            for value in marks
+        ],
+        "gaps": gaps,
+        "sapwood_px": rng.choice([None, length / 2]),
+        "reviewed": True,
+    }
+
+
+def test_the_page_and_python_count_the_same_rings():
+    rng = random.Random(4)
+    paths = [session_with([random_path(rng)])["paths"][0] for _ in range(300)]
+    scale = 25.4 / 1200
+    found = run("result = data.paths.map((path) => model.ringsAlong(path, data.scale));", {"paths": paths, "scale": scale})
+    parts = 0
+    for path, other in zip(paths, found, strict=True):
+        expected = rings_along_path(path, scale)
+        parts += len(expected) > 1
+        assert [len(part) for part in other] == [len(part) for part in expected]
+        for ring, seen in zip(sum(expected, []), sum(other, []), strict=True):
+            assert (seen["number"], seen["kind"], seen["uncertain"]) == (ring.number, ring.kind, ring.uncertain)
+            assert (seen["inner"], seen["outer"]) == (ring.inner_px, ring.outer_px)
+            assert (seen["width"] is None) == math.isnan(ring.width_mm)
+            assert seen["width"] is None or seen["width"] == pytest.approx(ring.width_mm)
+    assert parts > 20
+
+
+def test_random_edits_always_leave_a_valid_session():
+    """The server refuses an invalid session, so no edit on the page may produce one."""
+    rng = random.Random(9)
+    script = """
+let state = 12345;
+const random = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648);
+result = data.map((path) => {
+  for (let step = 0; step < 60; step++) {
+    const length = model.pathLength(path.points);
+    const place = random() * length;
+    const marks = path.boundaries.length;
+    const index = Math.floor(random() * marks);
+    const kind = Math.floor(random() * 9);
+    if (kind === 0) model.addMark(path, place);
+    if (kind === 1 && marks) model.moveMark(path, index, place);
+    if (kind === 2 && marks) model.removeMark(path, index);
+    if (kind === 3) model.addGap(path, place, place + (random() - 0.5) * 120);
+    if (kind === 4 && path.gaps.length) {
+      model.moveGapEdge(path, Math.floor(random() * path.gaps.length), random() < 0.5 ? "start" : "end", place);
+    }
+    if (kind === 5) model.reversePath(path);
+    if (kind === 6) {
+      const points = path.points.map(([x, y]) => [
+        Math.min(2999, Math.max(0, Math.round(x + (random() - 0.5) * 60))),
+        Math.min(999, Math.max(0, Math.round(y + (random() - 0.5) * 60))),
+      ]);
+      if (model.pathLength(points) >= model.MIN_PATH_LENGTH) model.replacePoints(path, points);
+    }
+    if (kind === 7 && path.gaps.length > 2) path.gaps.splice(0, 1);
+    if (kind === 8 && step === 30) {
+      const found = Array.from({ length: 40 }, () => ({ position_px: random() * length, confidence: random() }));
+      found.sort((a, b) => a.position_px - b.position_px);
+      model.setDetected(path, found, { sensitivity: 0.5, min_ring_width_mm: 0.1, max_ring_width_mm: 10 });
+    }
+  }
+  return path;
+});
+"""
+    paths = [session_with([random_path(rng)])["paths"][0] for _ in range(200)]
+    for path in run(script, paths):
+        session_with([path])
+
+
+def test_a_place_at_the_end_of_a_path_stays_on_the_path():
+    """The length has more decimals than a stored position, so rounding alone can pass the end."""
+    points = [[0, 0], [1, 5], [30, 41]]
+    length = path_length_px(points)
+    assert round(length, 2) > length
+    path = session_with([new_path("a", "A", points)])["paths"][0]
+    script = """
+const end = model.pathLength(data.points);
+result = structuredClone(data);
+model.addMark(result, end);
+result.sapwood_px = model.placeOn(result, end + 3);
+"""
+    result = run(script, path)
+    assert result["boundaries"][0]["position_px"] == result["sapwood_px"] == length
+    session_with([result])
+
+
+def test_a_changed_path_keeps_marks_on_their_place_in_the_scan():
+    path = session_with(
+        [
+            {
+                **new_path("a", "A", [[0, 100], [500, 100], [1000, 100]]),
+                "boundaries": [{"position_px": value, "checked": True} for value in (100, 300, 700, 900)],
+                "sapwood_px": 800,
+                "reviewed": True,
+            }
+        ]
+    )["paths"][0]
+    script = """
+const points = [[-0, 100], [500, 100], [1000, 160]];
+const extended = structuredClone(data);
+const longer = model.replacePoints(extended, [[0, 100], [500, 100], [1100, 100]]);
+const start = structuredClone(data);
+const shorter = model.replacePoints(start, [[50, 100], [500, 100], [1000, 100]]);
+const bent = structuredClone(data);
+const changed = model.replacePoints(bent, points);
+const turned = structuredClone(data);
+model.reversePath(turned);
+result = { extended, longer, start, shorter, bent, changed, turned };
+"""
+    result = run(script, path)
+
+    def positions(item):
+        return [mark["position_px"] for mark in item["boundaries"]]
+
+    assert positions(result["extended"]) == [100, 300, 700, 900] and result["extended"]["reviewed"]
+    assert result["longer"] == {"moved": 0, "dropped": 0}
+    assert positions(result["start"]) == [50, 250, 650, 850] and result["start"]["sapwood_px"] == 750
+    assert result["changed"]["moved"] == 2 and result["bent"]["reviewed"] is False
+    assert [mark["checked"] for mark in result["bent"]["boundaries"]] == [True, True, False, False]
+    assert positions(result["turned"]) == [100, 300, 700, 900] and result["turned"]["sapwood_px"] == 200
+    assert result["turned"]["points"][0] == [1000, 100]
+
+
+def test_places_to_check_name_weak_edges_and_unusual_widths():
+    marks = [{"position_px": 100 + 20 * index, "confidence": 0.9, "source": "detected"} for index in range(20)]
+    marks[4]["confidence"] = 0.3
+    del marks[10]  # Two rings became one wide ring.
+    marks.insert(15, {"position_px": marks[14]["position_px"] + 3, "confidence": 0.9, "source": "detected"})
+    marks[2] |= {"uncertain": True, "checked": True}
+    path = session_with([{**new_path("a", "A", [[0, 10], [1000, 10]]), "boundaries": marks}])["paths"][0]
+
+    places = run("result = model.placesToCheck(data, 0.1);", path)
+
+    assert [place["index"] for place in places] == [4, 10, 15]
+    assert "weak" in places[0]["texts"][0]
+    assert places[1]["texts"] == ["Ring 10 is 2.0 times as wide as its neighbors. Look for a missed ring."]
+    assert "narrower" in places[2]["texts"][0]
+
+
+def test_marks_and_gaps_do_not_overlap():
+    path = session_with(
+        [{**new_path("a", "A", [[0, 10], [1000, 10]]), "boundaries": [{"position_px": value} for value in (10, 50, 60, 90)]}]
+    )["paths"][0]
+    script = """
+const out = {};
+out.gap = model.addGap(data, 70, 45);
+out.inside = model.addMark(data, 55);
+out.twice = model.addMark(data, 10.2);
+out.added = model.addMark(data, 40);
+model.moveMark(data, 1, 60);
+out.stopped = data.boundaries[1].position_px;
+out.joined = model.addGap(data, 65, 75);
+out.path = data;
+result = out;
+"""
+    result = run(script, path)
+    assert result["gap"] == {"index": 0, "removed": 2}
+    assert (result["inside"], result["twice"], result["added"], result["stopped"]) == (-1, -1, 1, 45)
+    assert result["path"]["gaps"] == [{"start_px": 45, "end_px": 75, "rings": None}]
+    session_with([result["path"]])

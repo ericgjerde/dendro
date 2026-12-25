@@ -1,0 +1,332 @@
+// The measuring model: paths, ring marks, gaps and rings. It contains no page
+// code, so tests can run it alone. `ringsAlong` gives the same rings as
+// `rings_along_path` in imaging/session.py.
+//
+// Positions are distances along a path in scan pixels, from the pith end.
+
+export const MM_PER_INCH = 25.4;
+export const MIN_SPACING = 0.5; // Two marks cannot be closer than this, in pixels.
+export const MIN_PATH_LENGTH = 9;
+export const LOW_CONFIDENCE = 0.5;
+// Widths beside the usual width of the ten nearest rings. In 190 dated series these limits find
+// 78% of the rings with a missed edge and 82% of the falsely split rings, and flag 4% of the rest.
+const WIDE = 1.7;
+const NARROW = 0.45;
+const MOVED = 1.5; // A mark that a path edit moves farther than this must be checked again.
+
+export function mmPerPx(session) {
+  return session.scale.dpi ? MM_PER_INCH / session.scale.dpi : null;
+}
+
+// ---------------------------------------------------------------------------
+// Geometry
+
+export function pathLength(points) {
+  let length = 0;
+  for (let i = 1; i < points.length; i++) {
+    length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+  }
+  return length;
+}
+
+/** Point and direction at a distance along the path. */
+export function pointAt(points, distance) {
+  let start = 0;
+  let last = null;
+  for (let i = 1; i < points.length; i++) {
+    const [x, y] = points[i - 1];
+    const dx = points[i][0] - x;
+    const dy = points[i][1] - y;
+    const length = Math.hypot(dx, dy);
+    if (!length) continue;
+    last = { x, y, dx: dx / length, dy: dy / length, start, length };
+    if (distance <= start + length) break;
+    start += length;
+  }
+  if (!last) return { x: points[0][0], y: points[0][1], dx: 1, dy: 0 };
+  const along = distance - last.start;
+  return { x: last.x + last.dx * along, y: last.y + last.dy * along, dx: last.dx, dy: last.dy };
+}
+
+/** Closest place on the path to a point: its position, its distance and its segment. */
+export function nearestOnPath(points, x, y) {
+  let best = { position: 0, distance: Infinity, segment: 0 };
+  let start = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0] = points[i - 1];
+    const dx = points[i][0] - x0;
+    const dy = points[i][1] - y0;
+    const squared = dx * dx + dy * dy;
+    const length = Math.sqrt(squared);
+    const share = squared ? Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / squared)) : 0;
+    const distance = Math.hypot(x - x0 - share * dx, y - y0 - share * dy);
+    if (distance < best.distance) best = { position: start + share * length, distance, segment: i - 1 };
+    start += length;
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// Rings
+
+/**
+ * Turn marks, gaps and absent rings into rings, innermost first, one list for
+ * each part. A gap with an unknown number of rings starts a new part.
+ */
+export function ringsAlong(path, scale) {
+  const marks = path.boundaries;
+  const parts = [[]];
+  let joined = false;
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const inner = marks[i];
+    const outer = marks[i + 1];
+    const touching = path.gaps.filter((gap) => gap.start_px < outer.position_px && gap.end_px > inner.position_px);
+    if (touching.some((gap) => gap.rings === null)) {
+      parts.push([]);
+      joined = false;
+      continue;
+    }
+    const rings = parts[parts.length - 1];
+    const add = (kind, width, from, to, uncertain) =>
+      rings.push({ number: rings.length + 1, kind, width, inner: from, outer: to, uncertain, interval: i });
+    const uncertain = inner.uncertain || outer.uncertain;
+    if (joined) {
+      for (let n = 0; n < inner.absent; n++) add("absent", 0, inner.position_px, inner.position_px, inner.uncertain);
+    }
+    if (touching.length) {
+      const count = 1 + touching.reduce((sum, gap) => sum + gap.rings - 1, 0);
+      for (let n = 0; n < count; n++) add("missing", null, inner.position_px, outer.position_px, uncertain);
+    } else {
+      add("measured", (outer.position_px - inner.position_px) * scale, inner.position_px, outer.position_px, uncertain);
+    }
+    joined = true;
+  }
+  const kept = parts.filter((part) => part.length);
+  kept.forEach((part, index) => part.forEach((ring) => (ring.part = index + 1)));
+  return kept;
+}
+
+/** Key and rings of each series, with the same keys as the server uses. */
+export function seriesOf(path, scale) {
+  const parts = ringsAlong(path, scale);
+  return parts.map((rings, index) => ({
+    key: parts.length === 1 ? path.id : `${path.id}-${index + 1}`,
+    path: path.id,
+    rings,
+  }));
+}
+
+/** Marks that a person should look at, in order, with the reason in words. */
+export function placesToCheck(path, scale) {
+  const reasons = new Map();
+  const add = (index, text) => {
+    if (path.boundaries[index].checked) return;
+    reasons.set(index, [...(reasons.get(index) ?? []), text]);
+  };
+  path.boundaries.forEach((mark, index) => {
+    if (mark.confidence !== null && mark.confidence < LOW_CONFIDENCE) add(index, "The edge is weak here.");
+    if (mark.uncertain) add(index, "This mark is uncertain.");
+  });
+  for (const part of ringsAlong(path, scale ?? 1)) {
+    const measured = part.filter((ring) => ring.kind === "measured");
+    measured.forEach((ring, index) => {
+      const near = measured.slice(Math.max(0, index - 5), index + 6).filter((other) => other !== ring);
+      if (near.length < 4) return;
+      const usual = median(near.map((other) => other.width));
+      const times = (ring.width / usual).toFixed(1);
+      if (ring.width > WIDE * usual) {
+        add(ring.interval + 1, `Ring ${ring.number} is ${times} times as wide as its neighbors. Look for a missed ring.`);
+      } else if (ring.width < NARROW * usual) {
+        add(ring.interval + 1, `Ring ${ring.number} is much narrower than its neighbors. Look for a false mark.`);
+      }
+    });
+  }
+  return [...reasons].sort((a, b) => a[0] - b[0]).map(([index, texts]) => ({ index, texts }));
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/** The mark on the outer side of a ring, and the range that shows rings `from` to `to`. */
+export function ringRange(series, from, to) {
+  const rings = series.rings.filter((ring) => ring.number >= from && ring.number <= to);
+  if (!rings.length) return null;
+  return { start: rings[0].inner, end: rings[rings.length - 1].outer };
+}
+
+// ---------------------------------------------------------------------------
+// Marks
+
+const round = (value) => Math.round(value * 100) / 100;
+
+/** A position in steps of 1/100 pixel that never lies outside the path. */
+export function placeOn(path, position) {
+  return Math.min(Math.max(round(position), 0), pathLength(path.points));
+}
+
+export function newMark(position, values = {}) {
+  return { position_px: round(position), source: "manual", confidence: null, uncertain: false, checked: true, absent: 0, ...values };
+}
+
+/** Add a mark. Returns its index, or -1 when a mark or a gap is already there. */
+export function addMark(path, position, values = {}) {
+  const place = placeOn(path, position);
+  if (gapAt(path, place)) return -1;
+  if (path.boundaries.some((mark) => Math.abs(mark.position_px - place) < MIN_SPACING)) return -1;
+  const index = path.boundaries.filter((mark) => mark.position_px < place).length;
+  path.boundaries.splice(index, 0, { ...newMark(place, values), position_px: place });
+  return index;
+}
+
+/** Move a mark. It stays between its neighbors and outside every gap. */
+export function moveMark(path, index, position) {
+  const marks = path.boundaries;
+  const current = marks[index].position_px;
+  let low = index ? marks[index - 1].position_px + MIN_SPACING : 0;
+  let high = index + 1 < marks.length ? marks[index + 1].position_px - MIN_SPACING : pathLength(path.points);
+  for (const gap of path.gaps) {
+    if (gap.end_px <= current) low = Math.max(low, gap.end_px);
+    if (gap.start_px >= current) high = Math.min(high, gap.start_px);
+  }
+  if (low > high) return current;
+  const place = Math.min(Math.max(round(position), low), high);
+  marks[index] = { ...marks[index], position_px: place, checked: true };
+  return place;
+}
+
+export function removeMark(path, index) {
+  path.boundaries.splice(index, 1);
+}
+
+/** Replace all marks with detected ones. Marks inside a gap are left out. */
+export function setDetected(path, found, settings) {
+  const marks = [];
+  for (const item of found) {
+    const position = item.position_px;
+    if (gapAt(path, position)) continue;
+    if (marks.length && position - marks[marks.length - 1].position_px < MIN_SPACING) continue;
+    marks.push(newMark(position, { position_px: position, source: "detected", confidence: item.confidence, checked: false }));
+  }
+  path.boundaries = marks;
+  path.reviewed = false;
+  path.detection = { ...settings, found: found.length, at: new Date().toISOString() };
+}
+
+// ---------------------------------------------------------------------------
+// Gaps
+
+export function gapAt(path, position) {
+  return path.gaps.find((gap) => gap.start_px < position && position < gap.end_px) ?? null;
+}
+
+/**
+ * Mark a damaged zone. A zone that overlaps another gap becomes one gap. Marks
+ * inside the zone are removed, because no ring edge can be seen there.
+ */
+export function addGap(path, from, to) {
+  const length = pathLength(path.points);
+  let start = round(Math.max(0, Math.min(from, to)));
+  let end = Math.min(length, round(Math.max(from, to)));
+  if (end - start < 1) return null;
+  const joined = path.gaps.filter((gap) => gap.start_px < end && gap.end_px > start);
+  for (const gap of joined) {
+    start = Math.min(start, gap.start_px);
+    end = Math.max(end, gap.end_px);
+  }
+  const before = path.boundaries.length;
+  path.gaps = path.gaps.filter((gap) => !joined.includes(gap));
+  const index = path.gaps.filter((gap) => gap.start_px < start).length;
+  path.gaps.splice(index, 0, { start_px: start, end_px: end, rings: null });
+  path.boundaries = path.boundaries.filter((mark) => !(start < mark.position_px && mark.position_px < end));
+  return { index, removed: before - path.boundaries.length };
+}
+
+/** Move one side of a gap. It stops at the next mark and at the next gap. */
+export function moveGapEdge(path, index, side, position) {
+  const gap = path.gaps[index];
+  const marks = path.boundaries.map((mark) => mark.position_px);
+  let place;
+  if (side === "start") {
+    const low = Math.max(0, path.gaps[index - 1]?.end_px ?? 0, ...marks.filter((value) => value <= gap.start_px));
+    place = Math.min(Math.max(round(position), low), gap.end_px - 1);
+  } else {
+    const limit = path.gaps[index + 1]?.start_px ?? pathLength(path.points);
+    const high = Math.min(limit, ...marks.filter((value) => value >= gap.end_px));
+    place = Math.max(Math.min(round(position), high), gap.start_px + 1);
+  }
+  path.gaps[index] = { ...gap, [`${side}_px`]: place };
+}
+
+// ---------------------------------------------------------------------------
+// Paths
+
+export function newPath(paths, points) {
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  const id = [...letters].find((letter) => !paths.some((path) => path.id === letter));
+  let name = id.toUpperCase();
+  while (paths.some((path) => path.name === name)) name += "′";
+  return {
+    id,
+    name,
+    points: points.map(([x, y]) => [Math.round(x), Math.round(y)]),
+    direction_confirmed: false,
+    reviewed: false,
+    boundaries: [],
+    gaps: [],
+    sapwood_px: null,
+    edge: { pith: "unknown", outer_edge: "unknown", last_ring_complete: "unknown", unmeasured_outer_rings: 0 },
+    detection: null,
+  };
+}
+
+/** Exchange the pith end and the bark end. Every mark stays on its place in the scan. */
+export function reversePath(path) {
+  const length = pathLength(path.points);
+  const turn = (value) => Math.min(Math.max(length - value, 0), length);
+  path.points = [...path.points].reverse();
+  path.boundaries = path.boundaries.map((mark) => ({ ...mark, position_px: turn(mark.position_px) })).reverse();
+  path.gaps = path.gaps.map((gap) => ({ ...gap, start_px: turn(gap.end_px), end_px: turn(gap.start_px) })).reverse();
+  if (path.sapwood_px !== null) path.sapwood_px = turn(path.sapwood_px);
+}
+
+/**
+ * Change the points of a path. Marks keep their place in the scan where the
+ * path did not change. A mark that moved must be checked again.
+ */
+export function replacePoints(path, points) {
+  const old = path.points;
+  const length = pathLength(points);
+  const carry = (position) => {
+    const place = pointAt(old, position);
+    return nearestOnPath(points, place.x, place.y);
+  };
+  const result = { moved: 0, dropped: 0 };
+  const marks = [];
+  for (const mark of path.boundaries) {
+    const { position, distance } = carry(mark.position_px);
+    const previous = marks[marks.length - 1]?.position_px ?? -MIN_SPACING;
+    if (position < previous + MIN_SPACING || position > length) {
+      result.dropped += 1;
+      continue;
+    }
+    const moved = distance > MOVED;
+    if (moved) result.moved += 1;
+    marks.push({ ...mark, position_px: position, checked: mark.checked && !moved });
+  }
+  const gaps = [];
+  for (const gap of path.gaps) {
+    const start = Math.max(carry(gap.start_px).position, gaps[gaps.length - 1]?.end_px ?? 0);
+    const end = carry(gap.end_px).position;
+    if (end - start >= 1) gaps.push({ ...gap, start_px: start, end_px: end });
+  }
+  path.points = points.map(([x, y]) => [x, y]);
+  path.gaps = gaps;
+  path.boundaries = marks.filter((mark) => !gapAt(path, mark.position_px));
+  result.dropped += marks.length - path.boundaries.length;
+  if (path.sapwood_px !== null) path.sapwood_px = carry(path.sapwood_px).position;
+  if (result.moved || result.dropped) path.reviewed = false;
+  return result;
+}

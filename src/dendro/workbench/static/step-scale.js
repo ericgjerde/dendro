@@ -1,0 +1,188 @@
+// Step 1: how many pixels are one millimeter.
+
+import { MM_PER_INCH } from "./model.js";
+import { badge, button, field, h, live, notice, numberIn } from "./ui.js";
+
+const SUSPECT = [72, 96]; // Programs write these values when they do not know the real one.
+const number = (value) => value.toLocaleString("en-US", { maximumFractionDigits: 1 });
+
+export const scaleStep = {
+  key: "scale",
+  title: "Scale",
+  arrange: ({ bench }) => bench.arrange({ strip: false }),
+  leave: ({ bench }) => {
+    bench.pair = [];
+    bench.scanView.pair = [];
+    bench.setScanTool(null);
+  },
+
+  state({ store }) {
+    const { dpi, confirmed } = store.session.scale;
+    if (!dpi) return ["open", "Not set"];
+    if (!confirmed) return ["attention", "Not confirmed"];
+    return disagreement(store.session.scale) ? ["attention", "Differs from the file"] : ["done", `${number(dpi)} DPI`];
+  },
+
+  panel(context) {
+    const { store } = context;
+    return [
+      h("h2", {}, "Set the scale"),
+      h(
+        "p",
+        {},
+        "The scale turns pixels into millimeters. A scanner writes it into the file as DPI, the number of dots per inch. Every ring width depends on it.",
+      ),
+      live(() => store.session.scale, () => enteredScale(context)),
+      live(() => [context.bench.pair, context.bench.scanView.tool], () => h("section", { class: "box" }, calibration(context))),
+    ];
+  },
+};
+
+/** The same rule as `scale_disagreement` in summary.py. */
+function disagreement({ dpi, metadata_dpi: stated }) {
+  if (!dpi || !stated || Math.abs(dpi / stated - 1) <= 0.01) return "";
+  const factor = (Math.max(dpi, stated) / Math.min(dpi, stated)).toFixed(2);
+  return `The file says ${number(stated)} DPI, but you entered ${number(dpi)} DPI. If the file is right, every width will be wrong by a factor of ${factor}.`;
+}
+
+function enteredScale({ store }) {
+  const { scale } = store.session;
+  const { width, height, dpi_x: across, dpi_y: down } = store.scan;
+  const stated = scale.metadata_dpi;
+  const size = h("p", { class: "note", "aria-live": "polite" });
+  const warning = h("div", {});
+  const use = button("Use this value", () => save(numberIn(input)), { kind: "primary" });
+  const input = h("input", {
+    type: "text",
+    inputmode: "decimal",
+    autocomplete: "off",
+    value: scale.dpi ? String(scale.dpi) : "",
+    oninput: () => describe(),
+    onkeydown: (event) => event.key === "Enter" && !use.disabled && use.click(),
+  });
+
+  const valid = (dpi) => dpi !== null && dpi >= 10 && dpi <= 50000;
+
+  function describe() {
+    const dpi = numberIn(input);
+    use.disabled = !valid(dpi);
+    use.querySelector("span").textContent = valid(dpi) ? `Use ${number(dpi)} DPI` : "Use this value";
+    if (valid(dpi)) {
+      const inches = [width, height].map((pixels) => (pixels / dpi).toFixed(1)).join(" × ");
+      const mm = [width, height].map((pixels) => Math.round((pixels / dpi) * MM_PER_INCH)).join(" × ");
+      size.textContent = `The scan is then ${inches} inches, or ${mm} mm. Compare this with the real piece of wood.`;
+    } else size.textContent = "Enter a number from 10 to 50,000.";
+    const text = valid(dpi) ? disagreement({ dpi, metadata_dpi: stated }) : "";
+    warning.replaceChildren(...(text ? [notice("attention", text)] : []));
+  }
+
+  function save(dpi) {
+    const same = stated && Math.abs(dpi - stated) < 0.05;
+    store.change(`Confirmed the scale of ${number(dpi)} DPI`, (draft) => {
+      draft.scale = {
+        ...draft.scale,
+        dpi: same ? stated : dpi,
+        source: same ? "metadata" : "entered",
+        confirmed: true,
+        calibration: null,
+      };
+    });
+  }
+
+  let source;
+  if (!stated) {
+    source = notice(
+      "attention",
+      "This file does not state its DPI. Enter the value that was set in the scanner program, or measure a known distance below.",
+    );
+  } else if (SUSPECT.includes(Math.round(stated))) {
+    source = notice(
+      "attention",
+      `The file says ${number(stated)} DPI. Many programs write this number when they do not know the real one. Check it before you use it.`,
+    );
+  } else source = h("p", {}, `The scan file says ${number(stated)} DPI.`);
+  const uneven = across && down && Math.abs(across / down - 1) > 0.01;
+  describe();
+  return [
+    source,
+    uneven &&
+      notice(
+        "attention",
+        `The file gives ${number(across)} DPI across and ${number(down)} DPI down. Widths are right only when both are the same. Scan the sample again if you can.`,
+      ),
+    h("div", { class: "field-row" }, field("Dots per inch", input, { unit: "DPI" }), use),
+    size,
+    warning,
+    scale.confirmed
+      ? badge("done", scale.source === "calibrated" ? `${number(scale.dpi)} DPI, measured on the scan` : `${number(scale.dpi)} DPI confirmed`)
+      : badge("attention", "Not confirmed yet"),
+  ];
+}
+
+function calibration({ store, bench }) {
+  const { pair } = bench;
+  const active = bench.scanView.tool === "pair";
+  const heading = h("h3", {}, "Measure a known distance");
+  if (!active) {
+    return [
+      heading,
+      h("p", {}, "Use this when a ruler is on the scan, or when you know the size of the wood."),
+      button("Choose two points", () => {
+        bench.pair = [];
+        bench.scanView.pair = [];
+        bench.setScanTool("pair");
+      }),
+    ];
+  }
+  const stop = button("Stop", () => {
+    bench.pair = [];
+    bench.scanView.pair = [];
+    bench.setScanTool(null);
+  });
+  if (pair.length < 2) {
+    return [
+      heading,
+      notice("info", pair.length ? "Now click on the second point." : "Click on the first point in the scan. Zoom in for a more exact point."),
+      stop,
+    ];
+  }
+  const pixels = Math.hypot(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]);
+  const result = h("p", { class: "note", "aria-live": "polite" });
+  const distance = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", oninput: () => describe() });
+  const unit = h("select", { "aria-label": "Unit", onchange: () => describe() }, h("option", { value: 1 }, "mm"), h("option", { value: MM_PER_INCH }, "inches"));
+  const use = button("Use this scale", () => save(), { kind: "primary", disabled: true });
+
+  function values() {
+    const given = numberIn(distance);
+    if (given === null || given <= 0) return null;
+    const mm = given * Number(unit.value);
+    return { mm, dpi: Math.round((pixels / mm) * MM_PER_INCH * 10) / 10 };
+  }
+  function describe() {
+    const found = values();
+    use.disabled = !found || found.dpi < 10 || found.dpi > 50000;
+    result.textContent = found ? `The points are ${number(pixels)} pixels apart. This gives ${number(found.dpi)} DPI.` : "";
+  }
+  function save() {
+    const { mm, dpi } = values();
+    bench.pair = [];
+    bench.scanView.pair = [];
+    bench.setScanTool(null);
+    store.change(`Measured the scale: ${number(dpi)} DPI`, (draft) => {
+      draft.scale = {
+        ...draft.scale,
+        dpi,
+        source: "calibrated",
+        confirmed: true,
+        calibration: { points: pair, distance_mm: mm },
+      };
+    });
+  }
+  return [
+    heading,
+    h("p", {}, "Drag a point to correct it."),
+    h("div", { class: "field-row" }, field("Real distance", distance), unit),
+    result,
+    h("div", { class: "row" }, use, stop),
+  ];
+}
