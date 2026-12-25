@@ -193,7 +193,16 @@ def test_report_is_valid_json(world, model, rings):
     assert record["status"] == result.status
     assert record["summary"].endswith(".")
     assert (record["felling"] is None) == (record["status"] not in ("recommended", "placed"))
-    assert record["best_candidate"]["outer_ring_year"] == record["outer_ring_year"]
+    assert record["best_candidate"]["outer_ring_year"] == result.outer_ring_year
+
+
+def test_an_undated_record_names_no_year(world, model):
+    result = date_series(world.tree(1789, 150), model=model, species="TSCA", location=PLACE)
+    record = to_dict(replace(result, status="undated"))
+    assert record["outer_ring_year"] is record["probability"] is record["placement_probability"] is None
+    assert record["curve"] is record["sample"]["first_ring_year"] is None
+    assert record["rings_to_check"] == record["local_support"] == []
+    assert record["best_candidate"]["outer_ring_year"] == record["alternatives"][0]["year"] == 1789
 
 
 @pytest.mark.parametrize(

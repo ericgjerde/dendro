@@ -87,9 +87,14 @@ def _numbers(values: np.ndarray) -> list[float | None]:
 
 
 def to_dict(result: SeriesDating) -> dict:
-    """JSON-ready description of one dated series."""
+    """JSON-ready description of one dated series.
+
+    An undated sample has no year. Its best guess is only in ``best_candidate``.
+    """
     shown = np.flatnonzero(result.posterior >= 5e-4)
-    year = result.outer_ring_year
+    best = result.outer_ring_year
+    dated = result.status != "undated"
+    year = best if dated else None
     record = {
         "status": result.status,
         "outer_ring_year": year,
@@ -116,11 +121,11 @@ def to_dict(result: SeriesDating) -> dict:
                 "years": list(check.years),
                 "count": check.count,
             }
-            for check in result.rings_to_check
+            for check in (result.rings_to_check if dated else ())
         ],
-        "local_support": result.local_support,
+        "local_support": list(result.local_support) if dated else [],
         "curve": None
-        if result.signal is None
+        if result.signal is None or not dated
         else {
             "years": result.ring_years.tolist(),
             "sample": _numbers(result.signal),
@@ -150,7 +155,7 @@ def to_dict(result: SeriesDating) -> dict:
         "sample": {
             "name": result.name,
             "rings": result.rings,
-            "first_ring_year": None if result.ring_years is None else int(result.ring_years[0]),
+            "first_ring_year": int(result.ring_years[0]) if dated and result.ring_years is not None else None,
             "bark_edge": result.bark_edge,
             "ring_count": result.ring_count,
             "orientation": result.orientation,
@@ -161,8 +166,8 @@ def to_dict(result: SeriesDating) -> dict:
         "engine": ENGINE,
         "reference_bank": {"version": result.bank_version, "fingerprint": result.bank_fingerprint},
         "best_candidate": None
-        if year is None
-        else {"outer_ring_year": year, "probability": round(result.probability, 6)},
+        if best is None
+        else {"outer_ring_year": best, "probability": round(result.probability, 6)},
     }
     if result.alone is not None:
         record["supported_by"] = list(result.supported_by)
