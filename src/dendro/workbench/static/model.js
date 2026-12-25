@@ -68,7 +68,7 @@ export function nearestOnPath(points, x, y) {
     const dx = points[i][0] - x0;
     const dy = points[i][1] - y0;
     const squared = dx * dx + dy * dy;
-    const length = Math.sqrt(squared);
+    const length = Math.hypot(dx, dy); // As in pathLength. Another formula can place the end of a path behind its end.
     const share = squared ? Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / squared)) : 0;
     const distance = Math.hypot(x - x0 - share * dx, y - y0 - share * dy);
     if (distance < best.distance) best = { position: start + share * length, distance, segment: i - 1 };
