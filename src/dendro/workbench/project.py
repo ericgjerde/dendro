@@ -30,7 +30,14 @@ from typing import Any, BinaryIO
 
 from ..imaging import session as sessions
 from ..imaging.session import SessionError, utc_now
-from .errors import Conflict, NotFound, OtherScanName, ScanUnavailable, WorkbenchError
+from .errors import (
+    Conflict,
+    NotFound,
+    OtherScanName,
+    ProjectUnavailable,
+    ScanUnavailable,
+    WorkbenchError,
+)
 from .scans import file_stamp
 
 PROJECT_FORMAT = "dendro-project"
@@ -303,7 +310,15 @@ class Project:
     # ----------------------------------------------------------------------
     # Samples
 
+    def _check_folder(self) -> None:
+        """A folder on an external disk can be gone for a while. Its samples are not gone."""
+        if not (self.folder / "sessions").is_dir():
+            raise ProjectUnavailable(
+                f"The project folder {self.folder} cannot be reached. Connect its disk or put the folder back."
+            )
+
     def sample_ids(self) -> list[str]:
+        self._check_folder()
         suffix = ".session.json"
         names = (path.name.removesuffix(suffix) for path in (self.folder / "sessions").glob(f"*{suffix}"))
         return sorted(name for name in names if _is_identifier(name))
@@ -369,6 +384,7 @@ class Project:
         path = self._session_path(sample_id)
         with self._lock:
             if not path.exists():
+                self._check_folder()
                 raise NotFound("There is no such sample in this project.")
             try:
                 return self._valid_session(path, sample_id), ""

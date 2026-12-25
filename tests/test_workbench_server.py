@@ -616,6 +616,18 @@ def test_a_change_counts_as_saved_when_only_its_copy_in_the_history_fails(client
     )
 
 
+def test_a_change_waits_while_the_project_folder_is_out_of_reach(client, sample, tmp_path):
+    """The page tries again after an answer of 500 or more. After any other error it asks for an undo."""
+    session = with_marks(sample["session"], [10, 30, 55])
+    client.folder.rename(tmp_path / "unplugged")
+    error = save(client, session, 1, status=503)
+    assert error["code"] == "project_unavailable" and "Connect its disk" in error["message"]
+    client.call("GET", "/api/project", status=503)
+    assert not client.folder.exists()
+    (tmp_path / "unplugged").rename(client.folder)
+    assert save(client, session, 1)["revision"] == 2
+
+
 def test_a_new_run_opens_the_project_as_it_was(client, sample, tmp_path):
     save(client, with_marks(sample["session"], [10, 30, 55]), 1)
     client.call("PUT", "/api/project", {"name": "Old house", "place": {"name": "Walpole"}, "years": {"from": 1700, "to": 1800}})

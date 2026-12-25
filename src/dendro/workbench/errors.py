@@ -40,6 +40,13 @@ class ScanUnavailable(WorkbenchError):
     code = "scan_unavailable"
 
 
+class ProjectUnavailable(WorkbenchError):
+    """The project folder is out of reach. The page keeps the changes and saves them when it is back."""
+
+    status = 503
+    code = "project_unavailable"
+
+
 class NoReferences(WorkbenchError):
     """There are no reference trees, so nothing can be dated."""
 
