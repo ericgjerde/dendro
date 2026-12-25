@@ -245,9 +245,9 @@ def date(
 ):
     """Date ring-width series, each on its own.
 
-    MEASUREMENTS are CSV files, saved sessions or Tucson files (.rwl). The
-    result is a date only if its probability is at least 99 %. For timbers from
-    one building, date-building is much stronger.
+    MEASUREMENTS are CSV files, sessions of dendro measure or Tucson files
+    (.rwl). The result is a date only if its probability is at least 99 %. For
+    timbers from one building, date-building is much stronger.
     """
     try:
         model = NetworkModel(_bank(bank_path))
@@ -373,9 +373,10 @@ def date_building_command(
 ):
     """Date all timbers of one building together.
 
-    The timbers support each other, so short samples can get a date that they
-    would not get alone. A stray timber does not disturb the others. Rings must
-    run from pith to bark.
+    MEASUREMENTS are CSV files, sessions of dendro measure or Tucson files
+    (.rwl), with rings from pith to bark. The timbers support each other, so
+    short samples can get a date that they would not get alone. A stray timber
+    does not disturb the others.
     """
     if not measurements and table is None:
         raise click.UsageError("Give measurement files or a --table.")

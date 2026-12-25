@@ -853,6 +853,12 @@ def load_measurement_session(filepath: str | Path) -> pd.DataFrame:
         raise ValueError(f"Invalid measurement session {filepath}: expected a JSON object")
 
     schema_version = payload.get("schema_version", 1)
+    if schema_version == 3:
+        raise ValueError(
+            f"{filepath.name} is a session of the workbench. Open the sample in the workbench, "
+            "go to the page Report and create the file 'Ring widths as a table'. "
+            "This command reads that CSV file."
+        )
     if (
         isinstance(schema_version, bool)
         or not isinstance(schema_version, int)

@@ -153,7 +153,7 @@ On an M1 Max, 6 timbers took 4 seconds, 12 took 15 seconds and 20 took 44 second
 | `measurements/<sample>-average.csv` | The average of all paths that fit together. This is the series that the program dates. |
 | `measurements/<sample>.rwl` | Tucson file with calendar years, only for a reliable date |
 | `measurements/<sample>-ring-numbers.rwl` | Tucson file of an undated sample. Ring 1 has the year 1. |
-| `measurements/<sample>.session.json` | All measurements and settings |
+| `measurements/<sample>.session.json` | All measurements and settings. `dendro date` does not read this file. |
 
 These files do not change when you correct the sample later. Create them again after a correction. New files replace the old ones, and a Tucson file or an average that no longer applies is removed.
 

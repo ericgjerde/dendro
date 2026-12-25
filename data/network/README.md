@@ -52,6 +52,8 @@ uv run python scripts/validate_network.py radii       # one core of a tree and t
 uv run python scripts/validate_network.py classic     # both engines on the same samples and sites
 ```
 
+After the blind test, its files became witnesses too, and the audit found more errors. A bank that you build with `--held-out` today has one site and 57 series less than the bank of the published studies. Commit `6fe8d0e` builds that bank exactly.
+
 Those results can be too good, because the same data shaped the engine. The blind test used 72 sites in 36 places that nobody had looked at. [Its rules](blind-test.md) were fixed before the first of these files was opened.
 
 ```bash
@@ -63,6 +65,19 @@ uv run python scripts/blind_test.py report
 The test ran on 25 December 2026 from commit `6fe8d0e`. The bank of the package, later corrections and later code had no part in it. To repeat it, check out that commit, run `fetch`, build the bank with `--held-out`, and run the test. Its CSV files must equal the published ones.
 
 Results: [docs/validation/network-1](../../docs/validation/network-1/README.md).
+
+**The bank of the package** holds 523 sites, 112 more than the bank of the studies. It was checked with the same samples. Again, the references of a sample's own site and of its neighbours were left out.
+
+| Samples, counted with care | Number | Dates | Right |
+| --- | ---: | ---: | ---: |
+| Timbers of old buildings, dated together | 495 | 378 | 378 |
+| The external study | 1,634 | 566 | 564 |
+| Pieces from every fifth site | 5,367 | 899 | 899 |
+| Simulated buildings from every fifth site, all versions | 4,763 | 1,107 | 1,104 |
+
+```bash
+uv run python scripts/validate_network.py pieces --bank src/dendro/dating/data/northeast.npz --every 5 --dry-run
+```
 
 ## Credit
 

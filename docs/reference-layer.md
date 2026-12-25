@@ -147,7 +147,7 @@ ids = write_rwl_file("pisgah.rwl", [series], header=RWLHeader("PIS", "Pisgah", "
 
 ## Download
 
-See the [README](../README.md#references-and-validation) for the commands.
+[The classic engine](classic-engine.md#references) shows the commands.
 
 - **Area.** All US states, and Canada as one area, because NOAA's file names do not show the province. `--near` uses NOAA's [study search](https://www.ncei.noaa.gov/access/paleo-search/api) and then checks the distance to each site.
 - **Faults.** A lost connection or a busy server gets three new attempts, after 1, 4 and 16 seconds. An empty answer, a web page or a file with another size than NOAA's listing is refused. A file appears on disk only when it is complete. The command lists each file that failed or cannot be read, and then ends with exit code 1. `dendro parse` shows the reason for one file.

@@ -22,6 +22,11 @@
    "reason": "The site matches the network one year later."
   },
   {
+   "site": "PA018",
+   "years": -1,
+   "reason": "18 of 20 other sites match best one year earlier."
+  },
+  {
    "site": "MA012",
    "series": "phd6a",
    "years": 74,
@@ -50,6 +55,11 @@
    "site": "NH006",
    "before": 1666,
    "reason": "Before about 1665 all trees match the network three years earlier than stated."
+  },
+  {
+   "site": "VA015",
+   "before": 1686,
+   "reason": "Before about 1685 the oldest trees match the network one year earlier than stated."
   }
  ],
  "excluded_series": [
@@ -61,6 +71,29 @@
    "probability": 0.0939,
    "best": 3.9,
    "stated": -0.7
+  },
+  {
+   "site": "CAN721",
+   "series": "21b",
+   "reason": "no support at its date",
+   "shift": -15,
+   "probability": 0.1092,
+   "best": 4.1,
+   "stated": 1.0
+  },
+  {
+   "site": "CANA037",
+   "series": "120031",
+   "reason": "Before about 1760 the core is 15 years too late in relation to its later part."
+  },
+  {
+   "site": "CANA075",
+   "series": "841111",
+   "reason": "no support at its date",
+   "shift": -5,
+   "probability": 0.1047,
+   "best": 4.0,
+   "stated": -0.1
   },
   {
    "site": "CANA269",
@@ -90,6 +123,493 @@
    "stated": -8.0
   },
   {
+   "site": "CANA648",
+   "series": "ONR25A",
+   "reason": "no support at its date",
+   "shift": -304,
+   "probability": 0.0798,
+   "best": 4.0,
+   "stated": 0.3
+  },
+  {
+   "site": "HF409-ACSH",
+   "series": "NRP2013n",
+   "reason": "no support at its date",
+   "shift": -385,
+   "probability": 0.068,
+   "best": 3.5,
+   "stated": -5.3
+  },
+  {
+   "site": "HF409-ACSH",
+   "series": "NRP2013s",
+   "reason": "no support at its date",
+   "shift": -366,
+   "probability": 0.1731,
+   "best": 4.6,
+   "stated": -0.0
+  },
+  {
+   "site": "HF409-ACSH",
+   "series": "NRP2015n",
+   "reason": "no support at its date",
+   "shift": 11,
+   "probability": 0.4193,
+   "best": 6.6,
+   "stated": -4.1
+  },
+  {
+   "site": "HF409-ACSH",
+   "series": "NRP2034e",
+   "reason": "no support at its date",
+   "shift": -259,
+   "probability": 0.5723,
+   "best": 6.6,
+   "stated": -1.8
+  },
+  {
+   "site": "HF409-ACSH",
+   "series": "NRP2034n",
+   "reason": "no support at its date",
+   "shift": -323,
+   "probability": 0.2763,
+   "best": 5.6,
+   "stated": 0.0
+  },
+  {
+   "site": "HF409-ACSH",
+   "series": "NRP2036s",
+   "reason": "no support at its date",
+   "shift": -167,
+   "probability": 0.1182,
+   "best": 4.3,
+   "stated": 0.6
+  },
+  {
+   "site": "HF409-BEAL",
+   "series": "NRP2001w",
+   "reason": "no support at its date",
+   "shift": -236,
+   "probability": 0.0721,
+   "best": 3.7,
+   "stated": -1.7
+  },
+  {
+   "site": "HF409-BEAL",
+   "series": "NRP2006e",
+   "reason": "no support at its date",
+   "shift": -479,
+   "probability": 0.1341,
+   "best": 4.4,
+   "stated": 0.5
+  },
+  {
+   "site": "HF409-BEAL",
+   "series": "NRP2012e",
+   "reason": "no support at its date",
+   "shift": -288,
+   "probability": 0.1348,
+   "best": 4.5,
+   "stated": 0.1
+  },
+  {
+   "site": "HF409-BEAL",
+   "series": "NRP2043s",
+   "reason": "no support at its date",
+   "shift": -90,
+   "probability": 0.0946,
+   "best": 3.8,
+   "stated": 0.1
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2005n",
+   "reason": "no support at its date",
+   "shift": -207,
+   "probability": 0.1997,
+   "best": 5.0,
+   "stated": -3.0
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2007e",
+   "reason": "no support at its date",
+   "shift": -85,
+   "probability": 0.2456,
+   "best": 5.1,
+   "stated": 0.0
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2025s",
+   "reason": "no support at its date",
+   "shift": 28,
+   "probability": 0.2917,
+   "best": 5.4,
+   "stated": -0.7
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2032s",
+   "reason": "no support at its date",
+   "shift": -146,
+   "probability": 0.4235,
+   "best": 6.6,
+   "stated": -0.5
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2032w",
+   "reason": "no support at its date",
+   "shift": -660,
+   "probability": 0.0376,
+   "best": 2.8,
+   "stated": -0.3
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2035n",
+   "reason": "no support at its date",
+   "shift": -283,
+   "probability": 0.1975,
+   "best": 5.2,
+   "stated": -1.9
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2035s",
+   "reason": "no support at its date",
+   "shift": -392,
+   "probability": 0.1713,
+   "best": 4.8,
+   "stated": -1.8
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP2044w",
+   "reason": "no support at its date",
+   "shift": 31,
+   "probability": 0.1693,
+   "best": 4.8,
+   "stated": -0.7
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP3006n",
+   "reason": "no support at its date",
+   "shift": -460,
+   "probability": 0.241,
+   "best": 5.3,
+   "stated": -1.4
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP3006s",
+   "reason": "no support at its date",
+   "shift": -422,
+   "probability": 0.4466,
+   "best": 6.1,
+   "stated": -3.5
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP3075e",
+   "reason": "no support at its date",
+   "shift": -346,
+   "probability": 0.052,
+   "best": 3.4,
+   "stated": 0.5
+  },
+  {
+   "site": "HF409-FAGR",
+   "series": "NRP3075w",
+   "reason": "no support at its date",
+   "shift": -133,
+   "probability": 0.0436,
+   "best": 3.0,
+   "stated": 0.7
+  },
+  {
+   "site": "HF409-FRAM",
+   "series": "NRP2003e",
+   "reason": "no support at its date",
+   "shift": -126,
+   "probability": 0.0973,
+   "best": 3.9,
+   "stated": -0.9
+  },
+  {
+   "site": "HF409-FRAM",
+   "series": "NRP2003s",
+   "reason": "no support at its date",
+   "shift": -211,
+   "probability": 0.1545,
+   "best": 4.7,
+   "stated": 0.0
+  },
+  {
+   "site": "HF409-FRAM",
+   "series": "NRP2031e",
+   "reason": "no support at its date",
+   "shift": -381,
+   "probability": 0.1031,
+   "best": 4.2,
+   "stated": -0.4
+  },
+  {
+   "site": "HF409-FRAM",
+   "series": "NRP2031n",
+   "reason": "no support at its date",
+   "shift": -384,
+   "probability": 0.1516,
+   "best": 4.6,
+   "stated": -0.6
+  },
+  {
+   "site": "HF409-FRAM",
+   "series": "NRP2031s",
+   "reason": "no support at its date",
+   "shift": -256,
+   "probability": 0.3771,
+   "best": 5.7,
+   "stated": -1.5
+  },
+  {
+   "site": "HF409-FRAM",
+   "series": "NRP2038e",
+   "reason": "no support at its date",
+   "shift": 35,
+   "probability": 0.1039,
+   "best": 4.2,
+   "stated": 1.0
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP3003n",
+   "reason": "no support at its date",
+   "shift": -139,
+   "probability": 0.2658,
+   "best": 5.1,
+   "stated": 0.0
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP3003s",
+   "reason": "no support at its date",
+   "shift": -183,
+   "probability": 0.0977,
+   "best": 4.0,
+   "stated": -2.2
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP3007n",
+   "reason": "no support at its date",
+   "shift": -241,
+   "probability": 0.1321,
+   "best": 4.4,
+   "stated": 0.6
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP3067e",
+   "reason": "no support at its date",
+   "shift": -505,
+   "probability": 0.2313,
+   "best": 4.8,
+   "stated": -1.3
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP3067w",
+   "reason": "no support at its date",
+   "shift": -324,
+   "probability": 0.1433,
+   "best": 4.5,
+   "stated": -2.3
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP3070e",
+   "reason": "no support at its date",
+   "shift": -505,
+   "probability": 0.0716,
+   "best": 3.6,
+   "stated": -3.0
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP3070w",
+   "reason": "no support at its date",
+   "shift": -260,
+   "probability": 0.117,
+   "best": 4.0,
+   "stated": -1.2
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP4107S",
+   "reason": "no support at its date",
+   "shift": -527,
+   "probability": 0.2756,
+   "best": 5.7,
+   "stated": -0.9
+  },
+  {
+   "site": "HF409-TSCA",
+   "series": "NRP4109E",
+   "reason": "no support at its date",
+   "shift": -59,
+   "probability": 0.1662,
+   "best": 4.1,
+   "stated": 0.4
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS1029s",
+   "reason": "no support at its date",
+   "shift": -418,
+   "probability": 0.3914,
+   "best": 5.4,
+   "stated": -0.4
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS1032e",
+   "reason": "no support at its date",
+   "shift": -160,
+   "probability": 0.2778,
+   "best": 4.4,
+   "stated": -0.2
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS1044n",
+   "reason": "no support at its date",
+   "shift": -31,
+   "probability": 0.1335,
+   "best": 4.1,
+   "stated": 0.9
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS1044s",
+   "reason": "no support at its date",
+   "shift": -453,
+   "probability": 0.1261,
+   "best": 3.9,
+   "stated": 0.0
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2010s",
+   "reason": "no support at its date",
+   "shift": -397,
+   "probability": 0.4491,
+   "best": 5.9,
+   "stated": -0.7
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2012s",
+   "reason": "no support at its date",
+   "shift": -395,
+   "probability": 0.1377,
+   "best": 3.8,
+   "stated": 0.8
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2039e",
+   "reason": "no support at its date",
+   "shift": -535,
+   "probability": 0.2824,
+   "best": 5.0,
+   "stated": -2.3
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2087n",
+   "reason": "no support at its date",
+   "shift": -183,
+   "probability": 0.0789,
+   "best": 3.3,
+   "stated": -0.5
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2116n",
+   "reason": "no support at its date",
+   "shift": -459,
+   "probability": 0.1013,
+   "best": 3.5,
+   "stated": -3.7
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2116s",
+   "reason": "no support at its date",
+   "shift": -606,
+   "probability": 0.0868,
+   "best": 3.3,
+   "stated": -3.2
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2120s",
+   "reason": "no support at its date",
+   "shift": -183,
+   "probability": 0.1065,
+   "best": 3.7,
+   "stated": -0.9
+  },
+  {
+   "site": "HF410-TSCA",
+   "series": "PS2124n",
+   "reason": "no support at its date",
+   "shift": -6,
+   "probability": 0.4013,
+   "best": 5.4,
+   "stated": -1.2
+  },
+  {
+   "site": "HF411-ACRU",
+   "series": "RH2115s",
+   "reason": "no support at its date",
+   "shift": -460,
+   "probability": 0.3762,
+   "best": 5.5,
+   "stated": 0.8
+  },
+  {
+   "site": "HF411-PCRU",
+   "series": "RH1115n",
+   "reason": "no support at its date",
+   "shift": -291,
+   "probability": 0.1581,
+   "best": 4.6,
+   "stated": 0.1
+  },
+  {
+   "site": "IL006",
+   "series": "571813",
+   "reason": "Before about 1920 the core is one year too late in relation to its later part."
+  },
+  {
+   "site": "IL006",
+   "series": "571823",
+   "reason": "Before about 1920 the core is one year too late in relation to its later part."
+  },
+  {
+   "site": "IL015",
+   "series": "DIL101",
+   "reason": "no support at its date",
+   "shift": -108,
+   "probability": 0.0262,
+   "best": 2.8,
+   "stated": 0.8
+  },
+  {
    "site": "IL019",
    "series": "GCW02B",
    "reason": "no support at its date",
@@ -99,6 +619,15 @@
    "stated": -7.0
   },
   {
+   "site": "IL021",
+   "series": "RBO18B",
+   "reason": "no support at its date",
+   "shift": -486,
+   "probability": 0.0438,
+   "best": 3.0,
+   "stated": 0.6
+  },
+  {
    "site": "IL032",
    "series": "NSS06B",
    "reason": "no support at its date",
@@ -106,6 +635,15 @@
    "probability": 0.0934,
    "best": 4.2,
    "stated": 0.6
+  },
+  {
+   "site": "IN002",
+   "series": "GSF 19B",
+   "reason": "no support at its date",
+   "shift": 11,
+   "probability": 0.0355,
+   "best": 3.3,
+   "stated": -0.9
   },
   {
    "site": "IN031",
@@ -151,6 +689,15 @@
    "probability": 0.0376,
    "best": 3.0,
    "stated": 0.5
+  },
+  {
+   "site": "IN044",
+   "series": "SWL04B",
+   "reason": "no support at its date",
+   "shift": 1,
+   "probability": 0.1775,
+   "best": 4.7,
+   "stated": -0.2
   },
   {
    "site": "KY002",
@@ -226,6 +773,15 @@
   },
   {
    "site": "MA029",
+   "series": "MBL31A",
+   "reason": "no support at its date",
+   "shift": -182,
+   "probability": 0.0954,
+   "best": 4.0,
+   "stated": 0.3
+  },
+  {
+   "site": "MA029",
    "series": "MBL31B",
    "reason": "no support at its date",
    "shift": -181,
@@ -286,6 +842,15 @@
    "probability": 0.5196,
    "best": 7.0,
    "stated": -1.5
+  },
+  {
+   "site": "ME",
+   "series": "150207",
+   "reason": "no support at its date",
+   "shift": -83,
+   "probability": 0.1652,
+   "best": 4.9,
+   "stated": 0.8
   },
   {
    "site": "ME",
@@ -430,6 +995,15 @@
    "probability": 0.048,
    "best": 3.0,
    "stated": -1.1
+  },
+  {
+   "site": "MI029",
+   "series": "OXB007",
+   "reason": "no support at its date",
+   "shift": -466,
+   "probability": 0.0678,
+   "best": 3.1,
+   "stated": 0.1
   },
   {
    "site": "MI029",
@@ -644,6 +1218,15 @@
    "stated": -3.5
   },
   {
+   "site": "VA028",
+   "series": "rfqa08b",
+   "reason": "no support at its date",
+   "shift": -284,
+   "probability": 0.1685,
+   "best": 4.5,
+   "stated": -0.0
+  },
+  {
    "site": "VA031",
    "series": "zlbe05b",
    "reason": "no support at its date",
@@ -705,6 +1288,15 @@
    "probability": 0.0271,
    "best": 2.6,
    "stated": 1.0
+  },
+  {
+   "site": "VA038",
+   "series": "ET30A",
+   "reason": "no support at its date",
+   "shift": -171,
+   "probability": 0.2043,
+   "best": 5.2,
+   "stated": 0.8
   },
   {
    "site": "VA038",
@@ -777,6 +1369,15 @@
    "probability": 0.1389,
    "best": 4.6,
    "stated": -2.6
+  },
+  {
+   "site": "VT003",
+   "series": "BL-S38A",
+   "reason": "no support at its date",
+   "shift": -121,
+   "probability": 0.3029,
+   "best": 5.8,
+   "stated": 0.9
   },
   {
    "site": "VT003",
@@ -1130,6 +1731,24 @@
    "stated": 0.6
   },
   {
+   "site": "VT008",
+   "series": "BH-B73A",
+   "reason": "no support at its date",
+   "shift": -166,
+   "probability": 0.0607,
+   "best": 3.8,
+   "stated": 0.8
+  },
+  {
+   "site": "WI011",
+   "series": "GRL22A",
+   "reason": "no support at its date",
+   "shift": 31,
+   "probability": 0.1721,
+   "best": 4.6,
+   "stated": 0.4
+  },
+  {
    "site": "WI012",
    "series": "WBE12A",
    "reason": "no support at its date",
@@ -1201,6 +1820,14 @@
    "stated": -10.5
   },
   {
+   "site": "CANA632",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -331,
+   "probability": 0.7774,
+   "best": 7.6,
+   "stated": -0.9
+  },
+  {
    "site": "CANA657",
    "reason": "The site does not follow the network at its stated dates.",
    "shift": -345,
@@ -1209,8 +1836,48 @@
    "stated": -0.8
   },
   {
+   "site": "CANA670",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -71,
+   "probability": 0.1461,
+   "best": 4.6,
+   "stated": -0.5
+  },
+  {
+   "site": "CANA671",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -397,
+   "probability": 0.1299,
+   "best": 4.3,
+   "stated": -3.2
+  },
+  {
+   "site": "HF409-ACSH",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -144,
+   "probability": 0.5213,
+   "best": 5.9,
+   "stated": -2.6
+  },
+  {
+   "site": "HF409-FAGR",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -447,
+   "probability": 0.1016,
+   "best": 3.3,
+   "stated": -1.6
+  },
+  {
    "site": "ME015",
    "reason": "The file is labelled ring width but holds a density. Its values run against the sum of the site's own earlywood and latewood widths."
+  },
+  {
+   "site": "ME037",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -360,
+   "probability": 0.1261,
+   "best": 4.2,
+   "stated": -0.3
   },
   {
    "site": "MI027",
@@ -1233,6 +1900,22 @@
    "reason": "Longleaf pine from the southern states, used in a New York building. The stated place is not where the trees grew."
   },
   {
+   "site": "PA019",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -527,
+   "probability": 0.2056,
+   "best": 5.0,
+   "stated": -1.8
+  },
+  {
+   "site": "VA043",
+   "reason": "The site does not follow the network at its stated dates.",
+   "shift": -59,
+   "probability": 0.1003,
+   "best": 3.9,
+   "stated": -1.2
+  },
+  {
    "site": "WI061",
    "reason": "The site does not follow the network at its stated dates.",
    "shift": -246,
@@ -1245,293 +1928,398 @@
   {
    "site": "CAN705",
    "shift": 0,
-   "probability": 0.7682,
-   "best": 8.1,
-   "stated": 8.1
+   "probability": 0.3122,
+   "best": 6.1,
+   "stated": 6.1
   },
   {
-   "site": "CANA043",
+   "site": "CANA050",
    "shift": 0,
-   "probability": 0.9869,
-   "best": 12.1,
-   "stated": 12.1
+   "probability": 0.9733,
+   "best": 10.0,
+   "stated": 10.0
   },
   {
-   "site": "CANA636",
-   "shift": 0,
-   "probability": 0.9757,
-   "best": 10.5,
-   "stated": 10.5
+   "site": "CANA051",
+   "shift": 12,
+   "probability": 0.6839,
+   "best": 8.6,
+   "stated": 7.4
   },
   {
-   "site": "CANA654",
+   "site": "CANA625",
    "shift": 0,
-   "probability": 0.9668,
-   "best": 9.9,
-   "stated": 9.9
+   "probability": 0.9829,
+   "best": 10.1,
+   "stated": 10.1
+  },
+  {
+   "site": "CANA626",
+   "shift": 0,
+   "probability": 0.9285,
+   "best": 9.3,
+   "stated": 9.3
+  },
+  {
+   "site": "CANA631",
+   "shift": 0,
+   "probability": 0.9692,
+   "best": 9.7,
+   "stated": 9.7
+  },
+  {
+   "site": "CANA633",
+   "shift": -135,
+   "probability": 0.1954,
+   "best": 4.7,
+   "stated": 4.1
+  },
+  {
+   "site": "CANA648",
+   "shift": 0,
+   "probability": 0.5482,
+   "best": 6.6,
+   "stated": 6.6
   },
   {
    "site": "CANA656",
    "shift": 0,
-   "probability": 0.1834,
-   "best": 4.4,
-   "stated": 4.4
+   "probability": 0.498,
+   "best": 5.7,
+   "stated": 5.7
+  },
+  {
+   "site": "CANA663",
+   "shift": -60,
+   "probability": 0.1512,
+   "best": 4.6,
+   "stated": 2.8
+  },
+  {
+   "site": "CANA667",
+   "shift": -387,
+   "probability": 0.0985,
+   "best": 4.2,
+   "stated": 3.9
+  },
+  {
+   "site": "CANA668",
+   "shift": 0,
+   "probability": 0.225,
+   "best": 5.4,
+   "stated": 5.4
   },
   {
    "site": "IN037",
    "shift": 0,
-   "probability": 0.4706,
-   "best": 6.9,
-   "stated": 6.9
+   "probability": 0.64,
+   "best": 7.5,
+   "stated": 7.5
   },
   {
    "site": "IN046",
    "shift": -223,
-   "probability": 0.347,
-   "best": 5.7,
-   "stated": 2.2
+   "probability": 0.3643,
+   "best": 5.8,
+   "stated": 3.5
   },
   {
    "site": "MA021",
-   "shift": -195,
-   "probability": 0.2236,
-   "best": 4.7,
-   "stated": 3.0
+   "shift": 0,
+   "probability": 0.3935,
+   "best": 5.5,
+   "stated": 5.5
   },
   {
    "site": "MA022",
-   "shift": -431,
-   "probability": 0.1408,
-   "best": 3.9,
-   "stated": 2.4
+   "shift": -472,
+   "probability": 0.1337,
+   "best": 4.0,
+   "stated": 3.2
   },
   {
    "site": "MA034",
    "shift": 0,
-   "probability": 0.9297,
-   "best": 9.6,
-   "stated": 9.6
+   "probability": 0.9428,
+   "best": 9.9,
+   "stated": 9.9
   },
   {
    "site": "MD009",
-   "shift": -437,
-   "probability": 0.2448,
-   "best": 5.2,
-   "stated": 4.5
+   "shift": 0,
+   "probability": 0.9396,
+   "best": 9.3,
+   "stated": 9.3
   },
   {
    "site": "ME027",
    "shift": 0,
-   "probability": 0.2018,
-   "best": 4.8,
-   "stated": 4.8
+   "probability": 0.3069,
+   "best": 5.4,
+   "stated": 5.4
   },
   {
    "site": "ME028",
    "shift": 0,
-   "probability": 0.6448,
-   "best": 7.3,
-   "stated": 7.3
+   "probability": 0.7377,
+   "best": 7.7,
+   "stated": 7.7
   },
   {
    "site": "ME031",
    "shift": 0,
-   "probability": 0.9614,
-   "best": 9.4,
-   "stated": 9.4
+   "probability": 0.9736,
+   "best": 10.0,
+   "stated": 10.0
   },
   {
    "site": "ME033",
-   "shift": -536,
-   "probability": 0.2901,
-   "best": 5.0,
-   "stated": 3.4
-  },
-  {
-   "site": "ME034",
    "shift": 0,
-   "probability": 0.9342,
-   "best": 9.1,
-   "stated": 9.1
+   "probability": 0.3813,
+   "best": 5.5,
+   "stated": 5.5
   },
   {
    "site": "ME035",
    "reason": "too short to check"
   },
   {
-   "site": "ME037",
-   "shift": -360,
-   "probability": 0.153,
-   "best": 4.4,
-   "stated": 0.5
-  },
-  {
    "site": "ME048",
-   "shift": -90,
-   "probability": 0.548,
-   "best": 7.3,
-   "stated": 6.4
+   "shift": 0,
+   "probability": 0.9139,
+   "best": 9.2,
+   "stated": 9.2
   },
   {
    "site": "MI015",
    "shift": 0,
-   "probability": 0.5818,
-   "best": 5.8,
-   "stated": 5.8
+   "probability": 0.3104,
+   "best": 4.9,
+   "stated": 4.9
   },
   {
    "site": "MI017",
-   "shift": -70,
-   "probability": 0.0621,
-   "best": 2.1,
-   "stated": 2.0
+   "shift": 0,
+   "probability": 0.102,
+   "best": 2.5,
+   "stated": 2.5
   },
   {
    "site": "MI032",
    "shift": -115,
-   "probability": 0.2359,
-   "best": 4.9,
-   "stated": 0.6
+   "probability": 0.1529,
+   "best": 4.4,
+   "stated": 0.7
   },
   {
    "site": "MI035",
    "shift": 0,
-   "probability": 0.8161,
-   "best": 7.6,
-   "stated": 7.6
-  },
-  {
-   "site": "MI036",
-   "shift": 0,
-   "probability": 0.9877,
-   "best": 10.5,
-   "stated": 10.5
+   "probability": 0.9382,
+   "best": 8.8,
+   "stated": 8.8
   },
   {
    "site": "NC5",
    "shift": -567,
-   "probability": 0.2657,
-   "best": 5.2,
-   "stated": 3.8
+   "probability": 0.5548,
+   "best": 6.4,
+   "stated": 2.9
   },
   {
    "site": "NY043",
    "shift": 0,
-   "probability": 0.5909,
-   "best": 5.6,
-   "stated": 5.6
+   "probability": 0.8945,
+   "best": 8.1,
+   "stated": 8.1
   },
   {
    "site": "NY050",
-   "shift": 0,
-   "probability": 0.3396,
-   "best": 5.9,
-   "stated": 5.9
+   "shift": -276,
+   "probability": 0.1199,
+   "best": 4.7,
+   "stated": 4.6
   },
   {
    "site": "NY052",
-   "shift": -397,
-   "probability": 0.2511,
-   "best": 4.9,
-   "stated": 2.3
+   "shift": 0,
+   "probability": 0.305,
+   "best": 5.3,
+   "stated": 5.3
   },
   {
    "site": "NY053",
    "shift": 0,
-   "probability": 0.2517,
-   "best": 3.9,
-   "stated": 3.9
+   "probability": 0.6547,
+   "best": 6.3,
+   "stated": 6.3
   },
   {
    "site": "NY055",
-   "shift": -310,
-   "probability": 0.8184,
-   "best": 7.0,
-   "stated": 3.0
+   "shift": 0,
+   "probability": 0.9737,
+   "best": 9.6,
+   "stated": 9.6
+  },
+  {
+   "site": "OH019",
+   "shift": 0,
+   "probability": 0.339,
+   "best": 5.8,
+   "stated": 5.8
+  },
+  {
+   "site": "OH020",
+   "shift": 0,
+   "probability": 0.5953,
+   "best": 6.7,
+   "stated": 6.7
+  },
+  {
+   "site": "OH021",
+   "shift": 0,
+   "probability": 0.0757,
+   "best": 4.0,
+   "stated": 4.0
+  },
+  {
+   "site": "OH022",
+   "shift": -410,
+   "probability": 0.1611,
+   "best": 5.0,
+   "stated": 1.3
+  },
+  {
+   "site": "TN031",
+   "shift": 0,
+   "probability": 0.972,
+   "best": 17.1,
+   "stated": 17.1
   },
   {
    "site": "VA001",
    "shift": 0,
-   "probability": 0.926,
-   "best": 8.7,
-   "stated": 8.7
+   "probability": 0.7785,
+   "best": 7.2,
+   "stated": 7.2
   },
   {
    "site": "VA018",
    "shift": 0,
-   "probability": 0.1763,
-   "best": 4.5,
-   "stated": 4.5
+   "probability": 0.4092,
+   "best": 5.9,
+   "stated": 5.9
   },
   {
    "site": "VA030",
    "shift": 0,
-   "probability": 0.9796,
-   "best": 11.1,
-   "stated": 11.1
+   "probability": 0.9752,
+   "best": 9.9,
+   "stated": 9.9
   },
   {
    "site": "VA031",
    "shift": -136,
-   "probability": 0.4561,
-   "best": 5.8,
-   "stated": 1.2
-  },
-  {
-   "site": "VA038",
-   "shift": 0,
-   "probability": 0.9834,
-   "best": 10.2,
-   "stated": 10.2
+   "probability": 0.1538,
+   "best": 4.2,
+   "stated": 0.5
   },
   {
    "site": "VA039",
    "shift": 0,
-   "probability": 0.2131,
+   "probability": 0.2204,
    "best": 4.8,
    "stated": 4.8
   },
   {
    "site": "VA044",
-   "shift": -306,
-   "probability": 0.1494,
-   "best": 4.5,
-   "stated": 1.8
+   "shift": 21,
+   "probability": 0.079,
+   "best": 3.8,
+   "stated": 2.4
   },
   {
    "site": "VA047",
-   "shift": -400,
-   "probability": 0.1089,
-   "best": 3.7,
-   "stated": 2.9
+   "shift": -284,
+   "probability": 0.3015,
+   "best": 5.2,
+   "stated": 3.4
   },
   {
    "site": "VT003",
-   "shift": 0,
-   "probability": 0.1682,
-   "best": 4.6,
-   "stated": 4.6
+   "shift": -340,
+   "probability": 0.0829,
+   "best": 3.6,
+   "stated": 2.2
   },
   {
    "site": "VT004",
-   "shift": -361,
-   "probability": 0.2002,
+   "shift": -368,
+   "probability": 0.2585,
    "best": 5.2,
-   "stated": 4.7
+   "stated": 1.6
   },
   {
    "site": "VT008",
    "shift": 0,
-   "probability": 0.9614,
-   "best": 9.2,
-   "stated": 9.2
+   "probability": 0.9128,
+   "best": 8.8,
+   "stated": 8.8
   },
   {
-   "site": "WV027",
+   "site": "WI062",
+   "shift": -205,
+   "probability": 0.2362,
+   "best": 5.2,
+   "stated": 3.1
+  },
+  {
+   "site": "HF409-BEAL",
    "shift": 0,
-   "probability": 0.9657,
-   "best": 9.0,
-   "stated": 9.0
+   "probability": 0.9811,
+   "best": 9.7,
+   "stated": 9.7
+  },
+  {
+   "site": "HF409-BELE",
+   "shift": -254,
+   "probability": 0.3776,
+   "best": 6.6,
+   "stated": 6.2
+  },
+  {
+   "site": "HF409-FRAM",
+   "shift": -429,
+   "probability": 0.1202,
+   "best": 3.8,
+   "stated": 2.5
+  },
+  {
+   "site": "HF410-ACRU",
+   "shift": 0,
+   "probability": 0.8711,
+   "best": 8.2,
+   "stated": 8.2
+  },
+  {
+   "site": "HF410-FAGR",
+   "shift": 0,
+   "probability": 0.4445,
+   "best": 5.5,
+   "stated": 5.5
+  },
+  {
+   "site": "HF411-FAGR",
+   "shift": 29,
+   "probability": 0.1635,
+   "best": 4.3,
+   "stated": 2.9
+  },
+  {
+   "site": "HF411-PCRU",
+   "shift": 0,
+   "probability": 0.489,
+   "best": 5.5,
+   "stated": 5.5
   }
  ]
 }

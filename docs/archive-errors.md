@@ -1,8 +1,8 @@
 # Probable errors in published tree-ring files
 
-This list is a by-product of the [reference network](../data/network/README.md). Every open site was compared with all other sites, then every series with its own site and the network. The files below fit other years, hold another kind of data or name another species than the archive states.
+This list is a by-product of the [reference network](../data/network/README.md). Every site was compared with all other sites, then every series with its own site and the network. The files below fit other years, hold another kind of data or name another species than the archive states.
 
-These are statistical findings. The investigators have the wood and can check them. Nobody has reported them to NOAA yet.
+These are statistical findings. The investigators have the wood and can check them. This project has not reported them to NOAA yet.
 
 The columns *stated* and *better* give the correlation `r` and its `t` value with the signal that other sites predict, first at the published years and then at the years that fit. Sites with the same name or within 15 km took no part in the comparison.
 
@@ -14,6 +14,7 @@ The columns *stated* and *better* give the correlation `r` and its `t` value wit
 | `oh015` | Johnson Nature Preserve, Ohio | −1 | r = −0.09, t = −1.4 | r = 0.50, t = 8.6 | 227 |
 | `va024` | Shenandoah National Park, Virginia | −2 | r = −0.04, t = −0.6 | r = 0.53, t = 9.8 | 242 |
 | `in017` | Lilly-Dickey Woods, Indiana | +1 | r = −0.02, t = −0.2 | r = 0.55, t = 7.6 | 138 |
+| `pa018` | Ridgway, Pennsylvania | −1 | r = −0.07, t = −0.8 | r = 0.41, t = 5.2 | 134 |
 
 ## The early part of a site
 
@@ -21,8 +22,9 @@ The columns *stated* and *better* give the correlation `r` and its `t` value wit
 | --- | --- | --- | ---: | --- | --- | --- |
 | `mi004` | Alger County, Michigan | before about 1740 | −1 | r = 0.03, t = 0.3 | r = 0.51, t = 5.6 | r = 0.79, t = 19.9 |
 | `nh006` | Middle Pawtuckaway Mountain, New Hampshire | before about 1665 | −3 | r = 0.03, t = 0.4 | r = 0.39, t = 5.4 | r = 0.57, t = 12.0 |
+| `va015` | Ramseys Draft Recollection, Virginia | before about 1685 | −1 | r = −0.01, t = −0.1 | r = 0.53, t = 5.7 | r = 0.73, t = 18.5 |
 
-In both files the later rings are right. Some rings are probably missing or counted twice near the stated year.
+In these files the later rings are right. Some rings are probably missing or counted twice near the stated year.
 
 ## Single series
 
@@ -52,6 +54,16 @@ The first pair of columns compares the series with the other trees of its own si
 
 Two more are less certain, because the published years also have some support: `ny041` BEHNY07 (−95: r = 0.43 instead of 0.31 with its own site) and `va20` 4023 (−2: r = 0.48 instead of 0.40).
 
+## The early part of a single series
+
+Here too, the later rings are right. The numbers belong to the early part only. The two cores of `il006` come from one tree.
+
+| File | Series | Years | Correct by | Own site, stated | Own site, better | Network, stated | Network, better |
+| --- | --- | --- | ---: | --- | --- | --- | --- |
+| `il006` | 571813 | before about 1920 | −1 | r = −0.01, t = −0.1 | r = 0.53, t = 8.7 | r = −0.06, t = −0.9 | r = 0.38, t = 5.7 |
+| `il006` | 571823 | before about 1920 | −1 | r = 0.02, t = 0.2 | r = 0.59, t = 10.0 | r = 0.02, t = 0.3 | r = 0.45, t = 6.9 |
+| `cana037` | 120031 | before about 1760 | −15 | r = 0.14, t = 1.4 | r = 0.60, t = 7.2 | r = −0.07, t = −0.6 | r = 0.49, t = 5.5 |
+
 ## Wrong kind of data
 
 | File | Problem |
@@ -65,10 +77,11 @@ Two more are less certain, because the published years also have some support: `
 | File | Wrong code | Probably right |
 | --- | --- | --- |
 | `cana658` | QURU, red oak, in the NOAA template | TSCA, eastern hemlock, in the title and the data file |
+| `cana659` | TSCA, eastern hemlock, in the NOAA template | ACSH, sugar maple, in the title and the data file |
 | `mi031` | PIST, eastern white pine, in the NOAA template | TSCA, eastern hemlock, in the title and the data file |
 | `oh016` | QUAL, white oak, in the NOAA template | LITU, tuliptree, in the title and the data file |
 | `mi036` | PIST, eastern white pine, in the first line of the data file | BEAL, yellow birch, in the title, the template and the second line of the data file |
 
 ## How the reference bank treats them
 
-[`corrections.json`](../data/network/corrections.json) holds each correction with its reason. Whole-site errors are corrected, early parts are cut off, and doubtful series are left out. Another 101 series have no support at their published dates. Most of them are weak or disturbed trees, and nothing shows that their years are wrong.
+[`corrections.json`](../data/network/corrections.json) holds each correction with its reason. Whole-site errors are corrected, early parts are cut off, and doubtful series are left out. Another 15 sites and 167 series have no support at their published dates and are left out as well. Most of them are weak or disturbed trees, and nothing shows that their years are wrong.

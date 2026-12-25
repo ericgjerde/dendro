@@ -43,7 +43,7 @@ The other versions have no goal:
 
 - **Controls.** 0 of 3,284 controls got a claim. This is within the limit of 1 %. If half of all samples were controls, 100.0 % of the claims would be right.
 
-- **Archive dates.** Before the engine dated any sample, the checks in the rules found three series with a wrong date in the archive: IL006 571813 and IL006 571823 are one year too late, and CANA037 120031 is 15 years too late in the piece that ends in 1723.
+- **Archive dates.** Before the engine dated any sample, the checks in the rules found wrong dates in three cores ([details](../../archive-errors.md#the-early-part-of-a-single-series)). IL006 571813 and 571823 come from one tree and are one year too late before about 1920. CANA037 120031 is 15 years too late before about 1760.
 
 - **Left out.** [`sealed-notes.csv`](sealed-notes.csv) names 56 files and series that the rules leave out, with the reason.
 
@@ -66,7 +66,7 @@ Every wrong claim outside the main result, with its cause:
 | Whole series, counted with care | VA021 BWR50D | baldcypress | 1940 | 1939 | One ring is absent on the core, 8 years before the end. |
 | Whole series, absent rings known | WV009 PIRI40B | pitch pine | 2014 | 1938 | By chance, the core fitted when it was read from bark to pith. The program gives a warning when it reads a core in that direction. |
 | Whole series, counted with care | WV009 PIRI40B | pitch pine | 2014 | 1938 | The same core. |
-| Building, absent rings known | IL006 571823 | shortleaf pine | 1906 | 1905 | The archive date of this core is wrong by one year. The claimed year is right. |
+| Building, absent rings known | IL006 571823 | shortleaf pine | 1906 | 1905 | The archive date of this core is one year too late. The claimed year is right. |
 | Building, usual errors | OH013 HUB08A | American beech | 1999 | 1998 | One ring is absent on the core, 3 years before the end. |
 | Building, without the true year | CANA668 1328b | Norway spruce | 2006 | 1871 | The search left out the true years. |
 | Building, without the true year | CANA668 1317a | Norway spruce | 2009 | 1874 | Another timber of the same building. |

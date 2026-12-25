@@ -265,6 +265,7 @@ def test_bank_commands(world, tmp_path):
         (["date", "binary.csv"], "binary.csv is not a CSV file in UTF-8"),
         (["date", "binary.txt"], "Could not load measurement series from binary.txt"),
         (["date", "scan.tif"], "scan.tif is an image. Measure its rings first"),
+        (["date", "beam.session.json"], "beam.session.json is a session of the workbench."),
         (["date", "sill.csv", "--bank", "sill.csv"], "not a readable reference bank"),
         (["date-building", "-l", "NH"], "measurement files or a --table"),
         (["date-building", "sill.csv", "sill.csv", "-l", "NH"], "own name"),
@@ -279,6 +280,7 @@ def test_errors_are_short_and_clear(folder, monkeypatch, arguments, message):
     for name in ("binary.csv", "binary.txt"):
         (folder / name).write_bytes(b"\x92\x00\xff" * 50)
     (folder / "scan.tif").write_bytes(b"II*\x00")
+    (folder / "beam.session.json").write_text('{"format": "dendro-session", "schema_version": 3}')
     if arguments[0].startswith("date") and "--bank" not in arguments:
         arguments = [*arguments, "--bank", "bank.npz"]
     result = run(*arguments)

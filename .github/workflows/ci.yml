@@ -71,6 +71,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$wheel_env/bin/dendro" --version
           "$wheel_env/bin/dendro" info --reference "$GITHUB_WORKSPACE/data/reference" --json > info.json
+          "$wheel_env/bin/dendro" date "$GITHUB_WORKSPACE/tests/fixtures/known_samples/nh001_297031.csv" --species "red spruce" --location 43.08,-72.43 --json > date.json
           "$wheel_env/bin/dendro" date-classic "$GITHUB_WORKSPACE/tests/fixtures/known_samples/nh001_297031.csv" --reference "$GITHUB_WORKSPACE/data/reference" --era-start 1500 --era-end 2000 --json > classic.json
           "$wheel_env/bin/dendro" workbench house --no-browser --port 8733 > workbench.log 2>&1 &
           curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-connrefused --output page.html http://127.0.0.1:8733/
@@ -86,6 +87,8 @@ jobs:
           assert Path(dendro.__file__).resolve().is_relative_to(Path(os.environ["WHEEL_ENV"]).resolve())
           info = json.loads(Path("info.json").read_text())
           assert info["entries"] > 0 and info["reference_fingerprint"]
+          date = json.loads(Path("date.json").read_text())
+          assert (date["status"], date["outer_ring_year"]) == ("recommended", 1971)
           classic = json.loads(Path("classic.json").read_text())
           assert classic["best_candidate"]["outer_ring_year"] == 1971
           assert classic["sample"]["bark_edge"] is False
