@@ -357,7 +357,7 @@ class Project:
             try:
                 if imported is None:
                     payload = sessions.new_session(
-                        sample_id=sample_id, name=name, scan=identity, metadata_dpi=scan["dpi_x"]
+                        sample_id=sample_id, name=name, scan=identity, metadata_dpi=_stated_dpi(scan)
                     )
                 else:
                     payload = sessions.upgrade_session(imported, sample_id=sample_id, name=name)
@@ -370,7 +370,7 @@ class Project:
                     )
                     payload["scan"] = {**identity, "binding": binding}
                     payload["sample"].update(id=sample_id, name=name)
-                    payload["scale"]["metadata_dpi"] = scan["dpi_x"]
+                    payload["scale"]["metadata_dpi"] = _stated_dpi(scan)
                     payload["revision"] = 0
                     payload = sessions.validate_session(payload)
             except sessions.ScanNameError as exc:
@@ -718,6 +718,12 @@ def _chosen_image(location: str) -> Path:
     if not path.is_file():
         raise NotFound(f"There is no file at {path}.")
     return path
+
+
+def _stated_dpi(scan: Mapping[str, Any]) -> float | None:
+    """The resolution in the file. Two different values are none, because widths need one for all directions."""
+    across, down = scan["dpi_x"], scan["dpi_y"]
+    return None if across and down and abs(across / down - 1) > 0.01 else across
 
 
 def _valid_scan_entry(entry: Any) -> bool:

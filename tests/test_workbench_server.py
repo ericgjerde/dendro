@@ -370,6 +370,20 @@ def test_tiles_strips_and_thumbnails_are_pictures(client, sample):
     client.call("GET", f"{scan}/tile/0/99/0", status=404)
 
 
+def test_the_scale_is_not_taken_from_a_file_with_two_resolutions(client, tmp_path):
+    # Along a path from top to bottom, every width would be wrong by a factor of 2.
+    def scale(across, down):
+        path = tmp_path / f"{across}-{down}.tif"
+        Image.fromarray(np.full((60, 90), across % 251, np.uint8)).save(path, dpi=(across, down))
+        scan = client.upload(path)
+        assert (scan["dpi_x"], scan["dpi_y"]) == (across, down)
+        return client.call("POST", "/api/samples", {"scan_id": scan["id"], "name": "Sill"})["session"]["scale"]
+
+    unknown = {"dpi": None, "source": "unknown", "confirmed": False, "metadata_dpi": None, "calibration": None}
+    assert scale(600, 300) == scale(300, 600) == unknown
+    assert scale(1200, 1199)["dpi"] == 1200
+
+
 @pytest.mark.parametrize("bits", [8, 16])
 def test_a_scan_that_another_program_has_turned_can_be_measured(client, tmp_path, bits):
     # Such a program leaves the pixels of a TIFF file as they are and sets a mark in its header.
