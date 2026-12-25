@@ -185,7 +185,6 @@ export class Bench extends EventTarget {
     this.barkSide = barkSide;
     this.hint = hint;
     this.readout.textContent = hint;
-    this.stripArea.hidden = !strip;
     this.element.classList.toggle("strip-first", edit);
     this.gapButton.parentElement.hidden = !edit;
     this.pointIndex = -1;
@@ -200,6 +199,7 @@ export class Bench extends EventTarget {
     const { paths } = this.store.session;
     if (!this.path) this.pathId = paths[0]?.id ?? null;
     const { path, selection } = this;
+    this.stripArea.hidden = !this.stripShown || !path; // Without a path, the scan needs the room.
     if (selection?.type === "mark" && !path?.boundaries[selection.index]) this.selection = null;
     if (selection?.type === "gap" && !path?.gaps[selection.index]) this.selection = null;
     if (this.pointIndex >= (path?.points.length ?? 0)) this.pointIndex = -1;
