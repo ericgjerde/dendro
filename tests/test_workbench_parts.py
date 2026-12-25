@@ -519,6 +519,9 @@ def test_adapter_dates_a_real_timber_without_its_own_site(references):
     assert result["evidence"] and all(item["reference"] != "VT013" for item in result["evidence"])
     best = result["evidence"][0]
     assert best["t"] > 6 and best["last_year"] <= 1787 and best["first_year"] >= 1568
+    # The table shows every reference that the sentence counts.
+    matches = sum(item["t"] >= dating.MATCH_T for item in result["evidence"])
+    assert f"matches {matches} reference sites" in result["summary"]
     assert result["sample"]["ring_count"] == "reviewed"
     assert len(messages) >= 2
     json.dumps(result, allow_nan=False)

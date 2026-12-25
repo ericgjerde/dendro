@@ -24,6 +24,7 @@ ENGINE = f"dendro {__version__}, ranking policy {POLICY_VERSION}"
 # A t value of 3.5 is the usual sign of a real match. Below 2 it is noise.
 MATCH_T = 3.5
 WEAK_T = 2.0
+FEWEST_ROWS = 15
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +74,7 @@ def date_sample(
         for item in sorted(supporting.values(), key=lambda item: -item.t_value)
         if item.t_value >= WEAK_T
     ]
+    matches = sum(item["t"] >= MATCH_T for item in evidence)
     other_years = list(
         dict.fromkeys(item.outer_ring_year for item in candidates if item.outer_ring_year != year)
     )
@@ -83,7 +85,7 @@ def date_sample(
         "probability": None,
         "placement_probability": None,
         "year_range": None,
-        "summary": _summary(status, year, evidence),
+        "summary": _summary(status, year, evidence, matches),
         "next_step": None if status == "recommended" else _next_step(failures),
         # Below a recommended year the ranking holds only chance matches.
         "alternatives": []
@@ -92,7 +94,8 @@ def date_sample(
         "posterior": None,
         "rings_to_check": [],
         "local_support": [],
-        "evidence": evidence[:15],
+        # Every match, and weaker references only to fill a short table.
+        "evidence": evidence[: max(matches, FEWEST_ROWS)],
         "warnings": [_plain_warning(str(warning)) for warning in report.warnings],
         "sample": {
             "name": sample.name,
@@ -211,10 +214,9 @@ def _next_step(failures: Sequence[str]) -> str:
     )
 
 
-def _summary(status: str, year: int | None, evidence: Sequence[dict[str, Any]]) -> str:
+def _summary(status: str, year: int | None, evidence: Sequence[dict[str, Any]], matches: int) -> str:
     if status == "undated" or not evidence:
         return "No reliable year was found for this sample."
-    matches = sum(item["t"] >= MATCH_T for item in evidence)
     sites = {0: "no reference site clearly", 1: "one reference site"}.get(
         matches, f"{matches} reference sites"
     )

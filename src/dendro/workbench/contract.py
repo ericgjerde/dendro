@@ -18,7 +18,8 @@
     rings_to_check         [{"from_ring", "to_ring", "kind": "missing" | "extra", "probability", "years"}]
     local_support          [{"from_ring", "to_ring", "first_year", "support"}], positive supports the date
     evidence               [{"reference", "name", "species", "distance_km", "correlation", "t",
-                             "overlap", "first_year", "last_year"}]
+                             "overlap", "first_year", "last_year"}], best first,
+                           with every reference that the summary counts
     warnings               [text]
     sample                 what was dated
     engine                 name and version
