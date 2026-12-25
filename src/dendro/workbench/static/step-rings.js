@@ -135,7 +135,7 @@ function finding(context) {
     context.searching = false;
     bench.tell();
     // The button that started the search is gone, so the keyboard goes on at the strip.
-    if (path.id === bench.pathId) bench.stripView.surface.marks.focus({ preventScroll: true });
+    if (path.id === bench.pathId) bench.focusStrip();
   }
 
   const sensitivity = h("input", {
@@ -199,6 +199,10 @@ function checking({ bench }) {
   const { places, selection } = bench;
   const at = selection?.type === "mark" ? places.findIndex((place) => place.index === selection.index) : -1;
   if (!places.length) return badge("done", "No places left to check");
+  const go = (action) => () => {
+    action();
+    bench.focusStrip();
+  };
   return h(
     "section",
     { class: "box" },
@@ -209,9 +213,9 @@ function checking({ bench }) {
     h(
       "div",
       { class: "row" },
-      at >= 0 && button("Looks right", () => bench.accept(), { kind: "primary", symbol: "check", key: "Enter" }),
-      button(at < 0 ? "Go to the first place" : "Skip", () => bench.next(), { kind: at < 0 ? "primary" : "", key: "N" }),
-      at >= 0 && button("Back", () => bench.next(-1), { key: "Shift+N" }),
+      at >= 0 && button("Looks right", go(() => bench.accept()), { kind: "primary", symbol: "check", key: "Enter" }),
+      button(at < 0 ? "Go to the first place" : "Skip", go(() => bench.next()), { kind: at < 0 ? "primary" : "", key: "N" }),
+      at >= 0 && button("Back", go(() => bench.next(-1)), { key: "Shift+N" }),
     ),
   );
 }

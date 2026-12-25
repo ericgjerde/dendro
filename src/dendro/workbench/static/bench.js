@@ -59,14 +59,18 @@ export class Bench extends EventTarget {
       title: "Mark a crack or damaged wood as missing data",
       "aria-pressed": "false",
     });
-    this.removeButton = button("Delete", () => this.remove(), { kind: "plain", symbol: "trash", key: "Delete" });
+    const onStrip = (action) => () => {
+      action();
+      this.focusStrip();
+    };
+    this.removeButton = button("Delete", onStrip(() => this.remove()), { kind: "plain", symbol: "trash", key: "Delete" });
     this.stripTools = h(
       "div",
       { class: "strip-tools" },
       h(
         "div",
         { class: "group", role: "group", "aria-label": "Edit the ring marks" },
-        button("Add a mark", () => this.addHere(), { kind: "plain", symbol: "plus", key: "B" }),
+        button("Add a mark", onStrip(() => this.addHere()), { kind: "plain", symbol: "plus", key: "B" }),
         this.gapButton,
         this.removeButton,
       ),
@@ -268,8 +272,14 @@ export class Bench extends EventTarget {
     return "";
   }
 
+  /** Let the keyboard go on at the strip. The keys that the buttons show work there. */
+  focusStrip() {
+    this.stripView.surface.marks.focus({ preventScroll: true });
+  }
+
   setTool(tool) {
     this.tool = tool;
+    if (tool) this.focusStrip();
     this.gapButton.setAttribute("aria-pressed", String(tool === "gap"));
     this.refresh();
   }
