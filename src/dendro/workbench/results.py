@@ -110,6 +110,9 @@ def _view(session: Mapping[str, Any], stored: Mapping[str, Any]) -> dict[str, An
     present = [(series.get(item["series"]), item) for item in stored["used"]]
     stale = any(now is None or now.digest != item["digest"] for now, item in present)
     ends = [(now, item["offset"]) for now, item in present if now is not None]
+    year = result["outer_ring_year"]
+    if year is not None:  # Offsets count from the last ring of the reference path.
+        year -= stored["newer_rings"]
     return {
         **stored,
         "label": STATUS_LABELS[result["status"]],
@@ -122,9 +125,7 @@ def _view(session: Mapping[str, Any], stored: Mapping[str, Any]) -> dict[str, An
         "likely_wood": _likely_wood(result),
         "stale": stale,
         "news": "" if stale else _news(session, stored),
-        "meaning": common_edge_meaning(session, ends, result["outer_ring_year"], result["status"])
-        if ends
-        else None,
+        "meaning": common_edge_meaning(session, ends, year, result["status"]) if ends else None,
     }
 
 
