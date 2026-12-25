@@ -1,6 +1,7 @@
 """Dating one series: right dates, honest doubts and clear errors."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -190,8 +191,32 @@ def test_report_is_valid_json(world, model, rings):
     result = date_series(world.tree(1789, rings), model=model, species="TSCA", location=PLACE)
     record = json.loads(json.dumps(to_dict(result), allow_nan=False))
     assert record["status"] == result.status
-    assert record["summary"].endswith(".") or record["summary"].endswith(").")
+    assert record["summary"].endswith(".")
+    assert (record["felling"] is None) == (record["status"] not in ("recommended", "placed"))
     assert record["best_candidate"]["outer_ring_year"] == record["outer_ring_year"]
+
+
+@pytest.mark.parametrize(
+    ("status", "bark_edge", "text"),
+    [
+        ("recommended", True, "cut between spring 1789 and spring 1790"),
+        ("recommended", False, "cut in 1789 or later"),
+        ("recommended", None, "With the bark edge present, it was cut before growth began in 1790"),
+        ("placed", True, "cut within two years of 1789"),
+        ("placed", None, "cut about 1789 or later"),
+    ],
+)
+def test_only_the_bark_edge_gives_a_cutting_date(world, model, status, bark_edge, text):
+    result = date_series(world.tree(1789, 150), model=model, species="TSCA", location=PLACE)
+    assert text in to_dict(replace(result, status=status, bark_edge=bark_edge))["felling"]
+
+
+def test_an_unverified_count_asks_for_a_second_look(world, model):
+    widths = world.tree(1789, 150)
+    for ring_count, asks in (("reviewed", True), ("verified", False)):
+        result = date_series(widths, model=model, species="TSCA", location=PLACE, ring_count=ring_count)
+        assert result.status == "recommended"
+        assert ("last ten rings" in (to_dict(result)["next_step"] or "")) == asks
 
 
 def test_zero_width_is_evidence_and_nan_is_not():

@@ -19,9 +19,15 @@ def percent(probability: float) -> str:
     return "under 1 %" if probability < 0.01 else f"{np.floor(probability * 100):.0f} %"
 
 
-def meaning_of_edge(result: SeriesDating) -> str:
+def felling(result: SeriesDating) -> str | None:
     """What the outer ring says about the cutting date."""
     year = result.outer_ring_year
+    if result.status == "placed":
+        if result.bark_edge:
+            return f"The bark edge is present, so the tree was cut within two years of {year}."
+        return f"The tree was cut about {year} or later."
+    if result.status != "recommended":
+        return None
     if result.bark_edge:
         return f"The bark edge is present, so the tree was cut between spring {year} and spring {year + 1}."
     if result.bark_edge is False:
@@ -32,7 +38,7 @@ def meaning_of_edge(result: SeriesDating) -> str:
 def summary(result: SeriesDating) -> str:
     year = result.outer_ring_year
     if result.status == "recommended":
-        return f"The outermost measured ring grew in {year} (probability {percent(result.probability)}). {meaning_of_edge(result)}"
+        return f"The outermost measured ring grew in {year} (probability {percent(result.probability)})."
     if result.status == "placed":
         return (
             f"The outermost measured ring grew in {year}, give or take two years "
@@ -91,6 +97,7 @@ def to_dict(result: SeriesDating) -> dict:
         "placement_probability": round(result.placement_probability, 6) if year is not None else None,
         "year_range": list(result.year_range) if result.year_range else None,
         "summary": summary(result),
+        "felling": felling(result),
         "next_step": next_step(result),
         "alternatives": [
             {"year": y, "probability": round(p, 6)} for y, p in result.alternatives if y != year

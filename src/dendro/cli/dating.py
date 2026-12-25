@@ -40,6 +40,7 @@ REGIONS = {
 MARKS = {"recommended": "●", "placed": "◐", "candidate": "○", "undated": "–"}
 ORIENTATIONS = {"auto": "auto", "oldest_to_newest": "pith_to_bark", "bark_to_pith": "bark_to_pith"}
 FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
+IMAGES = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
 
 
 class Location(click.ParamType):
@@ -125,14 +126,21 @@ def _codes(species: str | None) -> list[str] | None:
 
 def _read(path: Path) -> list[tuple[str, np.ndarray]]:
     """All series of a file. A Tucson file can hold several."""
-    if path.suffix.lower() == ".rwl":
-        return [
-            (name, np.asarray(item.values, dtype=float)) for name, item in parse_rwl_file(path).series.items()
-        ]
+    if path.suffix.lower() in IMAGES:
+        raise ValueError(
+            f"{path.name} is an image. Measure its rings first with dendro workbench or dendro measure."
+        )
+    try:
+        if path.suffix.lower() == ".rwl":
+            series = parse_rwl_file(path).series.items()
+            return [(name, np.asarray(item.values, dtype=float)) for name, item in series]
+        widths = load_measurement_values(path)
+    except UnicodeDecodeError:
+        raise ValueError(f"{path.name} is not a text file.") from None
     name = path.name
     for ending in (".session.json", ".json", ".csv", ".txt"):
         name = name.removesuffix(ending)
-    return [(name.removesuffix(".measurements"), load_measurement_values(path))]
+    return [(name.removesuffix(".measurements"), widths)]
 
 
 def _emit(record: dict, output: Path | None, json_output: bool) -> bool:
@@ -157,6 +165,8 @@ def _show(record: dict) -> None:
     dated = {"recommended": f" {year}", "placed": f" {year} ± 2"}.get(status, "")
     click.echo(f"{MARKS[status]} {sample['name']} ({sample['rings']} rings): {status.upper()}{dated}")
     click.echo(f"  {record['summary']}")
+    if record["felling"]:
+        click.echo(f"  {record['felling']}")
     if record["next_step"]:
         click.echo(f"  Next: {record['next_step']}")
     if status == "candidate":
