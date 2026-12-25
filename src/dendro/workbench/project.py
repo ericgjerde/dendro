@@ -482,7 +482,8 @@ class Project:
             session = self._session_path(sample_id)
             if not session.exists():
                 raise NotFound("There is no such sample in this project.")
-            target = self._removed() / sample_id
+            # The folder exists when the user took the sample out before and put its file back.
+            target = _free_name(self._removed(), sample_id)
             target.mkdir(parents=True)
             for path in (self.dating_path(sample_id), self._history(sample_id), session):
                 if path.exists():

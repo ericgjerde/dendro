@@ -676,6 +676,20 @@ def test_a_removed_sample_is_kept_on_disk(client, sample):
     assert again["session"]["sample"]["id"] == "north-sill-2"
 
 
+def test_a_sample_that_was_put_back_can_be_taken_out_again(client, sample):
+    save(client, with_marks(sample["session"], [10, 30]), 1)
+    client.call("POST", "/api/samples/north-sill/remove", {})
+    folder = client.folder / "sessions"
+    file = "north-sill.session.json"
+    (folder / "removed" / "north-sill" / file).rename(folder / file)
+    save(client, with_marks(sample["session"], [10, 30, 55]), 2)
+    client.call("POST", "/api/samples/north-sill/remove", {})
+    assert client.call("GET", "/api/project")["samples"] == []
+    (kept,) = (folder / "removed").glob(f"*/{file}")
+    assert len(json.loads(kept.read_bytes())["paths"][0]["boundaries"]) == 3
+    assert len(list((folder / "removed" / "north-sill" / "north-sill").iterdir())) == 2
+
+
 def test_a_new_sample_gets_nothing_from_one_that_was_deleted_by_hand(client, sample):
     save(client, with_marks(sample["session"], [10, 30]), 1)
     folder = client.folder / "sessions"
