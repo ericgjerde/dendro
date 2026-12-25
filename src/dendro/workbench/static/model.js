@@ -7,7 +7,6 @@
 export const MM_PER_INCH = 25.4;
 export const MIN_SPACING = 0.5; // Two marks cannot be closer than this, in pixels.
 export const MIN_PATH_LENGTH = 9;
-export const LOW_CONFIDENCE = 0.5;
 // Widths beside the usual width of the ten nearest rings. In 190 dated series these limits find
 // 78% of the rings with a missed edge and 82% of the falsely split rings, and flag 4% of the rest.
 const WIDE = 1.7;
@@ -118,16 +117,29 @@ export function seriesOf(path, scale) {
 
 /** Marks that a person should look at, in order, with the reason in words. */
 export function placesToCheck(path, scale) {
+  const marks = path.boundaries;
+  const { weak_below: weak, missed } = { weak_below: 0.5, missed: [], ...path.detection };
   const reasons = new Map();
   const add = (index, text) => {
-    if (path.boundaries[index].checked) return;
+    if (marks[index].checked) return;
     reasons.set(index, [...(reasons.get(index) ?? []), text]);
   };
-  path.boundaries.forEach((mark, index) => {
-    if (mark.confidence !== null && mark.confidence < LOW_CONFIDENCE) add(index, "The edge is weak here.");
+  marks.forEach((mark, index) => {
+    if (mark.confidence !== null && mark.confidence < weak) add(index, `The program is ${whole(mark.confidence)} sure that this is a ring edge.`);
     if (mark.uncertain) add(index, "This mark is uncertain.");
   });
-  for (const part of ringsAlong(path, scale ?? 1)) {
+  const parts = ringsAlong(path, scale ?? 1);
+  for (const { start_px: start, end_px: end, probability } of marks.length ? missed : []) {
+    // A mark or a gap that the user put there has answered the question.
+    if (marks.some((mark) => mark.source !== "detected" && start < mark.position_px && mark.position_px < end)) continue;
+    if (path.gaps.some((gap) => gap.start_px < end && start < gap.end_px)) continue;
+    const outer = marks.findIndex((mark) => mark.position_px > (start + end) / 2);
+    const ring = parts.flat().find((item) => item.interval === outer - 1);
+    if (outer < 0) add(marks.length - 1, `One more ring edge may lie between this mark and the bark side (${whole(probability)}).`);
+    else if (outer === 0) add(0, `One more ring edge may lie between the pith side and this mark (${whole(probability)}).`);
+    else if (ring) add(outer, `Ring ${ring.number} may be two rings (${whole(probability)}). Look for a faint edge.`);
+  }
+  for (const part of parts) {
     const measured = part.filter((ring) => ring.kind === "measured");
     measured.forEach((ring, index) => {
       const near = measured.slice(Math.max(0, index - 5), index + 6).filter((other) => other !== ring);
@@ -143,6 +155,8 @@ export function placesToCheck(path, scale) {
   }
   return [...reasons].sort((a, b) => a[0] - b[0]).map(([index, texts]) => ({ index, texts }));
 }
+
+const whole = (share) => `${Math.round(share * 100)}%`;
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -201,10 +215,10 @@ export function removeMark(path, index) {
   path.boundaries.splice(index, 1);
 }
 
-/** Replace all marks with detected ones. Marks inside a gap are left out. */
-export function setDetected(path, found, settings) {
+/** Replace all marks with the result of a detection. Marks inside a gap are left out. */
+export function setDetected(path, { boundaries, weak_below, missed }, settings) {
   const marks = [];
-  for (const item of found) {
+  for (const item of boundaries) {
     const position = item.position_px;
     if (gapAt(path, position)) continue;
     if (marks.length && position - marks[marks.length - 1].position_px < MIN_SPACING) continue;
@@ -212,7 +226,7 @@ export function setDetected(path, found, settings) {
   }
   path.boundaries = marks;
   path.reviewed = false;
-  path.detection = { ...settings, found: found.length, at: new Date().toISOString() };
+  path.detection = { ...settings, found: boundaries.length, weak_below, missed, at: new Date().toISOString() };
 }
 
 // ---------------------------------------------------------------------------
@@ -286,9 +300,11 @@ export function newPath(paths, points) {
 export function reversePath(path) {
   const length = pathLength(path.points);
   const turn = (value) => Math.min(Math.max(length - value, 0), length);
+  const turnAll = (items) => items.map((item) => ({ ...item, start_px: turn(item.end_px), end_px: turn(item.start_px) })).reverse();
   path.points = [...path.points].reverse();
   path.boundaries = path.boundaries.map((mark) => ({ ...mark, position_px: turn(mark.position_px) })).reverse();
-  path.gaps = path.gaps.map((gap) => ({ ...gap, start_px: turn(gap.end_px), end_px: turn(gap.start_px) })).reverse();
+  path.gaps = turnAll(path.gaps);
+  if (path.detection) path.detection.missed = turnAll(path.detection.missed ?? []);
   if (path.sapwood_px !== null) path.sapwood_px = turn(path.sapwood_px);
 }
 
@@ -321,6 +337,11 @@ export function replacePoints(path, points) {
     const start = Math.max(carry(gap.start_px).position, gaps[gaps.length - 1]?.end_px ?? 0);
     const end = carry(gap.end_px).position;
     if (end - start >= 1) gaps.push({ ...gap, start_px: start, end_px: end });
+  }
+  if (path.detection) {
+    path.detection.missed = (path.detection.missed ?? [])
+      .map((item) => ({ ...item, start_px: carry(item.start_px).position, end_px: carry(item.end_px).position }))
+      .filter((item) => item.end_px - item.start_px >= 1);
   }
   path.points = points.map(([x, y]) => [x, y]);
   path.gaps = gaps;

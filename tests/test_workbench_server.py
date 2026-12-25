@@ -357,6 +357,7 @@ def test_tiles_strips_and_thumbnails_are_pictures(client, sample):
     scan = f"/api/scans/{sample['scan']['id']}"
     info = client.call("GET", scan)
     assert info["levels"] >= 1
+    assert 0 < info["detection"]["sensitivity"] < 1
     for path in (f"{scan}/tile/0/0/0", f"{scan}/strip/0/0/0?points=5,100;200,100", f"{scan}/thumbnail"):
         status, headers, data = client.send("GET", path)
         assert status == 200 and headers["Content-Type"].startswith("image/")

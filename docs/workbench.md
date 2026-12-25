@@ -43,7 +43,7 @@ Each sample has seven steps. You can go back to a step at any time.
 
 1. **Scale.** The page shows the DPI value of the scan file. Confirm it, enter another one, or click on two points with a known distance. A warning appears when your value and the file disagree by more than 1%.
 2. **Path.** Click at the pith, which is the center of the tree, then at the bark. More clicks on the way make a path with bends. Press Enter to finish. You can drag points, add points between them and delete them. Draw a second path, because two paths with the same ring count are the best protection against a missed ring.
-3. **Rings.** **Find the rings** places a mark at the outer edge of each ring. The program misses some rings and sets some false marks, so go along the whole strip. **Go to the first place** takes you to the marks with low confidence and to rings of unusual width.
+3. **Rings.** **Find the rings** places a mark at the outer edge of each ring. The program misses some rings and sets some false marks, so go along the whole strip. **Go to the first place** takes you to the marks that the program is not sure about, to places where it may have missed an edge, and to rings of unusual width.
 4. **Outer edge.** Record what is at the bark end, whether the last ring is complete, and whether rings lie outside the last mark. These answers decide what the date means.
 5. **Compare.** With two or more paths, this step shows their ring widths on one chart. It names the stretch of rings where one path has a ring more than the other.
 6. **Date.** The program compares the widths with the reference chronologies. The verdict comes first, then the evidence.
@@ -136,6 +136,8 @@ The server uses only the Python standard library. The pages in `src/dendro/workb
 | `../imaging/session.py` | The session format, shared with `dendro measure` |
 
 **Replace the dating engine** in `dating.py`. The functions `date_sample` and `date_building` return the shape that `contract.py` describes. `describe_references` returns the number of references, their years and their species. Nothing else knows which engine runs.
+
+**The ring detector** is `detect_rings` in `ring_detector.py`. Only `find_rings` in `scans.py` calls it. If its result has a `review_list`, the page takes the doubtful marks and the stretches with a possible missed edge from there. Without it, a mark with a confidence below 0.5 is doubtful.
 
 **Access.** The server listens on 127.0.0.1. Each call needs the random key of the run in the header `X-Dendro-Token`. The server also checks the headers `Host`, `Origin` and `Sec-Fetch-Site`, so another web page cannot use it. Files outside the project can be read only after the user entered their location, and only when they are images.
 

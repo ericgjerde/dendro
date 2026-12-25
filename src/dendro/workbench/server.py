@@ -45,7 +45,7 @@ from .exports import confirmed_years, widths_csv, widths_tucson
 from .jobs import Jobs
 from .project import Project, check_number, check_years
 from .report import build_report
-from .scans import OpenScan, ScanCache, find_rings, jpeg
+from .scans import OpenScan, ScanCache, detection_start, find_rings, jpeg
 from .series import RING_COUNTS, Series, find_series, json_widths, ring_count_status, sample_series
 from .summary import default_series, describe_sample, view_dating
 
@@ -229,7 +229,13 @@ class Workbench:
         """Open the scan. This checks the fingerprint and decodes the picture."""
         entry = self.project.scan(call.names[0])
         scan = self._scan(call.names[0])
-        return {**entry, "width": scan.width, "height": scan.height, "levels": len(scan.levels)}
+        return {
+            **entry,
+            "width": scan.width,
+            "height": scan.height,
+            "levels": len(scan.levels),
+            "detection": detection_start(),
+        }
 
     @route("GET", "/scans/:id/thumbnail")
     def thumbnail(self, call: Call) -> Reply:

@@ -1,7 +1,7 @@
 // Step 2: the line along which the rings are measured.
 
 import * as model from "./model.js";
-import { badge, button, check, field, h, iconButton, live, millimeters, notice, plural } from "./ui.js";
+import { badge, button, check, field, h, iconButton, live, millimeters, notice, plural, toast } from "./ui.js";
 
 export const pathStep = {
   key: "path",
@@ -140,11 +140,15 @@ function details({ store, bench }) {
       { class: "row" },
       button(
         "Swap the ends",
-        () =>
+        () => {
           store.changePath(path.id, `Swapped the ends of path ${path.name}`, (draft) => {
             model.reversePath(draft);
             draft.direction_confirmed = false;
-          }),
+          });
+          if (path.boundaries.some((mark) => mark.source === "detected" && !mark.checked)) {
+            toast("The program found the marks with the ends the other way round. Find the rings again.");
+          }
+        },
         { symbol: "swap" },
       ),
       button("Delete the path", () => bench.removePath(path.id), { symbol: "trash" }),

@@ -178,6 +178,24 @@ def test_validation_returns_a_complete_clean_copy():
     assert json.loads(sessions.session_bytes(clean)) == clean
 
 
+def detection(**values) -> dict:
+    return {"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10, **values}
+
+
+def test_the_detection_keeps_what_the_program_was_not_sure_about():
+    payload = make_session(boundaries=marks(0, 10.5, 30))
+    payload["paths"][0]["detection"] = detection()
+    plain = sessions.validate_session(payload)["paths"][0]["detection"]
+    assert (plain["weak_below"], plain["missed"]) == (0.5, [])
+
+    missed = [{"start_px": 10.5, "end_px": 30, "probability": 0.4}]
+    payload["paths"][0]["detection"] = detection(weak_below=0.95, missed=missed)
+    clean = sessions.validate_session(payload)
+    assert clean["paths"][0]["detection"]["weak_below"] == 0.95
+    assert clean["paths"][0]["detection"]["missed"] == missed
+    assert sessions.validate_session(clean) == clean
+
+
 def test_scan_name_never_keeps_a_folder():
     payload = make_session()
     payload["scan"]["file_name"] = "C:\\Users\\someone\\Scans\\beam.tif"
@@ -226,6 +244,11 @@ def test_scan_name_never_keeps_a_folder():
             "inside a gap",
         ),
         (lambda p: p["paths"][0].update(edge={"outer_edge": "bark?"}), "outer_edge"),
+        (lambda p: p["paths"][0].update(detection=detection(weak_below=95)), "weak_below"),
+        (
+            lambda p: p["paths"][0].update(detection=detection(missed=[{"start_px": 5, "end_px": 901}])),
+            "missed.end_px",
+        ),
         (lambda p: p["paths"].append(dict(p["paths"][0])), "same id"),
         (lambda p: p.update(paths={}), None),
         (lambda p: p.update(paths="ab"), "must be a list"),

@@ -477,14 +477,15 @@ export class Bench extends EventTarget {
     const { store } = this;
     const { id, name, points, boundaries } = this.path;
     const { dpi } = store.session.scale;
-    const { boundaries: found, warnings } = await api.post(`/api/scans/${store.scan.id}/detect`, { points, dpi, ...settings });
+    const found = await api.post(`/api/scans/${store.scan.id}/detect`, { points, dpi, ...settings });
     const now = store.path(id);
     if (JSON.stringify(now?.points) !== JSON.stringify(points) || store.session.scale.dpi !== dpi) {
       throw new Error("The path or the scale changed during the search. Find the rings again.");
     }
-    this.warnings[id] = warnings;
+    this.warnings[id] = found.warnings;
     this.selection = null;
-    store.changePath(id, `Found ${found.length} ring marks on path ${name}`, (path) => model.setDetected(path, found, settings));
+    const count = found.boundaries.length;
+    store.changePath(id, `Found ${count} ring marks on path ${name}`, (path) => model.setDetected(path, found, settings));
     const byHand = boundaries.filter((mark) => mark.checked).length;
     if (byHand) {
       toast(`The new marks replaced ${plural(byHand, "mark")} that you had checked or set.`, {
@@ -493,7 +494,7 @@ export class Bench extends EventTarget {
         seconds: 12,
       });
     }
-    return found.length;
+    return count;
   }
 
   // -------------------------------------------------------------------------

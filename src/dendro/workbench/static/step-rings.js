@@ -3,8 +3,6 @@
 import { ringRange, seriesOf } from "./model.js";
 import { badge, button, check, choices, complain, h, iconButton, live, notice, numberField, percent, plural } from "./ui.js";
 
-const SETTINGS = { sensitivity: 0.8, min_ring_width_mm: 0.15, max_ring_width_mm: 10 };
-
 export const ringsStep = {
   key: "rings",
   title: "Rings",
@@ -118,9 +116,10 @@ function asked({ bench }) {
 }
 
 function finding(context) {
-  const { bench } = context;
+  const { bench, store } = context;
   const { path } = bench;
-  const settings = (context.settings ??= { ...SETTINGS, ...(path.detection && pick(path.detection)) });
+  const usual = store.scan.detection;
+  const settings = (context.settings ??= { ...usual, ...(path.detection && pick(path.detection)) });
   const has = path.boundaries.length > 0;
   const { searching } = context;
 
@@ -148,10 +147,10 @@ function finding(context) {
     value: settings.sensitivity,
     oninput: () => {
       settings.sensitivity = Number(sensitivity.value);
-      level.textContent = levelText(settings.sensitivity);
+      level.textContent = levelText(settings.sensitivity, usual.sensitivity);
     },
   });
-  const level = h("output", { for: "sensitivity" }, levelText(settings.sensitivity));
+  const level = h("output", { for: "sensitivity" }, levelText(settings.sensitivity, usual.sensitivity));
   const controls = [
     h("div", { class: "field" }, h("label", { for: "sensitivity" }, "Sensitivity"), sensitivity, level),
     h(
@@ -190,11 +189,10 @@ function finding(context) {
 
 const pick = ({ sensitivity, min_ring_width_mm, max_ring_width_mm }) => ({ sensitivity, min_ring_width_mm, max_ring_width_mm });
 
-function levelText(value) {
-  if (value >= 0.9) return "Very high: finds faint rings, with more false marks";
-  if (value >= 0.65) return "High: good for sanded wood";
-  if (value >= 0.35) return "Medium: finds clear rings";
-  return "Low: finds only strong edges";
+function levelText(value, usual) {
+  if (value > usual) return "Higher than usual: finds fainter edges, with more false marks";
+  if (value < usual) return "Lower than usual: finds only clear edges, and misses more rings";
+  return "Usual: right for most sanded wood";
 }
 
 function checking({ bench }) {
@@ -206,7 +204,7 @@ function checking({ bench }) {
     { class: "box" },
     h("h3", {}, at < 0 ? `${plural(places.length, "place")} to check` : `Place ${at + 1} of ${places.length} to check`),
     at < 0
-      ? h("p", {}, "The program is not sure about these marks, or a ring there has an unusual width.")
+      ? h("p", {}, "At these marks the program is not sure, an edge may be missing, or a ring has an unusual width.")
       : places[at].texts.map((text) => h("p", {}, text)),
     h(
       "div",

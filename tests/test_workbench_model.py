@@ -122,11 +122,17 @@ result = data.map((path) => {
       ]);
       if (model.pathLength(points) >= model.MIN_PATH_LENGTH) model.replacePoints(path, points);
     }
+    model.placesToCheck(path, 0.02);
     if (kind === 7 && path.gaps.length > 2) path.gaps.splice(0, 1);
     if (kind === 8 && step === 30) {
-      const found = Array.from({ length: 40 }, () => ({ position_px: random() * length, confidence: random() }));
-      found.sort((a, b) => a.position_px - b.position_px);
-      model.setDetected(path, found, { sensitivity: 0.5, min_ring_width_mm: 0.1, max_ring_width_mm: 10 });
+      const boundaries = Array.from({ length: 40 }, () => ({ position_px: random() * length, confidence: random() }));
+      boundaries.sort((a, b) => a.position_px - b.position_px);
+      const missed = Array.from({ length: 5 }, () => {
+        const start = random() * length;
+        return { start_px: start, end_px: start + random() * (length - start), probability: random() };
+      });
+      const settings = { sensitivity: 0.5, min_ring_width_mm: 0.1, max_ring_width_mm: 10 };
+      model.setDetected(path, { boundaries, weak_below: 0.95, missed }, settings);
     }
   }
   return path;
@@ -202,9 +208,54 @@ def test_places_to_check_name_weak_edges_and_unusual_widths():
     places = run("result = model.placesToCheck(data, 0.1);", path)
 
     assert [place["index"] for place in places] == [4, 10, 15]
-    assert "weak" in places[0]["texts"][0]
+    assert places[0]["texts"] == ["The program is 30% sure that this is a ring edge."]
     assert places[1]["texts"] == ["Ring 10 is 2.0 times as wide as its neighbors. Look for a missed ring."]
     assert "narrower" in places[2]["texts"][0]
+
+
+def test_places_to_check_name_stretches_with_a_possible_missed_edge():
+    marks = [{"position_px": 100 + 20 * index, "confidence": 0.97, "source": "detected"} for index in range(10)]
+    marks[7]["confidence"] = 0.94
+    detection = {
+        **{"sensitivity": 0.5, "min_ring_width_mm": 0.1, "max_ring_width_mm": 10, "found": 10, "weak_below": 0.95},
+        "missed": [
+            {"start_px": start, "end_px": end, "probability": chance}
+            for start, end, chance in ((0, 100, 0.2), (120, 140, 0.55), (160, 180, 0.3), (200, 220, 0.4), (280, 300, 0.1))
+        ],
+    }
+    path = {**new_path("a", "A", [[0, 10], [300, 10]]), "boundaries": marks, "detection": detection}
+    script = """
+const places = (path) => model.placesToCheck(path, 0.1).map(({ index, texts }) => [index, ...texts]);
+result = { found: places(data) };
+model.addMark(data, 168); // The user finds the edge.
+model.addGap(data, 205, 215); // The user marks a crack.
+data.boundaries.find((mark) => mark.position_px === 140).checked = true; // The user accepts the ring.
+result.corrected = places(data);
+model.replacePoints(data, [[50, 10], [300, 10]]);
+result.shorter = data.detection.missed.map((item) => [item.start_px, item.end_px]);
+model.reversePath(data);
+result.turned = data.detection.missed.map((item) => [item.start_px, item.end_px]);
+data.boundaries = [];
+result.empty = places(data);
+"""
+    result = run(script, session_with([path])["paths"][0])
+
+    first = [0, "One more ring edge may lie between the pith side and this mark (20%)."]
+    last = "One more ring edge may lie between this mark and the bark side (10%)."
+    weak = "The program is 94% sure that this is a ring edge."
+    look = "Look for a faint edge."
+    assert result["found"] == [
+        first,
+        [2, f"Ring 2 may be two rings (55%). {look}"],
+        [4, f"Ring 4 may be two rings (30%). {look}"],
+        [6, f"Ring 6 may be two rings (40%). {look}"],
+        [7, weak],
+        [9, last],
+    ]
+    assert result["corrected"] == [first, [8, weak], [10, last]]
+    assert result["shorter"] == [[0, 50], [70, 90], [110, 130], [150, 170], [230, 250]]
+    assert result["turned"] == [[0, 20], [80, 100], [120, 140], [160, 180], [200, 250]]
+    assert result["empty"] == []
 
 
 def test_marks_and_gaps_do_not_overlap():

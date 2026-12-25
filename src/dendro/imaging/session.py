@@ -556,18 +556,30 @@ def _clean_path(path: Mapping[str, Any], index: int, scan: Mapping[str, Any]) ->
                 else _integer(unmeasured, f"{where}.edge.unmeasured_outer_rings", low=0, high=1_000)
             ),
         },
-        "detection": _clean_detection(detection, where) if detection is not None else None,
+        "detection": _clean_detection(detection, where, limit) if detection is not None else None,
     }
 
 
-def _clean_detection(detection: Any, where: str) -> dict[str, Any]:
+def _clean_detection(detection: Any, where: str, limit: float) -> dict[str, Any]:
     where = f"{where}.detection"
     detection = _mapping(detection, where)
+    missed = []
+    for item in _sequence(detection.get("missed") or [], f"{where}.missed", MAX_BOUNDARIES):
+        item = _mapping(item, f"{where}.missed")
+        missed.append(
+            {
+                "start_px": _number(item.get("start_px"), f"{where}.missed.start_px", low=0, high=limit),
+                "end_px": _number(item.get("end_px"), f"{where}.missed.end_px", low=0, high=limit),
+                "probability": _number(item.get("probability"), f"{where}.missed.probability", low=0, high=1),
+            }
+        )
     return {
         "sensitivity": _number(detection.get("sensitivity"), f"{where}.sensitivity", low=0, high=1),
         "min_ring_width_mm": _number(detection.get("min_ring_width_mm"), f"{where}.min_ring_width_mm", low=0),
         "max_ring_width_mm": _number(detection.get("max_ring_width_mm"), f"{where}.max_ring_width_mm", low=0),
         "found": _integer(detection.get("found", 0), f"{where}.found", low=0),
+        "weak_below": _number(detection.get("weak_below", 0.5), f"{where}.weak_below", low=0, high=1),
+        "missed": missed,
         "at": _text(detection.get("at") or "", f"{where}.at", 40),
         "software": _text(detection.get("software") or SOFTWARE, f"{where}.software", 100),
     }

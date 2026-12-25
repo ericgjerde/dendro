@@ -7,6 +7,7 @@ import re
 import shutil
 from html.parser import HTMLParser
 from pathlib import Path
+from types import SimpleNamespace
 from xml.etree import ElementTree
 
 import cv2
@@ -17,7 +18,7 @@ from dendro.imaging.session import new_path, new_session, validate_session
 from dendro.reference.chronology_index import MANIFEST_FILENAME, ChronologyIndex
 from dendro.reference.measurements import load_measurement_values
 from dendro.reference.tucson_parser import parse_rwl_file
-from dendro.workbench import charts, dating
+from dendro.workbench import charts, dating, scans
 from dendro.workbench.compare import compare_series
 from dendro.workbench.contract import complete_result
 from dendro.workbench.errors import NotFound, ScanUnavailable, WorkbenchError
@@ -477,6 +478,75 @@ def test_detected_rings_lie_on_the_true_boundaries(tmp_path):
     assert all(item["confidence"] is None or 0 <= item["confidence"] <= 1 for item in found["boundaries"])
     nearest = np.abs(positions[:, None] - scan.path_a.boundaries_px[None, :-1]).min(axis=0)
     assert np.mean(nearest < 5) > 0.9
+
+
+def test_the_detectors_own_doubts_reach_the_page(tmp_path, monkeypatch):
+    """The newer detector measures from the bark end, rates each interval and words some warnings for programmers."""
+
+    def review_list(min_risk):
+        assert min_risk == pytest.approx(0.05)
+        return [
+            SimpleNamespace(kind="interval", start_mm=0.0, end_mm=1.0, risk=0.3),
+            SimpleNamespace(kind="boundary", start_mm=4.0, end_mm=4.0, risk=0.2),
+            SimpleNamespace(kind="interval", start_mm=4.0, end_mm=7.5, risk=0.55),
+        ]
+
+    resolution = "The image file states 600 DPI, but 254 DPI was given."
+    result = SimpleNamespace(
+        boundaries=[SimpleNamespace(position=share, confidence=sure) for share, sure in ((0.1, 0.99), (0.4, 0.8))],
+        path_length_mm=10.0,
+        review_list=review_list,
+        direction_agrees=False,
+        dpi_check=SimpleNamespace(message=resolution),
+        warnings=[
+            resolution,
+            "The rings suggest that the path runs from the pith to the bark. Draw it from the bark to the pith.",
+            "Places that need a review: 3. The expected number of errors is 1.1. See review_list().",
+            "The path crosses the rings at an angle. The raw widths are 5 % too wide in total. Use widths_corrected.",
+            "Low contrast along the path.",
+        ],
+    )
+    monkeypatch.setattr(scans, "detect_rings", lambda *args, **settings: result)
+
+    found = find_rings(
+        tmp_path / "beam.tif", [[0, 0], [100, 0]], dpi=254, sensitivity=0.5, min_ring_width_mm=0.1, max_ring_width_mm=5
+    )
+
+    assert found["boundaries"] == [
+        {"position_px": pytest.approx(60), "confidence": 0.8},
+        {"position_px": pytest.approx(90), "confidence": 0.99},
+    ]
+    assert found["weak_below"] == 0.95
+    assert found["missed"] == [
+        {"start_px": pytest.approx(25), "end_px": pytest.approx(60), "probability": 0.55},
+        {"start_px": pytest.approx(90), "end_px": 100, "probability": 0.3},
+    ]
+    assert "pith side and the bark side are swapped" in found["warnings"][0]
+    assert found["warnings"][1:] == [
+        "The path crosses the rings at an angle. The raw widths are 5 % too wide in total.",
+        "Low contrast along the path.",
+    ]
+
+
+def test_a_detector_without_a_review_list_works_too(tmp_path, monkeypatch):
+    result = SimpleNamespace(boundaries=[SimpleNamespace(position=0.25)], path_length_mm=10.0, warnings=["Only one."])
+    monkeypatch.setattr(scans, "detect_rings", lambda *args, **settings: result)
+    found = find_rings(
+        tmp_path / "beam.tif", [[0, 0], [100, 0]], dpi=254, sensitivity=0.5, min_ring_width_mm=0.1, max_ring_width_mm=5
+    )
+    assert found == {
+        "boundaries": [{"position_px": 75.0, "confidence": None}],
+        "weak_below": 0.5,
+        "missed": [],
+        "warnings": ["Only one."],
+    }
+
+
+def test_the_start_value_of_the_sensitivity_fits_the_detector(monkeypatch):
+    monkeypatch.setattr(scans, "DetectionResult", SimpleNamespace(review_list=None))
+    assert scans.detection_start()["sensitivity"] == 0.5
+    monkeypatch.setattr(scans, "DetectionResult", SimpleNamespace())
+    assert scans.detection_start()["sensitivity"] == 0.8
 
 
 def decode(data: bytes) -> np.ndarray:
