@@ -23,6 +23,10 @@ For best results:
 - Sand the surface to 400+ grit
 - Ensure even lighting and no reflections
 - Draw the path from the bark to the pith, at right angles to the rings
+- Start it at the outer edge of the wood, because marks in the bark count as rings.
+  The outermost ring is then ``intervals[0]``; it is not in ``ring_widths``
+- End it where the rings begin to run along the path. That happens when a core passes
+  beside the pith, and there the wood rays cross the path and look like rings
 """
 
 from __future__ import annotations
@@ -95,6 +99,8 @@ class DetectionResult:
 
     ``ring_widths`` holds raw widths along the path. ``ring_widths_perpendicular``
     holds the same rings corrected for the angle between the path and the rings.
+    Both hold the rings between two boundaries. When the path starts at the edge of
+    the wood, the outermost ring lies before the first boundary: see ``intervals[0]``.
     """
 
     boundaries: list[RingBoundary]
@@ -147,7 +153,8 @@ def detect_rings(
     Args:
         image_path: Path to the scanned image (TIFF, PNG, JPG).
         path_points: List of (x, y) points defining the measurement path
-                    from bark (outer) to pith (inner).
+                    from bark (outer) to pith (inner). Start at the edge of the
+                    wood and end before the rings run along the path.
         dpi: Scanner resolution in dots per inch. The result carries a warning
             when the image file states another resolution.
         min_ring_width_mm: Minimum expected ring width.
