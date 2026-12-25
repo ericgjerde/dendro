@@ -129,7 +129,7 @@ The table in the report and the exported files give each ring a calendar year on
 - A timber with fewer than 20 measured rings gets no date. It does not disturb the others.
 - The result also becomes the date of each sample. If you date a sample alone later, that result replaces it, and the table says so.
 
-Five timbers took 2.5 seconds in a test, and 30 timbers took about one minute. You can keep working during that time.
+Eight timbers with 82 to 220 rings took about 15 seconds in a test, and 20 timbers took about two minutes. You can keep working during that time.
 
 ## Saving and recovery
 
