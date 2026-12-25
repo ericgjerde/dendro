@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 import numpy as np
 
 from .building import BuildingDating
@@ -183,7 +186,9 @@ def building_to_dict(building: BuildingDating) -> dict:
                 "first": match.first,
                 "second": match.second,
                 "offset": match.offset,
+                "status": match.status,
                 "probability": round(match.probability, 4),
+                "placement_probability": round(match.placement_probability, 4),
                 "correlation": round(match.correlation, 3),
                 "t": round(match.t, 2),
                 "overlap": match.overlap,
@@ -194,6 +199,24 @@ def building_to_dict(building: BuildingDating) -> dict:
         "warnings": list(building.warnings),
         "engine": ENGINE,
     }
+
+
+def relative_date(match: Mapping[str, Any]) -> tuple[str, float]:
+    """How the last measured rings of two timbers lie, in words, and the chance that this is right.
+
+    ``match`` is an item of ``matches`` in ``building_to_dict``.
+    """
+    first, second, years, status = match["first"], match["second"], match["offset"], match["status"]
+    perhaps = "probably " if status == "candidate" else ""
+    if years:
+        early, late = (first, second) if years > 0 else (second, first)
+        distance = "one year" if abs(years) == 1 else f"{abs(years)} years"
+        text = f"{late} {perhaps}ends {distance} after {early}"
+    else:
+        text = f"{first} and {second} {perhaps}end in the same year"
+    if status == "placed":
+        return f"{text}, give or take two years", match["placement_probability"]
+    return text, match["probability"]
 
 
 def describe_radii(comparison: RadiusComparison) -> str:

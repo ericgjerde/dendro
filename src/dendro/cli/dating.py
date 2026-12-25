@@ -22,7 +22,7 @@ from ..dating import (
 )
 from ..dating.alignment import RING_COUNT
 from ..dating.bank import FIRST_YEAR, distance_km
-from ..dating.report import building_to_dict, describe_radii, percent, radii_to_dict, to_dict
+from ..dating.report import building_to_dict, describe_radii, percent, radii_to_dict, relative_date, to_dict
 from ..dating.single import resolve_species
 from ..dating.species import species_codes, species_name
 from ..reference.measurements import load_measurement_values
@@ -399,15 +399,9 @@ def date_building_command(
     for timber in record["timbers"]:
         _show(timber)
     for match in record["matches"]:
-        later = match["offset"]
-        relation = (
-            "ends in the same year as"
-            if not later
-            else f"ends {abs(later)} {'year' if abs(later) == 1 else 'years'} {'after' if later > 0 else 'before'}"
-        )
+        text, chance = relative_date(match)
         click.echo(
-            f"{match['second']} {relation} {match['first']} "
-            f"(probability {percent(match['probability'])}, t = {match['t']:.1f}, {match['overlap']} rings)"
+            f"{text} (probability {percent(chance)}, t = {match['t']:.1f}, {match['overlap']} shared rings)."
         )
     for warning in record["warnings"]:
         click.echo(f"Note: {warning}")

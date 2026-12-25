@@ -6,7 +6,14 @@ import numpy as np
 import pytest
 
 from dendro.dating import alignment
-from dendro.dating.alignment import absence, best_path, check_gaps, log_evidence, trace_alignment
+from dendro.dating.alignment import (
+    absence,
+    best_path,
+    check_gaps,
+    log_evidence,
+    trace_alignment,
+    years_left,
+)
 
 RESPONSE = 0.72
 MISSED, EXTRA = 0.06, 0.05
@@ -81,6 +88,26 @@ def test_matches_full_enumeration(gaps, missing_value):
         np.testing.assert_allclose(trace.extra, extra, atol=1e-6)
         # Two paths can be equally likely around a ring without a value.
         assert weights[tuple(trace.years.tolist())] == pytest.approx(max(weights.values()), rel=1e-5)
+
+
+@pytest.mark.parametrize("gaps", [(), ((2, (1, 3)),)])
+def test_years_to_the_last_ring_match_full_enumeration(gaps):
+    rings, lost = 5, dict(gaps)
+    table = years_left(rings, MISSED, EXTRA, gaps)
+    for first in range(rings):
+        choices = [
+            range(1 + lost[ring][0], 2 + lost[ring][1]) if ring in lost else range(alignment.LONGEST_RUN + 2)
+            for ring in range(first + 1, rings)
+        ]
+        expected = np.zeros(table.shape[1])
+        for moves in itertools.product(*choices):
+            chances = [
+                step_chance(ring, step, 0, [MISSED, MISSED], lost)
+                for ring, step in enumerate(moves, first + 1)
+            ]
+            expected[sum(moves)] += np.prod(chances)
+        np.testing.assert_allclose(table[first], expected, atol=1e-12)
+        assert table[first].sum() == pytest.approx(1.0)
 
 
 def test_a_blank_reference_gives_no_evidence():

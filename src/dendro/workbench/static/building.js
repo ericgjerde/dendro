@@ -134,7 +134,7 @@ function relativeDates(matches) {
                 "tr",
                 {},
                 h("td", {}, match.text),
-                h("td", { class: "number" }, percent(match.probability)),
+                h("td", { class: "number" }, percent(match.text_probability)),
                 h("td", { class: "number" }, match.correlation.toFixed(2)),
                 h("td", { class: "number" }, match.t.toFixed(1)),
                 h("td", { class: "number" }, String(match.overlap)),

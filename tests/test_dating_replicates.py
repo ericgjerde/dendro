@@ -63,6 +63,15 @@ def test_the_combined_series_covers_the_rings_of_all_radii():
     assert radii_to_dict(inner)["older_rings"] == 10
 
 
+def test_the_caller_can_choose_the_radius_that_gives_the_count():
+    first, second = radii(2)
+    short = np.delete(second, 70)
+    combined = combine_radii({"A": first, "B": short}, "B")
+    assert (combined.reference, combined.ring_count) == ("B", "reviewed")
+    assert len(combined.widths) == 129
+    assert combine_radii({"A": first, "B": short}).reference == "A"
+
+
 def test_unrelated_radii_do_not_match():
     first, _ = radii(3)
     _, second = radii(4)

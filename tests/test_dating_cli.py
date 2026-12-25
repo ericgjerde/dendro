@@ -18,9 +18,15 @@ def world():
     return World(seed=7)
 
 
+@pytest.fixture(autouse=True)
+def _same_numbers_for_every_test(world):
+    world.restart()
+
+
 @pytest.fixture(scope="module")
 def folder(world, tmp_path_factory):
     path = tmp_path_factory.mktemp("house")
+    world.restart()
     world.bank.save(path / "bank.npz")
     for name, year, rings in (("sill", 1786, 130), ("plate", 1788, 90), ("joist", 1787, 60)):
         write_csv(path / f"{name}.csv", world.tree(year, rings))

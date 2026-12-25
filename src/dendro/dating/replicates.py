@@ -151,8 +151,8 @@ def _differences(trace, matched, rings: int, names) -> list[CountDifference]:
     return sorted(found, key=lambda item: item.longer_rings)
 
 
-def combine_radii(radii: Mapping[str, np.ndarray]) -> CombinedRadii:
-    """Average the radii of one timber on the count of its longest radius.
+def combine_radii(radii: Mapping[str, np.ndarray], reference: str | None = None) -> CombinedRadii:
+    """Average the radii of one timber on the count of ``reference``, or of the longest radius.
 
     The combined series carries less noise than one radius. Its ring count is
     ``"verified"`` only if every other radius agrees with the reference and two
@@ -161,8 +161,7 @@ def combine_radii(radii: Mapping[str, np.ndarray]) -> CombinedRadii:
     """
     if not radii:
         raise ValueError("Give at least one radius.")
-    names = sorted(radii, key=lambda name: (-len(radii[name]), name))
-    reference, *others = names
+    reference, *others = sorted(radii, key=lambda name: (name != reference, -len(radii[name]), name))
     base = np.asarray(radii[reference], dtype=float)
     if not others:
         return CombinedRadii(base, "reviewed", reference, [])

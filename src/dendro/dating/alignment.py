@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 
@@ -144,6 +145,21 @@ def _steps(ring, missed, absent, extra, gaps):
     return options
 
 
+@lru_cache(maxsize=32)
+def years_left(rings: int, missed: float, extra: float, gaps: tuple = ()) -> np.ndarray:
+    """Chance of each number of years from every ring of a series to its last one.
+
+    The rows are the rings, the columns the years. ``gaps`` has the items of a gap table.
+    """
+    lost = dict(gaps)
+    years = rings + SLACK + sum(high for _, high in lost.values())
+    table, absent = np.zeros((rings, years)), np.full(years, missed)
+    table[-1, 0] = 1.0
+    for ring in range(rings - 1, 0, -1):
+        table[ring - 1] = _advance(table[ring], 0.0, ring, missed, absent, extra, lost)
+    return table
+
+
 def log_evidence(
     signal: np.ndarray,
     mean: np.ndarray,
@@ -173,7 +189,8 @@ def log_evidence(
                 state = _advance(state, outside, ring, missed, absents[index], extra, gaps)
             if ratio is not None:
                 state = state * ratio
-            top = np.maximum(state.max(axis=-1, keepdims=True), outside)
+            # A perfect match can run past the end of the calendar and leave nothing that counts.
+            top = np.maximum(np.maximum(state.max(axis=-1, keepdims=True), outside), 1e-37)
             states[index], outsides[index] = state / top, outside / top
             scales[index] += np.log(top.astype(float))
     return np.stack(

@@ -322,7 +322,7 @@ def _company(dating: Mapping[str, Any] | None) -> str:
     rows = [
         [
             match["text"],
-            percent(match["probability"]),
+            percent(match["text_probability"]),
             f"{match['correlation']:.2f}",
             f"{match['t']:.1f}",
             str(match["overlap"]),

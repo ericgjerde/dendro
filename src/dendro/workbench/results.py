@@ -19,6 +19,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from ..dating.bank import FIRST_YEAR, LAST_YEAR
+from ..dating.report import relative_date
 from ..imaging.session import utc_now
 from .compare import RING_COUNTS, Combination, combine
 from .dating import DatingRequest, percent, wood_name
@@ -181,19 +182,17 @@ def confirmed_years(dating: Mapping[str, Any] | None) -> dict[str, int]:
     }
 
 
-def relative_date(match: Mapping[str, Any]) -> str:
-    """Say how the last measured rings of two timbers lie."""
-    first, second, years = match["first"], match["second"], match["offset"]
-    perhaps = "" if match["probability"] >= 0.99 else "probably "
-    if not years:
-        return f"{first} and {second} {perhaps}end in the same year."
-    early, late = (first, second) if years > 0 else (second, first)
-    distance = "one year" if abs(years) == 1 else f"{abs(years)} years"
-    return f"{late} {perhaps}ends {distance} after {early}."
+def in_words(match: Mapping[str, Any]) -> dict[str, Any]:
+    """Add a sentence about the last measured rings of two timbers, and the chance that it is right."""
+    text, chance = relative_date(match)
+    return {**match, "text": f"{text}.", "text_probability": chance}
 
 
-def strongest_matches(matches: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Sort matches and mark the fewest that connect all timbers. The others follow from these."""
+def mark_needed(matches: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Mark the fewest matches that connect all timbers. The others follow from these.
+
+    The matches come in the order of the engine: the most certain ones first.
+    """
     group: dict[str, str] = {}
 
     def root(name: str) -> str:
@@ -201,12 +200,12 @@ def strongest_matches(matches: Sequence[Mapping[str, Any]]) -> list[dict[str, An
             name = group[name]
         return name
 
-    ordered = []
-    for match in sorted(matches, key=lambda match: (-match["probability"], -match["t"])):
+    marked = []
+    for match in matches:
         first, second = root(match["first"]), root(match["second"])
         group[second] = first
-        ordered.append({**match, "needed": first != second})
-    return ordered
+        marked.append({**match, "needed": first != second})
+    return marked
 
 
 def listed(names: Sequence[str]) -> str:
@@ -261,10 +260,7 @@ def _company(stored: Mapping[str, Any]) -> dict[str, Any] | None:
             if alone["probability"] >= 0.5
             else "Alone, this sample has no date."
         )
-    matches = [
-        {**match, "text": relative_date(match)}
-        for match in sorted(together["matches"], key=lambda match: (-match["probability"], -match["t"]))
-    ]
+    matches = [in_words(match) for match in together["matches"]]
     # A timber without a match gets no support from the others, so their warnings do not concern it.
     warnings = together.get("warnings", []) if matches else []
     return {"sentences": sentences, "matches": matches, "warnings": warnings}

@@ -21,6 +21,7 @@ class World:
     """Sites that share one regional signal. ``tree`` cuts samples from an unsampled site."""
 
     def __init__(self, seed: int = 1, sites: int = 10, first: int = 1600, last: int = 2000):
+        self.seed = seed
         self.rng = np.random.default_rng(seed)
         self.region = self.rng.normal(size=YEARS)
         self.local = self._site_signal()
@@ -55,6 +56,10 @@ class World:
         self.bank = ReferenceBank(
             entries, np.array(index), np.array(depth), np.array(coherence), version="test"
         )
+
+    def restart(self) -> None:
+        """Begin a new row of random numbers, so that no test depends on the tests before it."""
+        self.rng = np.random.default_rng([self.seed, 1])
 
     def _site_signal(self) -> np.ndarray:
         return 0.88 * self.region + np.sqrt(1 - 0.88**2) * self.rng.normal(size=YEARS)

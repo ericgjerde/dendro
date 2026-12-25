@@ -359,7 +359,7 @@ const ringsToCheck = (context, checks) =>
   );
 
 export const relativeList = (matches) =>
-  h("ul", { class: "relative" }, matches.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.probability)}`))));
+  h("ul", { class: "relative" }, matches.map((match) => h("li", {}, match.text, h("span", { class: "note" }, ` Probability ${percent(match.text_probability)}`))));
 
 /** The result of a joint dating: who supports the date, and the years between the timbers. */
 const otherTimbers = ({ sentences, matches, warnings }) =>

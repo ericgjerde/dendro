@@ -47,10 +47,10 @@ from .project import Project, check_number, check_years
 from .report import build_report
 from .results import (
     confirmed_years,
-    relative_date,
+    in_words,
+    mark_needed,
     ring_count_by_hand,
     stored_dating,
-    strongest_matches,
     view_dating,
 )
 from .scans import DETECTION, OpenScan, ScanCache, find_rings, jpeg
@@ -582,15 +582,13 @@ class Workbench:
             partners = row["result"].get("supported_by", [])
             row["supported_by"] = [names[name] for name in partners if name in names]
         # A sample can have a new name since then.
-        matches = strongest_matches(
+        matches = mark_needed(
             [
-                {**match, "first": names[match["first"]], "second": names[match["second"]]}
+                in_words({**match, "first": names[match["first"]], "second": names[match["second"]]})
                 for match in stored["matches"]
                 if match["first"] in names and match["second"] in names
             ]
         )
-        for match in matches:
-            match["text"] = relative_date(match)
         return {**stored, "job": job, "rows": rows, "matches": matches, "left_out": left_out}
 
     @property

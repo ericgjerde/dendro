@@ -16,6 +16,11 @@ def world():
     return World(seed=3)
 
 
+@pytest.fixture(autouse=True)
+def _same_numbers_for_every_test(world):
+    world.restart()
+
+
 @pytest.fixture(scope="module")
 def model(world):
     return NetworkModel(world.bank)
@@ -28,6 +33,7 @@ def timber(world, name, last_year, rings, **options):
 
 @pytest.fixture(scope="module")
 def house(world, model):
+    world.restart()
     timbers = [
         timber(world, "sill", 1786, 130),
         timber(world, "plate", 1788, 70),
@@ -133,6 +139,24 @@ def test_boards_of_one_tree_with_different_counts(world, model, ring):
     assert [item.outer_ring_year for item in result.timbers] == [1788, 1785, 1786]
     assert result.timbers[0].status in ("recommended", "placed")
     assert [item.status for item in result.timbers[1:]] == ["recommended"] * 2
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_two_timbers_with_gaps_keep_their_distance(model, order):
+    """ "north" lost four rings in a crack and "south" two. Somebody counted them on the wood beside it."""
+    rng = np.random.default_rng(7)
+    site = rng.normal(size=150)
+
+    def grow(start, stop, lost):
+        noise = np.sqrt(1 - 0.85**2) * rng.normal(size=stop - start)
+        rings = np.exp(0.3 * (0.85 * site[start:stop] + noise))
+        return np.delete(rings, np.arange(lost.start - start, lost.stop - start))
+
+    north = Timber("north", grow(0, 140, range(40, 44)), "TSCA", "verified", gaps={40: (4, 4)})
+    south = Timber("south", grow(20, 150, range(100, 102)), "TSCA", "verified", gaps={80: (2, 2)})
+    result = date_building([north, south][::order], location=PLACE, model=model)
+    (match,) = result.matches
+    assert match.offset == 10 * order and match.probability > 0.98
 
 
 def test_foreign_boards_in_a_good_house_get_no_date():

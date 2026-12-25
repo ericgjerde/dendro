@@ -594,7 +594,9 @@ def score_building(job) -> tuple[list[dict], list[dict]]:
             "second": match.second,
             "true_offset": truth[match.second] - truth[match.first],
             "offset": match.offset,
+            "status": match.status,
             "probability": round(match.probability, 4),
+            "placement": round(match.placement_probability, 4),
             "t": round(match.t, 2),
         }
         for match in building.matches
@@ -609,7 +611,10 @@ def run_buildings(sites, kinds, bank, jobs: int, *, others=None, make=simulate):
         parts = list(pool.map(score_building, work, chunksize=2))
     return (
         framed(row for part, _ in parts for row in part),
-        framed((row for _, part in parts for row in part), ("kind", "true_offset", "offset", "probability")),
+        framed(
+            (row for _, part in parts for row in part),
+            ("kind", "true_offset", "offset", "status", "probability", "placement"),
+        ),
     )
 
 
@@ -665,19 +670,31 @@ def summarize(rows: pd.DataFrame, unit: str = "site") -> dict:
 
 
 def summarize_matches(matches: pd.DataFrame) -> dict:
-    sure = matches[(matches.probability >= 0.99) & matches.true_offset.notna()]
-    wrong = (sure.offset - sure.true_offset).abs()
-    return {
-        "pairs": len(matches),
-        "claims": len(sure),
-        "wrong": int((wrong > 0).sum()),
-        "wrong_by_more_than_2_years": int((wrong > 2).sum()),
-    }
+    """Count the claims about the years between two timbers, as ``summarize`` does for calendar years."""
+    known = matches[matches.true_offset.notna()]
+    error = (known.offset - known.true_offset).abs()
+    out = {"pairs": len(matches)}
+    for status, (tolerance, column) in CLAIMS.items():
+        made = known[known.status == status]
+        out[status] = {
+            "claims": len(made),
+            "wrong": int((error[made.index] > tolerance).sum()),
+            "expected_wrong": round(float((1 - made[column]).sum()), 2),
+        }
+    return out
 
 
 def grouped(rows: pd.DataFrame, by="kind", summary=summarize) -> dict:
     parts = rows.groupby(by, sort=not isinstance(by, str) or by != "kind", observed=True)
     return {str(name): summary(part) for name, part in parts}
+
+
+def with_matches(rows: pd.DataFrame, matches: pd.DataFrame) -> dict:
+    """The summary of a study of buildings: calendar years, and the years between two timbers."""
+    summary = grouped(rows)
+    for kind, part in grouped(matches, summary=summarize_matches).items():
+        summary[kind]["matches"] = part
+    return summary
 
 
 def subgroups(rows: pd.DataFrame) -> dict:
@@ -738,20 +755,21 @@ def study_historic(args, bank) -> tuple[pd.DataFrame, dict]:
     sites = [site for site in open_sites(args.jobs, least=1) if site.last_year < 1900][:: args.every]
     alone = run(sites, whole_cases, bank, args.jobs)
     houses = [site for site in sites if site.id in HOUSES]
-    together, _ = run_buildings(houses, ("archive", "counted"), bank, args.jobs, make=house)
+    together, matches = run_buildings(houses, ("archive", "counted"), bank, args.jobs, make=house)
     # The same timbers one by one, for a fair comparison.
     pairs = zip(together.site, together.series, strict=True)
     same = alone.set_index(["site", "series"]).index.isin(set(pairs))
     same &= alone.kind.eq("whole, counted").to_numpy()
+    name = "timbers of houses, {}, together".format
     rows = pd.concat(
         [
             alone,
             alone[same].assign(kind="timbers of houses, counted, one by one"),
-            together.assign(kind="timbers of houses, " + together.kind + ", together"),
+            together.assign(kind=together.kind.map(name)),
         ],
         ignore_index=True,
     )
-    return rows, grouped(rows)
+    return rows, with_matches(rows, matches.assign(kind=matches.kind.map(name)))
 
 
 def study_distance(args, bank) -> tuple[pd.DataFrame, dict]:
@@ -791,10 +809,9 @@ def study_buildings(args, bank) -> tuple[pd.DataFrame, dict]:
     rows, matches = run_buildings(
         sites[:: args.every], args.scenario or SCENARIOS, bank, args.jobs, others=sites
     )
-    summary = grouped(rows)
-    for kind, part in grouped(matches, summary=summarize_matches).items():
-        summary[kind]["matches"] = part
-    return rows, summary
+    if not args.dry_run:
+        save("building-pairs", matches)
+    return rows, with_matches(rows, matches)
 
 
 def study_pieces(args, bank) -> tuple[pd.DataFrame, dict]:

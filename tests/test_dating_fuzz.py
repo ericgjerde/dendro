@@ -17,6 +17,11 @@ def world():
     return World(seed=11)
 
 
+@pytest.fixture(autouse=True)
+def _same_numbers_for_every_test(world):
+    world.restart()
+
+
 @pytest.fixture(scope="module")
 def model(world):
     return NetworkModel(world.bank)

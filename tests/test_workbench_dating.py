@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 
 import numpy as np
@@ -17,9 +18,9 @@ from dendro.workbench.errors import NoReferences, WorkbenchError
 from dendro.workbench.meaning import common_edge_meaning
 from dendro.workbench.results import (
     confirmed_years,
-    relative_date,
+    in_words,
+    mark_needed,
     stored_dating,
-    strongest_matches,
     view_dating,
     year_text,
 )
@@ -627,7 +628,7 @@ def test_timbers_of_one_building_support_each_other(engine):
     ]
     # Relative dates hold without any calendar year.
     texts = [match["text"] for match in sill["company"]["matches"]]
-    assert "Sill probably ends 2 years after Post." in texts or "Sill ends 2 years after Post." in texts
+    assert any(re.match("Sill (probably )?ends 2 years after Post", text) for text in texts)
 
     # Neither the stray nor a peg with 12 rings stops the others or enters a match.
     assert (stray["label"], peg["label"]) == ("No date", "No date")
@@ -667,29 +668,24 @@ def test_timbers_of_one_tree_are_named(engine, tree):
 
 
 @pytest.mark.parametrize(
-    ("offset", "probability", "text"),
+    ("offset", "status", "text", "chance"),
     [
-        (0, 0.999, "Sill and Post end in the same year."),
-        (2, 0.999, "Post ends 2 years after Sill."),
-        (-1, 0.999, "Sill ends one year after Post."),
-        (-2, 0.92, "Sill probably ends 2 years after Post."),
-        (0, 0.92, "Sill and Post probably end in the same year."),
+        (0, "recommended", "Sill and Post end in the same year.", 0.95),
+        (2, "recommended", "Post ends 2 years after Sill.", 0.95),
+        (-1, "recommended", "Sill ends one year after Post.", 0.95),
+        (-12, "placed", "Sill ends 12 years after Post, give or take two years.", 0.99),
+        (0, "placed", "Sill and Post end in the same year, give or take two years.", 0.99),
+        (-2, "candidate", "Sill probably ends 2 years after Post.", 0.95),
+        (0, "candidate", "Sill and Post probably end in the same year.", 0.95),
     ],
 )
-def test_relative_dates_in_words(offset, probability, text):
-    match = {"first": "Sill", "second": "Post", "offset": offset, "probability": probability}
-    assert relative_date(match) == text
+def test_relative_dates_in_words(offset, status, text, chance):
+    match = {"first": "Sill", "second": "Post", "offset": offset, "status": status}
+    found = in_words({**match, "probability": 0.95, "placement_probability": 0.99})
+    assert (found["text"], found["text_probability"]) == (text, chance)
 
 
 def test_the_table_of_matches_marks_the_fewest_that_connect_all_timbers():
-    def match(first, second, probability):
-        return {"first": first, "second": second, "offset": 0, "probability": probability, "t": 5.0}
-
-    pairs = [match("A", "B", 0.95), match("B", "C", 0.999), match("A", "C", 0.99), match("D", "E", 0.9)]
-    ordered = strongest_matches(pairs)
-    assert [(m["first"], m["second"], m["needed"]) for m in ordered] == [
-        ("B", "C", True),
-        ("A", "C", True),
-        ("A", "B", False),
-        ("D", "E", True),
-    ]
+    """The engine names the most certain matches first."""
+    pairs = [{"first": first, "second": second} for first, second in ("BC", "AC", "AB", "DE")]
+    assert [match["needed"] for match in mark_needed(pairs)] == [True, True, False, True]

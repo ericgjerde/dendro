@@ -1006,7 +1006,7 @@ def test_scan_to_report_gives_the_true_year(tmp_path, house):
     }  # fmt: skip
     assert rows["Post"]["supported_by"] == ["North sill"] and rows["Stray"]["supported_by"] == []
     (match,) = building["matches"]
-    assert match["text"] in ("North sill ends 2 years after Post.", "North sill probably ends 2 years after Post.")
+    assert match["text"] == "North sill ends 2 years after Post, give or take two years."
 
     files = {}
     for kind in ("report", "csv", "tucson", "session"):

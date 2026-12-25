@@ -15,15 +15,17 @@ every matching group through all years while the rest of the building stays in
 its place. A group may also come from a place that the references do not
 describe. It then gets relative dates only.
 
-Two boards of one log are one witness, not two. Timbers that clearly come from
-one tree are averaged before the search, and they share its result.
+Two boards of one log are one witness, not two. Of all timbers that clearly come
+from one tree, only the one that the references date best takes part in the
+search, or its average with the others if they have the same count. The others
+get their years from it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from itertools import combinations
+from itertools import combinations, pairwise
 
 import numpy as np
 
@@ -31,20 +33,26 @@ from .alignment import (
     RESPONSE,
     RESPONSE_WEIGHT,
     RING_COUNT,
+    SLACK,
     Gaps,
     best_path,
     log_evidence,
     logsumexp,
+    years_left,
 )
 from .bank import FIRST_YEAR, ReferenceBank, default_bank
 from .model import NetworkModel
 from .replicates import combine_radii
 from .series import standardize_widths
 from .single import (
+    CONFIDENT,
+    LIKELY,
+    PLACEMENT_YEARS,
     PRIOR_UNDATABLE,
     SeriesDating,
     add_evidence,
     add_warnings,
+    classify,
     count_evidence,
     drop_empty_ends,
     explain_alignment,
@@ -87,9 +95,11 @@ UNLIKELY = 5.0
 MAX_SPECIES = 6
 # A dated partner counts as support from this t value. Chance reaches it about once in 100.
 SUPPORT_T = 2.5
-# Timbers are averaged as one tree from this chance and this number of shared rings.
+# From this chance on, two timbers count as one tree. Averages need this number of shared rings.
 SURELY_ONE_TREE = 0.75
 SHARED_RINGS = 50
+# Offsets between two timbers that are less likely than this are left out.
+RARE = 1e-4
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,10 +122,16 @@ class TimberMatch:
     second: str
     offset: int
     probability: float
+    placement_probability: float  # that the offset is right within two years
     correlation: float
     t: float
     overlap: int
     one_tree: float = 0.0  # chance that both come from one tree
+
+    @property
+    def status(self) -> str:
+        """The same words as for a calendar date: "recommended", "placed" or "candidate"."""
+        return classify(self.probability, self.placement_probability)
 
 
 @dataclass(slots=True)
@@ -136,11 +152,14 @@ class _Prepared:
 
 @dataclass(frozen=True, slots=True)
 class _Witness:
-    """A timber, or the average of several timbers of one tree."""
+    """The timber of a tree that takes part in the search, or the average of several ones."""
 
+    lead: int
     item: _Prepared
-    # For every timber: chance of each distance from the last ring of the witness to its own last ring.
+    # For every timber of the tree: chance of each distance from the last ring of ``item`` to its own.
     members: dict[int, dict[int, float]]
+    view: tuple  # evidence per year from the references alone
+    fit: float  # the best of it
 
 
 Key = tuple[tuple[int, int], ...]  # (timber, position of its last ring), sorted
@@ -152,7 +171,16 @@ class _Group:
 
     places: Key
     key: Key  # the placement of the whole building with the group at that date
-    odds: float  # log odds of all dates that the search did not visit, and of none, against that date
+    rest: float  # log weight of all dates that the search did not visit, and of none
+
+
+@dataclass(frozen=True, slots=True)
+class _Scenario:
+    """One possible placement of the whole building."""
+
+    weight: float  # log weight
+    key: Key
+    elsewhere: frozenset[int] = frozenset()  # timbers of groups with a date that was not visited, or none
 
 
 @dataclass(frozen=True, slots=True)
@@ -271,36 +299,46 @@ class _Placements:
 
     def compare(self, first: int, second: int) -> _Pair:
         """Chance of each offset between two timbers, without any reference."""
-        if (first, second) not in self._pairs:
-            a, b = self.timbers[first], self.timbers[second]
-            known, pad = np.isfinite(a.signal), np.zeros(len(b.signal))
-            signal = np.concatenate([pad, np.where(known, np.clip(a.signal, -2.5, 2.5), 0.0), pad])
-            explained = np.concatenate([pad, known, pad])
-            # The count of either timber can be wrong. The less certain one decides.
-            classes = max(a.classes, b.classes, key=lambda kinds: sum(w * (m + e) for w, m, e in kinds))
-            errors = [(missed, extra) for _, missed, extra in classes]
-            kin = max(self.prior[i, j] for i in a.species for j in b.species)
-            detail = log_evidence(
-                b.signal, signal[None], explained[None], errors, gaps=b.gaps, response=MATCH * kin
-            )[:, 0]
-            detail += np.log([weight for weight, _, _ in classes])[:, None, None]
-            last = len(pad) + len(a.signal) - 1
-            chance_one = PRIOR_ONE_TREE if set(a.species) & set(b.species) else 1e-9
-            near = self._blank(len(signal)).year_prior(((first, last),)) + np.log1p(-PRIOR_UNDATABLE)
-            two, one = (
-                logsumexp((detail + np.log(weights)[None, :, None]).reshape(-1, len(signal)), axis=0)
-                + np.log(share)
-                + near
-                for weights, share in ((TWO_TREES, 1 - chance_one), (ONE_TREE, chance_one))
-            )
-            total = float(logsumexp(np.logaddexp(two, one)))
-            chance = np.exp(np.logaddexp(two, one) - np.logaddexp(total, np.log(PRIOR_UNDATABLE)))
-            self._pairs[first, second] = _Pair(
-                {int(year) - last: float(chance[year]) for year in np.flatnonzero(chance > 0.01)},
-                total - np.log(PRIOR_UNDATABLE),
-                float(np.exp(logsumexp(one) - total)),
-            )
+        if (first, second) in self._pairs:
+            return self._pairs[first, second]
+        if first > second:
+            pair = self.compare(second, first)
+            return replace(pair, chance={-offset: chance for offset, chance in pair.chance.items()})
+        a, b = self.timbers[first], self.timbers[second]
+        kin = max(self.prior[i, j] for i in a.species for j in b.species)
+        reach = max(len(item.signal) + SLACK + sum(h for _, h in item.gaps.values()) for item in (a, b))
+        # Both timbers take both roles. A timber with a gap gives a poor calendar for one without.
+        runs = []
+        if b.gaps or not a.gaps:
+            runs.append(_apart(a, b, MATCH * kin, reach))
+        if a.gaps or not b.gaps:
+            runs.append(_apart(b, a, MATCH * kin, reach)[:, ::-1])
+        detail = logsumexp(np.stack(runs), axis=0) - (np.log(2) if a.gaps and b.gaps else 0.0)
+        offsets = np.arange(-reach, reach + 1)
+        prior = np.full(len(offsets), (1 - sum(weight for weight, _ in FELLING)) / len(offsets))
+        for weight, years in FELLING:
+            prior += weight / (2 * years + 1) * (np.abs(offsets) <= years)
+        chance_one = PRIOR_ONE_TREE if set(a.species) & set(b.species) else 1e-9
+        two, one = (
+            logsumexp(detail + np.log(share * weights)[:, None], axis=0)
+            + np.log(prior)
+            + np.log1p(-PRIOR_UNDATABLE)
+            for weights, share in ((TWO_TREES, 1 - chance_one), (ONE_TREE, chance_one))
+        )
+        both = np.logaddexp(two, one)
+        total = float(logsumexp(both))
+        chance = np.exp(both - np.logaddexp(total, np.log(PRIOR_UNDATABLE)))
+        self._pairs[first, second] = _Pair(
+            {int(offsets[i]): float(chance[i]) for i in np.flatnonzero(chance > RARE)},
+            total - np.log(PRIOR_UNDATABLE),
+            float(np.exp(logsumexp(one) - total)),
+        )
         return self._pairs[first, second]
+
+    def like(self, timbers: list[_Prepared]) -> _Placements:
+        """The same place and calendar for other timbers."""
+        _, mean, covariance = self.state(())
+        return _Placements(timbers, self.prior, mean, covariance, self.allowed)
 
     def _blank(self, years: int) -> _Placements:
         """The same timbers on a calendar without references."""
@@ -372,9 +410,9 @@ class _Placements:
             axis=0,
         )
         base = self.state(fixed)[0] + absent + together + len(members) * np.log1p(-PRIOR_UNDATABLE)
-        # Without a year, only the distances between the timbers have a prior.
-        nowhere = np.log(PRIOR_FOREIGN / (1 - PRIOR_FOREIGN)) + np.log(len(searched))
-        nowhere += self._arrangement(members, (), shifts[:1])[0]
+        # Beforehand, no year is as likely as all years together.
+        nowhere = np.log(PRIOR_FOREIGN / (1 - PRIOR_FOREIGN))
+        nowhere += float(logsumexp(self._arrangement(members, (), shifts)))
 
         def moved(shift: int) -> Key:
             return tuple(sorted((*fixed, *((timber, last + shift) for timber, last in members))))
@@ -386,12 +424,21 @@ class _Placements:
                 visited[keys[choice]] = self.state(keys[choice])[0] + absent
         seen = np.array([key in visited for key in keys])
         best = max(np.flatnonzero(seen), key=lambda choice: visited[keys[choice]])
-        rest = float(logsumexp(np.append(weights[~seen], nowhere)))
+        places = tuple((timber, last + int(shifts[best])) for timber, last in members)
+        return _Group(places, keys[best], float(logsumexp(np.append(weights[~seen], nowhere))))
+
+    def _odds(self, group: _Group, others: Key) -> float:
+        """Log odds that a group has another date or none, against its date, with ``others`` in place."""
+        members, shift = _relative(group.places), np.array([group.places[0][1]])
+        together, signals = self.together(members)
+        score, mean, covariance = self.state(others)
+        fit = [share + self._fit(signal, mean, covariance, shift)[0] for share, signal in signals]
+        here = self._arrangement(members, others, shift)[0] + logsumexp(np.array(fit))
         # The group matches itself equally well at every date and at none. Compare on that basis,
         # unless placing one timber after another explains it even better.
-        found = max(weights[best], visited[keys[best]] - base)
-        places = tuple((timber, last + int(shifts[best])) for timber, last in members)
-        return _Group(places, keys[best], rest - float(found))
+        whole = self.state(tuple(sorted((*others, *group.places))))[0]
+        one_by_one = whole - score - together - len(members) * np.log1p(-PRIOR_UNDATABLE)
+        return group.rest - float(max(here, one_by_one))
 
     def together(self, members: Key) -> tuple[float, list]:
         """How well the timbers of a group match each other, and their joint signal.
@@ -484,53 +531,126 @@ class _Placements:
             total += np.log(prior)
         return total
 
-    def marginal(self, visited: dict[Key, float], groups: list[_Group], timber: int):
-        """Posterior over all calendar years for one timber, over all placements of the others."""
-        count, stay = len(self.timbers), np.log(PRIOR_UNDATABLE)
-        others: dict[Key, float] = {}
-        weights = [*visited.items(), *((group.key, visited[group.key] + group.odds) for group in groups)]
-        for key, weight in weights:
-            rest = _without(key, timber)
-            others[rest] = max(others.get(rest, -np.inf), weight)
-        ranked = sorted(others, key=lambda key: (-others[key], key))[:MARGINAL]
-        contexts = [
-            (rest, self.state(rest)[0] + (count - 1 - len(rest)) * stay)
-            for rest in ranked
-            if others[rest] > others[ranked[0]] - NEGLIGIBLE
-        ]
-        # Another group may have a date that the search did not visit, or none.
-        for group in groups:
-            here = [(weight, rest) for rest, weight in contexts if set(group.places) <= set(rest)]
-            if here:
-                weight = float(logsumexp(np.array([weight for weight, _ in here]))) + group.odds
-                if weight > max(weight for _, weight in contexts) - NEGLIGIBLE:
-                    rest = tuple(place for place in max(here)[1] if place not in group.places)
-                    contexts.append((rest, weight))
-        joint = np.array(
-            [
-                weight
-                + self.view(rest, timber)[0]
-                + with_outside(self.year_prior(rest), self.allowed)
-                + np.log1p(-PRIOR_UNDATABLE)
-                for rest, weight in contexts
-            ]
-        )
-        # No date: this timber matches nothing, or its own group has another date or none.
-        no_date = [weight + stay for _, weight in contexts]
-        for group in groups:
-            last = dict(group.places).get(timber)
-            if last is not None:
-                partners = set(_without(group.places, timber))
-                here = [
-                    row[last] for (rest, _), row in zip(contexts, joint, strict=True) if partners <= set(rest)
-                ]
-                if here:
-                    no_date.append(float(logsumexp(np.array(here))) + group.odds)
+    def scenarios(self, visited: dict[Key, float], groups: list[_Group]) -> list[_Scenario]:
+        """The possible placements of the building, the likely ones first.
+
+        All timbers use this one list. So two timbers that belong together also get their dates together.
+        """
+        found = {(key, frozenset()): weight for key, weight in visited.items()}
+        moved = dict.fromkeys((group.key, frozenset()) for group in groups)
+        for group in sorted(groups, key=lambda group: (len(group.places), group.places)):
+            least = max(found.values()) - NEGLIGIBLE
+            likely = [place for place in moved if found[place] > least and set(group.places) <= set(place[0])]
+            for key, elsewhere in sorted(likely, key=lambda place: -found[place])[:BEAM]:
+                others = tuple(place for place in key if place not in group.places)
+                place = others, elsewhere | {timber for timber, _ in group.places}
+                weight = found[key, elsewhere] + self._odds(group, others)
+                # The same timbers can be elsewhere together, or each on its own.
+                found[place] = float(np.logaddexp(found.get(place, -np.inf), weight))
+                moved[place] = None
+        ranked = sorted(found.items(), key=lambda item: -item[1])
+        return [_Scenario(weight, *place) for place, weight in ranked]
+
+    def marginal(self, scenarios: list[_Scenario], timber: int):
+        """Posterior over all calendar years for one timber, over all placements of the others.
+
+        A year that a scenario gives to the timber counts with the weight of that scenario, so all
+        timbers use the same weights. The evidence of the timber fills in the other years.
+        """
+        stay = np.log(PRIOR_UNDATABLE)
+        contexts: dict[tuple, list[_Scenario]] = {}
+        no_date = []
+        for scenario in scenarios:
+            context = _without(scenario.key, timber), scenario.elsewhere
+            if timber in scenario.elsewhere:
+                no_date.append(scenario.weight)
+            elif context in contexts:
+                contexts[context].append(scenario)
+            elif not contexts or (
+                len(contexts) < MARGINAL and scenario.weight > scenarios[0].weight - NEGLIGIBLE
+            ):
+                contexts[context] = [scenario]
+        joint, signals = [], []
+        for (rest, _), alike in contexts.items():
+            # These scenarios differ only in this timber. The best one sets the scale of the evidence.
+            weights = {dict(scenario.key).get(timber): scenario.weight for scenario in alike}
+            place = dict(alike[0].key).get(timber)
+            signals.append(rest if place is None else self.others(alike[0].key, timber))
+            own = self.view(signals[-1], timber)[0] + with_outside(self.year_prior(rest), self.allowed)
+            own = own + np.log1p(-PRIOR_UNDATABLE)
+            others = alike[0].weight - (stay if place is None else float(own[place]))
+            no_date.append(weights.pop(None, others + stay))
+            own += others
+            own[list(weights)] = list(weights.values())
+            joint.append(own)
+        joint = np.array(joint)
         undated = float(logsumexp(np.array(no_date)))
         total = np.logaddexp(float(logsumexp(joint)), undated)
         posterior = np.exp(logsumexp(joint, axis=0) - total)
         top = int(np.where(self.allowed, posterior, 0.0).argmax())
-        return posterior, float(np.exp(undated - total)), contexts[int(joint[:, top].argmax())][0]
+        return posterior, float(np.exp(undated - total)), signals[int(joint[:, top].argmax())]
+
+    def others(self, key: Key, timber: int):
+        """The key of what the other timbers of a placement teach about the local signal.
+
+        Each of their rings keeps the year that it has in this placement. Without the timber, a ring
+        could seem missing or false that the timber shows to be right.
+        """
+        rest = _without(key, timber)
+        self.state(rest)
+        here = [self._placed[key[: n + 1]] for n, (other, _) in enumerate(key) if other != timber]
+        without = [self._placed[rest[: n + 1]] for n in range(len(rest))]
+        if all(a[0] == b[0] and np.array_equal(a[2], b[2]) for a, b in zip(here, without, strict=True)):
+            return rest
+        if (key, timber) not in self._states:
+            _, mean, covariance = self.state(())
+            for (other, _), (species, load, path) in zip(rest, here, strict=True):
+                mean, covariance = _learn(mean, covariance, species, load, self.timbers[other].signal, path)
+            self._states[key, timber] = np.nan, mean, covariance
+        return key, timber
+
+
+def _apart(axis: _Prepared, moving: _Prepared, response: np.ndarray, reach: int) -> np.ndarray:
+    """Log evidence for the years from the last ring of ``axis`` to that of ``moving``, per response.
+
+    ``axis`` serves as the calendar, so an error in either count looks like one of ``moving``. Its
+    rings after the last ring of ``moving`` can hold errors too, and nothing shows them. They make
+    the result less certain. Without gaps, ``moving`` ends no later than ``axis``: for the other
+    dates, the two change their roles. A calendar with gaps consists of its longest part without one.
+    """
+    start, stop = max(pairwise([0, *sorted(axis.gaps), len(axis.signal)]), key=lambda part: part[1] - part[0])
+    part, rings = axis.signal[start:stop], stop - start
+    known, before = np.isfinite(part), np.zeros(len(moving.signal))
+    after = before if moving.gaps else before[:0]
+    detail = log_evidence(
+        moving.signal,
+        np.concatenate([before, np.where(known, part, 0.0), after])[None],
+        np.concatenate([before, known, after])[None],
+        [
+            (missed + false, extra + lost)
+            for _, lost, false in axis.classes
+            for _, missed, extra in moving.classes
+        ],
+        gaps=moving.gaps,
+        response=response,
+    )[:, 0, :, len(before) :]
+    detail = detail.reshape(len(axis.classes), len(moving.classes), len(response), -1)
+    detail = logsumexp(detail + np.log([weight for weight, _, _ in moving.classes])[:, None, None], axis=1)
+    if not moving.gaps:
+        detail[..., -1] -= np.log(2)  # both roles include the same last year
+    top = detail.max()
+    total = np.zeros((len(response), 2 * reach + 1))
+    for (weight, lost, false), row in zip(axis.classes, np.exp(detail - top), strict=True):
+        # Without gaps, only the number of remaining rings counts. A longer table serves many timbers.
+        size = len(axis.signal) if axis.gaps else -(-len(axis.signal) // 100) * 100
+        left = years_left(size, lost, false, tuple(sorted(axis.gaps.items())))[size - len(axis.signal) :]
+        left = left[start:stop, : reach + 1]
+        total[:, reach - left.shape[1] + 1 : reach + 1] += weight * (row[:, :rings] @ left)[:, ::-1]
+        for years in np.flatnonzero(left[-1]) if moving.gaps else ():
+            later = slice(reach + 1 - years, reach + 1 - years + len(after))
+            total[:, later] += weight * left[-1, years] * row[:, rings:]
+    with np.errstate(divide="ignore"):
+        return np.log(total) + top
 
 
 def _log_density(residual: np.ndarray, spread: np.ndarray) -> np.ndarray:
@@ -621,28 +741,29 @@ def date_building(
         )
         for index in signals
     }
-    network = model.group_prior(codes), *model.predict_group(codes, *place), allowed
-    alone = _Placements(list(items.values()), *network)
-    witnesses, notes = _witnesses(alone, [timbers[index] for index in items])
-
-    # Strong timbers come first, so weak ones are judged with all the help there is.
-    single = _Placements([witness.item for witness in witnesses], *network)
-    strength = [float(single.view((), i)[0][allowed].max()) for i in range(len(witnesses))]
     usable = list(items)
-    first_name = [names[usable[min(witness.members)]] for witness in witnesses]
-    order = sorted(range(len(witnesses)), key=lambda i: (-strength[i], first_name[i]))
-    placements = _Placements([witnesses[i].item for i in order], *network)
-    placements._views = {((), order.index(i)): view for ((), i), view in single._views.items()}
+    alone = _Placements(
+        list(items.values()), model.group_prior(codes), *model.predict_group(codes, *place), allowed
+    )
+    # Strong timbers come first, so weak ones are judged with all the help there is.
+    witnesses, notes = _witnesses(alone, [timbers[index] for index in usable])
+    placements = alone.like([witness.item for witness in witnesses])
+    placements._views = {((), rank): witness.view for rank, witness in enumerate(witnesses)}
+    plain = [rank for rank, witness in enumerate(witnesses) if witness.item is alone.timbers[witness.lead]]
+    placements._pairs = {
+        (one, other): alone.compare(witnesses[one].lead, witnesses[other].lead)
+        for one, other in combinations(plain, 2)
+    }
 
     visited = placements.search()
-    groups = placements.move_groups(visited)
+    scenarios = placements.scenarios(visited, placements.move_groups(visited))
     results: dict[int, SeriesDating] = {}
-    for rank, position in enumerate(order):
-        marginal = placements.marginal(visited, groups, rank)
-        for member, distances in witnesses[position].members.items():
+    for rank, witness in enumerate(witnesses):
+        marginal = placements.marginal(scenarios, rank)
+        for member, distances in witness.members.items():
             index = usable[member]
             results[index] = _timber_result(
-                placements, rank, marginal, distances, items[index], timbers[index], codes, model, place
+                placements, marginal, distances, items[index], timbers[index], codes, model, place
             )
             curve, _ = posterior_from(alone.view((), member)[0], allowed)
             curve = np.where(allowed, curve, 0.0)
@@ -652,67 +773,92 @@ def date_building(
     for index, result in results.items():
         result.warnings[:0] = remarks[index]
     building = BuildingDating([results[index] for index in range(len(timbers))], warnings=notes)
-    offsets = _offsets(placements, visited, groups)
-    building.matches = _matches(
-        alone, [witnesses[position] for position in order], offsets, [names[index] for index in usable]
-    )
+    building.matches = _matches(alone, [results[index] for index in usable])
     _add_support(building)
     return building
 
 
 def _witnesses(alone: _Placements, timbers: list[Timber]) -> tuple[list[_Witness], list[str]]:
-    """Make one witness of all timbers that clearly come from one tree. The notes tell the user about them."""
-    items, notes = alone.timbers, []
+    """Make one witness of all timbers that clearly come from one tree. The notes tell the user about them.
 
-    def chances(first: int, second: int) -> dict[int, float]:
-        """Chance of each distance from the last ring of the first timber to that of the second one."""
-        found = alone.compare(min(first, second), max(first, second)).chance
-        return found if first < second else {-offset: chance for offset, chance in found.items()}
+    The timber that the references date best leads. The others get their place from the direct
+    comparison with it.
+    """
+    notes, witnesses = [], []
+    fits = [float(alone.view((), index)[0][alone.allowed].max()) for index in range(len(timbers))]
+    waiting = sorted(range(len(timbers)), key=lambda index: (-fits[index], timbers[index].name))
+    while waiting:
+        lead = waiting[0]
+        tree = [i for i in waiting if i == lead or alone.compare(lead, i).one_tree >= SURELY_ONE_TREE]
+        waiting = [index for index in waiting if index not in tree]
+        distances = {i: {0: 1.0} if i == lead else alone.compare(lead, i).chance for i in tree}
+        witness = _Witness(lead, alone.timbers[lead], distances, alone.view((), lead), fits[lead])
+        if len(tree) > 1:
+            named = _listed([timbers[index].name for index in sorted(tree)])
+            notes.append(f"{named} probably come from one tree. They count as one witness.")
+            witness = _best_of_tree(alone, timbers, witness, notes)
+        witnesses.append(witness)
+    return sorted(witnesses, key=lambda one: (-one.fit, timbers[one.lead].name)), notes
 
-    linked = {index: (index,) for index in range(len(items))}
-    for first, second in combinations(range(len(items)), 2):
-        pair = alone.compare(first, second)
-        offset = max(sorted(pair.chance), key=pair.chance.get, default=0)
-        agreement = _agreement(items[first].signal, items[second].signal, offset)
-        related = pair.one_tree >= SURELY_ONE_TREE and agreement and agreement[2] >= SHARED_RINGS
-        if related and not items[first].gaps and not items[second].gaps:
-            joined = tuple(sorted({*linked[first], *linked[second]}))
-            linked |= dict.fromkeys(joined, joined)
-    witnesses = []
-    for members in dict.fromkeys(linked.values()):
-        # The longest timber leads. All others get their place from the direct comparison with it.
-        lead = min(members, key=lambda index: (-len(items[index].signal), timbers[index].name))
-        near = [i for i in members if i == lead or max(chances(lead, i).values(), default=0.0) >= 0.5]
-        witnesses += [_Witness(items[i], {i: {0: 1.0}}) for i in members if i not in near]
-        if len(near) == 1:
-            witnesses.append(_Witness(items[lead], {lead: {0: 1.0}}))
-            continue
-        names = {timbers[index].name: index for index in near}
-        notes.append(f"{_listed(list(names))} probably come from one tree. They count as one witness.")
-        combined = combine_radii({name: timbers[index].widths for name, index in names.items()})
-        apart = [item.second for item in combined.comparisons if item.status != "agree"]
-        if apart:
-            notes.append(
-                f"The ring counts of {timbers[lead].name} and {_listed(apart)} do not clearly agree. "
-                f"Look for a missed or a false ring."
-            )
-            same = {name: timbers[index].widths for name, index in names.items() if name not in apart}
-            combined = combine_radii(same)
-        counts = {timbers[index].ring_count for name, index in names.items() if name not in apart}
-        if combined.comparisons:
-            count = "verified" if "verified" in counts | {combined.ring_count} else "reviewed"
-        else:
-            # Another board of the tree contradicts this count, so it is not verified.
-            count = "automatic" if "automatic" in counts else "reviewed"
-        average = replace(items[lead], signal=standardize_widths(combined.widths), classes=RING_COUNT[count])
-        distances = {index: {0: 1.0} if index == lead else chances(lead, index) for index in near}
-        shift = combined.newer_rings
-        witnesses.append(
-            _Witness(
-                average, {i: {k - shift: chance for k, chance in d.items()} for i, d in distances.items()}
-            )
+
+def _best_of_tree(alone: _Placements, timbers: list[Timber], witness: _Witness, notes: list[str]) -> _Witness:
+    """Average the leading timber with the others of its tree, if that gives better evidence."""
+    lead, items = witness.lead, alone.timbers
+
+    def shared(index: int) -> int:
+        chance = witness.members[index]
+        agreement = _agreement(items[lead].signal, items[index].signal, max(sorted(chance), key=chance.get))
+        return agreement[2] if agreement else 0
+
+    def changed(widths: np.ndarray, count: str, members) -> _Witness:
+        item = replace(items[lead], signal=standardize_widths(widths), classes=RING_COUNT[count])
+        view = alone.like([item]).view((), 0)
+        return _Witness(lead, item, members, view, float(view[0][alone.allowed].max()))
+
+    names = {timbers[i].name: i for i in witness.members if not items[i].gaps and shared(i) >= SHARED_RINGS}
+    first = timbers[lead].name
+    if items[lead].gaps or len(names) < 2:
+        return witness
+    combined = combine_radii({name: timbers[i].widths for name, i in names.items()}, first)
+    apart = [item.second for item in combined.comparisons if item.status != "agree"]
+    if apart:
+        notes.append(
+            f"The ring counts of {first} and {_listed(apart)} do not clearly agree. "
+            f"Look for a missed or a false ring."
         )
-    return witnesses, notes
+        # Another count that somebody checked contradicts this one, so it is not verified.
+        checked = any(timbers[names[name]].ring_count != "automatic" for name in apart)
+        if checked and timbers[lead].ring_count == "verified":
+            witness = changed(timbers[lead].widths, "reviewed", witness.members)
+        names = {name: index for name, index in names.items() if name not in apart}
+        combined = combine_radii({name: timbers[i].widths for name, i in names.items()}, first)
+        if len(names) < 2:
+            return witness
+    # The timbers with the last ring of the average decide how far its count can be trusted.
+    ends = {names[first]: 0} | {names[item.second]: item.offset for item in combined.comparisons}
+    latest = [index for index in sorted(ends) if ends[index] == max(ends.values())]
+    checked = [timbers[i].ring_count for i in latest if timbers[i].ring_count != "automatic"]
+    if "verified" in checked or len(checked) > 1:
+        count = "verified"
+    else:
+        count = "reviewed" if checked or len(latest) > 1 else "automatic"
+    members = witness.members
+    if lead not in latest:
+        # The average ends with the last ring of another timber.
+        to_lead = {-years: chance for years, chance in witness.members[latest[0]].items()}
+        members = {index: _added(to_lead, chance) for index, chance in members.items()}
+        members[latest[0]] = {0: 1.0}
+    average = changed(combined.widths, count, members)
+    return average if average.fit > witness.fit else witness
+
+
+def _added(first: dict[int, float], second: dict[int, float]) -> dict[int, float]:
+    """Chance of the sum of two distances."""
+    total: dict[int, float] = {}
+    for one, chance in first.items():
+        for other, likely in second.items():
+            total[one + other] = total.get(one + other, 0.0) + chance * likely
+    return {years: chance for years, chance in total.items() if chance > RARE}
 
 
 def _listed(names: list[str]) -> str:
@@ -749,16 +895,33 @@ def _species_choice(species, bank: ReferenceBank, place) -> tuple[list[str], np.
     return codes, weights
 
 
-def _timber_result(placements, rank, marginal, distances, item, timber, codes, model, place) -> SeriesDating:
+def _place_member(witness: np.ndarray, distances: dict[int, float], evidence: np.ndarray) -> np.ndarray:
+    """Posterior of a timber from that of its witness.
+
+    ``distances`` are the chances of the years from the last ring of the witness to that of the
+    timber. For each year of the witness, the timber's own ``evidence`` chooses between them. It says
+    nothing about the year of the witness, because it is already part of that.
+    """
+    offsets, chance = np.array(list(distances)), np.array(list(distances.values()))
+    years = np.arange(len(witness)) + offsets[:, None]
+    inside = (years >= 0) & (years < len(witness))
+    weight = np.where(inside, np.log(chance)[:, None] + evidence[np.where(inside, years, 0)], -np.inf)
+    known = inside.any(axis=0)
+    share = np.exp(weight[:, known] - logsumexp(weight[:, known], axis=0)) * min(chance.sum(), 1.0)
+    posterior = np.zeros(len(witness))
+    np.add.at(posterior, years[:, known][inside[:, known]], (share * witness[known])[inside[:, known]])
+    return posterior
+
+
+def _timber_result(placements, marginal, distances, item, timber, codes, model, place) -> SeriesDating:
     """The result for one timber, whose last ring lies at one of ``distances`` from that of its witness."""
     witness, undatable, others = marginal
-    posterior = np.zeros(len(witness))
-    for distance, chance in distances.items():
-        years = np.arange(max(0, -distance), min(len(witness), len(witness) - distance))
-        posterior[years + distance] += chance * witness[years]
+    _, mean, covariance = placements.state(others)
+    detail = placements.detail(mean, covariance, item)
+    evidence = logsumexp(detail.reshape(-1, detail.shape[-1]), axis=0)
+    posterior = _place_member(witness, distances, evidence)
     undatable += float(witness.sum() - posterior.sum())
     chosen = tuple(codes[i] for i in item.species)
-    evidence = placements.view(others, rank)[0]
     result = summarize(
         name=timber.name,
         rings=len(item.signal),
@@ -776,9 +939,7 @@ def _timber_result(placements, rank, marginal, distances, item, timber, codes, m
     add_warnings(result, model.bank)
     if result.outer_ring_year is None:
         return result
-    last = result.outer_ring_year - FIRST_YEAR
-    _, mean, covariance = placements.state(others)
-    detail = placements.detail(mean, covariance, item)[..., last]
+    detail = detail[..., result.outer_ring_year - FIRST_YEAR]
     _, species, response = np.unravel_index(int(detail.argmax()), detail.shape)
     share = np.exp(detail - detail.max()).sum(axis=(0, 2))
     if len(chosen) > 1:
@@ -800,56 +961,51 @@ def _timber_result(placements, rank, marginal, distances, item, timber, codes, m
     return result
 
 
-def _offsets(placements, visited, groups) -> dict[tuple[int, int], dict[int, float]]:
-    """Chance of each offset between two witnesses. It holds even when the calendar date is open."""
-    parts, weights = [(key,) for key in visited], list(visited.values())
-    # A group keeps its relative dates at every calendar position and at none. So do the others.
-    for group in groups:
-        here = [weight for key, weight in visited.items() if set(group.places) <= set(key)]
-        parts.append((group.places, tuple(place for place in group.key if place not in group.places)))
-        weights.append(float(logsumexp(np.array(here))) + group.odds)
-    weights = np.exp(np.array(weights) - float(logsumexp(np.array(weights))))
-    offsets = {pair: {} for pair in combinations(range(len(placements.timbers)), 2)}
-    for part, weight in zip(parts, weights, strict=True):
-        for key in part:
-            for (first, last), (second, other) in combinations(key, 2):
-                pair = offsets[first, second]
-                pair[other - last] = pair.get(other - last, 0.0) + float(weight)
-    for (first, second), pair in offsets.items():
-        # Wood from elsewhere can match each other and no reference, so compare such pairs directly.
-        unsure = 1 - sum(pair.values())
-        if unsure > 0.01:
-            for offset, probability in placements.compare(first, second).chance.items():
-                pair[offset] = pair.get(offset, 0.0) + unsure * probability
-    return offsets
+def _matches(alone: _Placements, results: list[SeriesDating]) -> list[TimberMatch]:
+    """All pairs of timbers whose relative dates are likely. The most certain ones come first.
 
-
-def _matches(alone, witnesses, offsets, names) -> list[TimberMatch]:
-    """All pairs of timbers that match each other."""
-    source = {timber: rank for rank, witness in enumerate(witnesses) for timber in witness.members}
+    Two sources can tell the years between two timbers: the timbers themselves, and their calendar
+    dates. The one that is more certain counts.
+    """
     matches = []
-    for first, second in combinations(range(len(names)), 2):
-        one, other = source[first], source[second]
+    for first, second in combinations(range(len(results)), 2):
         pair = alone.compare(first, second)
-        if one == other:
-            chances = pair.chance
-        else:
-            chances, sign = {}, 1 if one < other else -1
-            for between, weight in offsets[min(one, other), max(one, other)].items():
-                for near, chance in witnesses[one].members[first].items():
-                    for far, likely in witnesses[other].members[second].items():
-                        offset = sign * between + far - near
-                        chances[offset] = chances.get(offset, 0.0) + weight * chance * likely
-        offset = max(sorted(chances), key=chances.get, default=0)
-        if chances.get(offset, 0.0) < 0.5:
+        sources = [pair.chance, _years_between(results[first].posterior, results[second].posterior)]
+        best = max(sources, key=lambda chances: max(chances.values(), default=0.0))
+        if not best:
             continue
+        offset = max(sorted(best), key=best.get)
+        near = range(offset - PLACEMENT_YEARS, offset + PLACEMENT_YEARS + 1)
+        placement = max(sum(chances.get(years, 0.0) for years in near) for chances in sources)
         agreement = _agreement(alone.timbers[first].signal, alone.timbers[second].signal, offset)
-        if agreement is not None:
-            probability = min(chances[offset], 1.0)
+        if placement >= LIKELY and agreement is not None:
             matches.append(
-                TimberMatch(names[first], names[second], offset, probability, *agreement, pair.one_tree)
+                TimberMatch(
+                    results[first].name,
+                    results[second].name,
+                    offset,
+                    min(best[offset], 1.0),
+                    min(placement, 1.0),
+                    *agreement,
+                    pair.one_tree,
+                )
             )
-    return sorted(matches, key=lambda match: (-match.probability, match.first, match.second))
+    return sorted(
+        matches,
+        key=lambda match: (
+            match.probability < CONFIDENT,
+            match.placement_probability < CONFIDENT,
+            -match.probability,
+            match.first,
+            match.second,
+        ),
+    )
+
+
+def _years_between(first: np.ndarray, second: np.ndarray) -> dict[int, float]:
+    """Chance of each number of years between two timbers, from their calendar dates."""
+    chance = np.correlate(second, first, mode="full")
+    return {int(i) - len(first) + 1: float(chance[i]) for i in np.flatnonzero(chance > RARE)}
 
 
 def _agreement(a: np.ndarray, b: np.ndarray, offset: int) -> tuple[float, float, int] | None:
