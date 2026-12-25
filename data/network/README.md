@@ -48,6 +48,7 @@ uv run python scripts/validate_network.py buildings   # simulated groups of timb
 uv run python scripts/validate_network.py stress      # wrong species, place, direction or ring count
 uv run python scripts/validate_network.py distance    # New England pieces without references nearby
 uv run python scripts/validate_network.py elsewhere   # wood from other parts of the world
+uv run python scripts/validate_network.py radii       # one core of a tree and the average of two
 uv run python scripts/validate_network.py classic     # both engines on the same samples and sites
 ```
 

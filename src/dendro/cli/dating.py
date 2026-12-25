@@ -82,8 +82,18 @@ LOCATION = click.option(
     "--location", "-l", type=Location(), help="Where the tree grew: LAT,LON or a state such as NH."
 )
 SEARCH = _options(
-    click.option("--era-start", type=int, default=None, help="Earliest possible year of the outermost ring."),
-    click.option("--era-end", type=int, default=None, help="Latest possible year of the outermost ring."),
+    click.option(
+        "--era-start",
+        type=int,
+        default=None,
+        help="Earliest possible year of the outermost ring. Default: 1400.",
+    ),
+    click.option(
+        "--era-end",
+        type=int,
+        default=None,
+        help="Latest possible year of the outermost ring. Default: this year.",
+    ),
     click.option(
         "--bank",
         "bank_path",
@@ -129,7 +139,9 @@ def _tucson(path: Path) -> dict[str, tuple[int, np.ndarray]]:
     rwl = parse_rwl_file(path)
     for warning in rwl.warnings:
         click.echo(f"{path.name}: {warning}", err=True)
-    return {name: (item.start_year, np.asarray(item.values, dtype=float)) for name, item in rwl.series.items()}
+    return {
+        name: (item.start_year, np.asarray(item.values, dtype=float)) for name, item in rwl.series.items()
+    }
 
 
 def _read(path: Path) -> list[tuple[str, np.ndarray]]:

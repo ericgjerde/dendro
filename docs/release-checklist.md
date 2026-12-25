@@ -1,6 +1,8 @@
-# Dendro 0.3 release checks
+# Release checks
 
-Run in a clean checkout from the repository root. Use CPython 3.15.3 for comparison with the published measurements. The lockfile supplies the development and scientific libraries.
+Run these in a clean checkout, from the repository root. Use CPython 3.15.3 for a comparison with the published results. The [CI workflow](../.github/workflows/ci.yml) runs the first two groups on Linux for every push.
+
+## 1. Code
 
 ```sh
 uv sync --locked --extra dev
@@ -8,21 +10,60 @@ source .venv/bin/activate
 uv lock --check
 ruff check src scripts tests
 MPLBACKEND=Agg python -m pytest -q --cov=dendro --cov-branch
+```
+
+Some tests need Node or the raw archive files under `data/reference`. Without them they are skipped.
+
+`MPLBACKEND=TkAgg python scripts/smoke_viewer.py` drives the window of `dendro measure` with a synthetic 16-bit scan. On a Linux host without a screen, put `xvfb-run -a env` in front.
+
+## 2. The package
+
+```sh
+uv build --no-build-isolation --python .venv/bin/python
+```
+
+Install the wheel in a fresh environment, outside the source tree. Then check three things:
+
+- `dendro --version` shows the new version.
+- `dendro date` finds 1971 for `tests/fixtures/known_samples/nh001_297031.csv` with the references in the package. The sample's own site is among them, so this checks the installation and not the accuracy.
+- `dendro workbench` opens its page.
+
+## 3. The network engine
+
+The [results](validation/network-1/README.md) of the network engine come from two scripts. [The reference network](../data/network/README.md) page lists all commands.
+
+```sh
+python scripts/build_network_bank.py fetch                 # 107 MB from NOAA and Harvard Forest, checked by SHA-256
+python scripts/build_network_bank.py build --output bank.npz
+python scripts/blind_test.py report                        # the published summary, from the saved files
+```
+
+- The fingerprint of `bank.npz` must equal the one that `dendro bank info` shows.
+- After `report`, `git diff docs/validation/network-1` must be empty.
+- If the engine or its settings have changed, repeat the development studies with a bank from `build --held-out`. The blind test cannot be repeated. A new engine needs new sealed sites and a new folder for its results.
+
+## 4. The workbench
+
+Do the complete job once in a browser, from a scan to the printed report. `python -m tests.workbench_scan timber.tif --dpi 1200 --last-year 1787` makes a scan with a known year.
+
+## 5. The classic engine
+
+```sh
 python scripts/validate_crossdating.py --reference-dir data/reference \
   --holdout-suite tests/fixtures/holdouts_v1.json
 python scripts/validate_crossdating.py --reference-dir data/reference \
   --walpole-suite tests/fixtures/walpole_benchmark_v1.json
-uv build --no-build-isolation --python .venv/bin/python
 ```
 
-- The manifest holdout excludes whole named families. Inspect **accuracy separately from passing the gate**. ME037 is a tracked weak ranked case, and the shuffled control must cause automatic abstention. An unexpected recommendation or missed required case must fail the check. The four missing scan fixtures in the Walpole suite are expected skips.
-- Use `MPLBACKEND=TkAgg python scripts/smoke_viewer.py` on a GUI desktop or prefix with `xvfb-run -a env` on a Linux host with Tk and Xvfb. The smoke drives a review of a synthetic 16-bit image and reloads a version 2 session.
-- Install the wheel in a fresh environment and run the README example from outside the source tree using absolute paths to the measurement and reference directory. Check for 1971, bark edge false, a nonempty fingerprint and strict JSON. The [CI workflow](../.github/workflows/ci.yml) includes this check.
-- Confirm that the snapshot, policy, known weaknesses and version numbers agree across documentation and reports. Review [external scan requirements](local-scan-validation.md) before making any new field claims.
+The holdout suite excludes whole named families. Inspect **accuracy separately from passing the gate**. ME037 is a tracked weak ranked case, and the shuffled control must cause automatic abstention. An unexpected recommendation or a missed required case must fail the check. The four missing scan fixtures in the Walpole suite are expected skips.
+
+## 6. The documents
+
+Version numbers, figures and known weaknesses must agree in the README, the documents and the results. Review the [external scan requirements](local-scan-validation.md) before you make any new claim about real scans.
 
 ## Larger local experiments
 
-These studies require the original 165 raw RWL files under `data/reference`. The current index should report 149 active masters, 16 excluded files (14 alternate channels and two with wrong content) and no parse failures. See the [paired validation](validation/external-v2/README.md) for the current counts and external replay commands. A new download can yield different inputs. Record the index fingerprint and retain all reports for the release. Keep calibration sites separate from new evaluation sites.
+These studies of the classic engine require the original 165 raw RWL files under `data/reference`. The current index should report 149 active masters, 16 excluded files (14 alternate channels and two with wrong content) and no parse failures. See the [paired validation](validation/external-v2/README.md) for the current counts and external replay commands. A new download can yield different inputs. Record the index fingerprint and retain all reports for the release. Keep calibration sites separate from new evaluation sites.
 
 ```sh
 reports=$(mktemp -d)

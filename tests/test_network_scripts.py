@@ -346,6 +346,24 @@ def test_a_stranger_keeps_its_true_year():
     np.testing.assert_array_equal(timbers[-1].widths, far["S1A"][1][-81:-1])
 
 
+def test_one_core_and_two_cores_carry_their_true_years():
+    world, rng = World(seed=1), np.random.default_rng(1)
+    widths = world.tree(1899, 200)
+    cores = {name: (1700, np.round(widths * rng.normal(1, 0.05, 200), 3)) for name in ("T1A", "T1B", "T2A")}
+    for name in ("T1A", "T1B"):
+        cores[name][1][rng.random(200) < 0.1] = 0  # absent rings, which nobody counts
+    cases = list(study.radius_cases(study.Site("AA001", "Name", "TSCA", *PLACE, cores)))
+    assert [case.kind for case in cases] == [
+        f"{rings} rings, {kind}" for rings in study.CORE_LENGTHS for kind in ("one core", "two cores")
+    ]
+    assert {case.series for case in cases} == {"T1A"}  # The other tree has one core only.
+    for one, two in zip(cases[::2], cases[1::2], strict=True):
+        assert one.widths[-1] == cores["T1A"][1][one.true_year - 1700]
+        assert one.true_year <= two.true_year <= one.true_year + 3
+        assert (one.widths > 0).all() and len(two.widths) >= len(one.widths)
+        assert one.options["ring_count"] == "reviewed"
+
+
 def test_a_search_holds_all_true_years_or_none():
     rng, years = np.random.default_rng(1), [1770, 1781, 1799]
     for _ in range(200):

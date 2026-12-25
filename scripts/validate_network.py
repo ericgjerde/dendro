@@ -7,6 +7,7 @@
   stress     external measurements with a wrong or incomplete description
   distance   New England pieces without references nearby
   elsewhere  wood from other parts of the world
+  radii      one core of a tree, and the average of two cores
   classic    the external measurements with the sites of the classic engine, next to its results
 
 Every sample is dated without the references of its own site, of sites with the
@@ -32,7 +33,7 @@ from build_network_bank import ROOT, choose, load_sites, read
 from scipy.stats import beta
 from validate_external import DEFAULT_DIR, STUDY, harmonize_species, prepare
 
-from dendro.dating import NetworkModel, ReferenceBank, Timber, date_building, date_series
+from dendro.dating import NetworkModel, ReferenceBank, Timber, combine_radii, date_building, date_series
 from dendro.dating.alignment import RING_COUNT
 from dendro.dating.bank import distance_km
 from dendro.dating.model import wood_group
@@ -60,6 +61,7 @@ HOUSES = (
 # The years that the engine searches by default end today. A fixed end makes the studies repeatable.
 SEARCH = (None, 2026)
 WINDOW = 150  # years that a user searches who knows the history of a house
+CORE_LENGTHS = (60, 80, 100, 130)  # rings in the comparison of one core with two
 NEW_ENGLAND = (41.0, 45.5, -73.6, -69.0)  # south, north, west, east
 WALPOLE = (43.08, -72.43)
 
@@ -311,6 +313,34 @@ def elsewhere_cases(site: Site) -> Iterator[Case]:
             yield Case(f"attempt {number}", name, rings, last, {**house, **options})
 
 
+def radius_cases(site: Site) -> Iterator[Case]:
+    """The same years of a tree, counted on one core and on two."""
+    of, cores = trees(site.series), {}
+    for name in sorted(site.series):
+        cores.setdefault(of[name], []).append(name)
+    for tree, names in cores.items():
+        pair = {name: site.series[name] for name in names[:2]}
+        low = max(first for first, _ in pair.values())
+        high = min(first + len(widths) for first, widths in pair.values())
+        for rings in CORE_LENGTHS if len(pair) == 2 else ():
+            if high - low < rings:
+                continue
+            start = int(generator(site.id, tree, str(rings)).integers(low, high - rings + 1))
+            radii, lasts = {}, {}
+            for name, (first, widths) in pair.items():
+                piece, lasts[name] = trimmed(start, widths[start - first : start - first + rings])
+                radii[name] = observe(piece, "counted")
+            both = combine_radii(radii)
+            used = {both.reference} | {c.second for c in both.comparisons if c.positions is not None}
+            one, last = names[0], max(lasts[name] for name in used)
+            for kind, widths, year, count in (
+                ("one core", radii[one], lasts[one], "reviewed"),
+                ("two cores", both.widths, last, both.ring_count),
+            ):
+                options = {"ring_count": count, "orientation": "auto"}
+                yield Case(f"{rings} rings, {kind}", one, widths, year, options)
+
+
 def displaced(place: tuple[float, float], km: float, rng: np.random.Generator) -> tuple[float, float]:
     """A place in a random direction at this distance."""
     turn, (lat, lon) = rng.uniform(0, 2 * np.pi), place
@@ -410,8 +440,8 @@ def framed(rows: Iterable[dict], columns=COLUMNS) -> pd.DataFrame:
 
 
 def run(sites: list[Site], cases, bank: ReferenceBank, jobs: int, beyond: float = 0.0) -> pd.DataFrame:
-    # Small portions keep all processes busy until the end. Only elsewhere_cases needs all series at once.
-    size = 1000 if cases is elsewhere_cases else 8
+    # Small portions keep all processes busy until the end. Some cases need all series of a site at once.
+    size = 1000 if cases in (elsewhere_cases, radius_cases) else 8
     work = [
         (replace(site, series=dict(part)), cases, beyond)
         for site in sites
@@ -734,6 +764,11 @@ def study_elsewhere(args, bank) -> tuple[pd.DataFrame, dict]:
         "with_a_wrong_claim": len(made[["site", "series"]].drop_duplicates()),
     }
     return rows, summary
+
+
+def study_radii(args, bank) -> tuple[pd.DataFrame, dict]:
+    rows = run(open_sites(args.jobs)[:: args.every], radius_cases, bank, args.jobs)
+    return rows, grouped(rows)
 
 
 def study_buildings(args, bank) -> tuple[pd.DataFrame, dict]:

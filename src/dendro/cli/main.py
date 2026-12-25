@@ -63,9 +63,10 @@ def cli():
     """
     Date timbers from northeastern North America by their tree rings.
 
-    Measure a scan with measure, date single samples with date, and all timbers
-    of one building with date-building. A year is reported as a date only if its
-    probability is at least 99 %.
+    Start with workbench: it leads from a scan to a printed report in your
+    browser. If you already have ring widths, use date for single samples and
+    date-building for all timbers of one building. A year is reported as a date
+    only if its probability is at least 99 %.
     """
 
 
