@@ -8,7 +8,7 @@ const whereRingsEnd = () =>
   h(
     "p",
     { class: "note" },
-    "Look from left to right. A ring ends where dark wood suddenly turns light. In oak, ash and chestnut, it ends where a row of large pores begins. A dark line that fades on both sides is not a ring edge.",
+    "Look from left to right. A ring ends where dark wood suddenly turns light. In oak, ash and chestnut, it ends where a row of large pores begins. A dark line that fades on both sides is not a ring edge. If rings run at a slant, judge each mark on the thin line in the middle.",
   );
 
 export const ringsStep = {

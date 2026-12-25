@@ -397,6 +397,7 @@ export class StripView {
     const path = this.preview ?? this.path;
     if (!path) return;
     this.drawBand(context);
+    this.drawLine(context, width);
     this.drawGaps(context, path);
     if (path.sapwood_px !== null) this.drawSapwood(context, path.sapwood_px);
     this.drawRingMarks(context, path);
@@ -406,6 +407,21 @@ export class StripView {
     this.drawProfile(context, width);
     this.drawPlaces(context, path);
     this.drawOverview(context, path, width);
+  }
+
+  /** The path itself. When rings run at a slant, a mark meets its ring edge only on this line. */
+  drawLine(context, width) {
+    const { top, height } = this.lanes.wood;
+    const y = Math.round(top + height / 2) + 0.5;
+    context.beginPath();
+    context.moveTo(Math.max(0, this.x(0)), y);
+    context.lineTo(Math.min(width, this.x(this.length)), y);
+    // Light for dark wood, blue for light wood. Both are thin, because the ring edges are judged here.
+    for (const [color, wide] of [["rgba(255, 255, 255, 0.45)", 3], ["rgba(20, 88, 184, 0.8)", 1]]) {
+      context.strokeStyle = color;
+      context.lineWidth = wide;
+      context.stroke();
+    }
   }
 
   /** Ring marks that lie in the view, with their index. */

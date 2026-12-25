@@ -68,7 +68,7 @@ If very many marks are doubtful, the page advises to mark the rings by hand and 
 
 ### Correct the marks
 
-The strip shows the path laid out straight. Drag a mark to move it. Double-click on a ring edge to add one. Click on the strip once, then use the keyboard:
+The strip shows the path laid out straight. The thin line in the middle is the path itself. If rings run at a slant, a mark must meet the ring edge on this line. Drag a mark to move it. Double-click on a ring edge to add one. Click on the strip once, then use the keyboard:
 
 | Key | Action |
 | --- | --- |
