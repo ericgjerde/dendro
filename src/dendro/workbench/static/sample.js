@@ -97,12 +97,22 @@ export class SamplePage {
     const step = STEPS.find((item) => item.key === name) ?? STEPS[0];
     this.query = query;
     if (step !== this.step) {
+      const moved = Boolean(this.step);
       clearToast();
       this.leave();
       this.step = step;
       this.build();
+      if (moved) this.focusStep();
     } else this.follow();
     this.update();
+  }
+
+  /** The link that led here went away with the old step, so the keyboard goes on at the heading of the new one. */
+  focusStep() {
+    const heading = this.work.querySelector("h2");
+    if (!heading || document.activeElement !== document.body) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
 
   /** Go to what the address names: a path, and in some steps more. */
