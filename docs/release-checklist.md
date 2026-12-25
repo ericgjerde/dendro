@@ -38,7 +38,7 @@ python scripts/build_network_bank.py build --output bank.npz
 python scripts/blind_test.py report                        # the published summary, from the saved files
 ```
 
-- The fingerprint of `bank.npz` must equal the one that `dendro bank info` shows.
+- The fingerprint of `bank.npz` must equal the one that `dendro bank info` shows. The published bank was built on Apple silicon. Another processor can round the last digits differently. In that case, compare the dates of some samples instead.
 - After `report`, `git diff docs/validation/network-1` must be empty.
 - If the engine or its settings have changed, repeat the development studies with a bank from `build --held-out`. The blind test cannot be repeated. A new engine needs new sealed sites and a new folder for its results.
 

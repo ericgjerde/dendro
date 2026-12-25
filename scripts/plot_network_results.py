@@ -83,7 +83,7 @@ def draw_length(rows: pd.DataFrame):
 def draw_probability(rows: pd.DataFrame):
     """The share of right years for each stated probability, with 95 % intervals."""
     figure, axes = canvas(
-        "Dendro is right at least as often as it says",
+        "Dendro is right as often as it says, or more often",
         "Share of samples with the right year, by the probability that Dendro states",
     )
     axes.plot([0, 1], [0, 1], color=SOFT, linewidth=1.5, dashes=(4, 3), zorder=2)

@@ -61,6 +61,7 @@ Thumbs.db
 *.jpg
 *.jpeg
 !tests/fixtures/*
+!docs/images/*
 
 # Development workflow tracking
 .beads/*

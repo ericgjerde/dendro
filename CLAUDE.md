@@ -26,6 +26,7 @@ Every artifact has a home before it is written. If nothing below fits, extend th
 | **Generated assets** | | |
 | Package code, and data that ships with it | `src/dendro/` | yes |
 | Scripts that build data or repeat a study | `scripts/` | yes |
+| Pictures that a document shows | `docs/images/`; figures of a study stand next to its results | yes |
 | Built wheels | `dist/` | no |
 
 Two rules keep results trustworthy:

@@ -1,0 +1,6378 @@
+{
+ "radii": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "60 rings, one core": {
+   "samples": 4411,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.5366,
+   "range_covers": 0.9947,
+   "recommended": {
+    "claims": 300,
+    "share": 0.068,
+    "wrong": 2,
+    "expected_wrong": 1.44,
+    "right_at_least": 0.9791,
+    "by_site": {
+     "claims": 106,
+     "wrong": 2,
+     "right_at_least": 0.9417
+    }
+   },
+   "placed": {
+    "claims": 159,
+    "share": 0.036,
+    "wrong": 0,
+    "expected_wrong": 0.69,
+    "right_at_least": 0.9813,
+    "by_site": {
+     "claims": 83,
+     "wrong": 0,
+     "right_at_least": 0.9645
+    }
+   }
+  },
+  "60 rings, two cores": {
+   "samples": 4411,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.5958,
+   "range_covers": 0.9951,
+   "recommended": {
+    "claims": 645,
+    "share": 0.1462,
+    "wrong": 1,
+    "expected_wrong": 1.61,
+    "right_at_least": 0.9926,
+    "by_site": {
+     "claims": 146,
+     "wrong": 1,
+     "right_at_least": 0.9679
+    }
+   },
+   "placed": {
+    "claims": 52,
+    "share": 0.0118,
+    "wrong": 0,
+    "expected_wrong": 0.26,
+    "right_at_least": 0.944,
+    "by_site": {
+     "claims": 40,
+     "wrong": 0,
+     "right_at_least": 0.9278
+    }
+   }
+  },
+  "80 rings, one core": {
+   "samples": 3855,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.6591,
+   "range_covers": 0.9935,
+   "recommended": {
+    "claims": 528,
+    "share": 0.137,
+    "wrong": 1,
+    "expected_wrong": 2.46,
+    "right_at_least": 0.991,
+    "by_site": {
+     "claims": 147,
+     "wrong": 1,
+     "right_at_least": 0.9681
+    }
+   },
+   "placed": {
+    "claims": 343,
+    "share": 0.089,
+    "wrong": 1,
+    "expected_wrong": 1.3,
+    "right_at_least": 0.9862,
+    "by_site": {
+     "claims": 133,
+     "wrong": 1,
+     "right_at_least": 0.9648
+    }
+   }
+  },
+  "80 rings, two cores": {
+   "samples": 3855,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7294,
+   "range_covers": 0.9962,
+   "recommended": {
+    "claims": 1079,
+    "share": 0.2799,
+    "wrong": 2,
+    "expected_wrong": 2.45,
+    "right_at_least": 0.9941,
+    "by_site": {
+     "claims": 191,
+     "wrong": 2,
+     "right_at_least": 0.9674
+    }
+   },
+   "placed": {
+    "claims": 142,
+    "share": 0.0368,
+    "wrong": 0,
+    "expected_wrong": 0.69,
+    "right_at_least": 0.9791,
+    "by_site": {
+     "claims": 96,
+     "wrong": 0,
+     "right_at_least": 0.9692
+    }
+   }
+  },
+  "100 rings, one core": {
+   "samples": 3210,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.753,
+   "range_covers": 0.9959,
+   "recommended": {
+    "claims": 702,
+    "share": 0.2187,
+    "wrong": 1,
+    "expected_wrong": 3.25,
+    "right_at_least": 0.9932,
+    "by_site": {
+     "claims": 164,
+     "wrong": 1,
+     "right_at_least": 0.9714
+    }
+   },
+   "placed": {
+    "claims": 412,
+    "share": 0.1283,
+    "wrong": 0,
+    "expected_wrong": 1.47,
+    "right_at_least": 0.9927,
+    "by_site": {
+     "claims": 170,
+     "wrong": 0,
+     "right_at_least": 0.9825
+    }
+   }
+  },
+  "100 rings, two cores": {
+   "samples": 3210,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.8065,
+   "range_covers": 0.9927,
+   "recommended": {
+    "claims": 1283,
+    "share": 0.3997,
+    "wrong": 5,
+    "expected_wrong": 2.64,
+    "right_at_least": 0.9918,
+    "by_site": {
+     "claims": 225,
+     "wrong": 5,
+     "right_at_least": 0.9538
+    }
+   },
+   "placed": {
+    "claims": 174,
+    "share": 0.0542,
+    "wrong": 0,
+    "expected_wrong": 0.67,
+    "right_at_least": 0.9829,
+    "by_site": {
+     "claims": 110,
+     "wrong": 0,
+     "right_at_least": 0.9731
+    }
+   }
+  },
+  "130 rings, one core": {
+   "samples": 2145,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.827,
+   "range_covers": 0.9961,
+   "recommended": {
+    "claims": 673,
+    "share": 0.3138,
+    "wrong": 0,
+    "expected_wrong": 2.93,
+    "right_at_least": 0.9955,
+    "by_site": {
+     "claims": 162,
+     "wrong": 0,
+     "right_at_least": 0.9816
+    }
+   },
+   "placed": {
+    "claims": 369,
+    "share": 0.172,
+    "wrong": 1,
+    "expected_wrong": 1.24,
+    "right_at_least": 0.9872,
+    "by_site": {
+     "claims": 151,
+     "wrong": 1,
+     "right_at_least": 0.9689
+    }
+   }
+  },
+  "130 rings, two cores": {
+   "samples": 2145,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.8737,
+   "range_covers": 0.9933,
+   "recommended": {
+    "claims": 1120,
+    "share": 0.5221,
+    "wrong": 2,
+    "expected_wrong": 2.23,
+    "right_at_least": 0.9943,
+    "by_site": {
+     "claims": 201,
+     "wrong": 2,
+     "right_at_least": 0.969
+    }
+   },
+   "placed": {
+    "claims": 193,
+    "share": 0.09,
+    "wrong": 0,
+    "expected_wrong": 0.69,
+    "right_at_least": 0.9845,
+    "by_site": {
+     "claims": 105,
+     "wrong": 0,
+     "right_at_least": 0.9718
+    }
+   }
+  }
+ },
+ "historic": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "whole, archive": {
+   "samples": 947,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7181,
+   "range_covers": 0.996,
+   "recommended": {
+    "claims": 367,
+    "share": 0.3875,
+    "wrong": 0,
+    "expected_wrong": 0.89,
+    "right_at_least": 0.9918,
+    "by_site": {
+     "claims": 43,
+     "wrong": 0,
+     "right_at_least": 0.9327
+    }
+   },
+   "placed": {
+    "claims": 35,
+    "share": 0.037,
+    "wrong": 0,
+    "expected_wrong": 0.13,
+    "right_at_least": 0.9179,
+    "by_site": {
+     "claims": 21,
+     "wrong": 0,
+     "right_at_least": 0.867
+    }
+   }
+  },
+  "whole, counted": {
+   "samples": 947,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7022,
+   "range_covers": 0.9939,
+   "recommended": {
+    "claims": 192,
+    "share": 0.2027,
+    "wrong": 0,
+    "expected_wrong": 0.91,
+    "right_at_least": 0.9845,
+    "by_site": {
+     "claims": 38,
+     "wrong": 0,
+     "right_at_least": 0.9241
+    }
+   },
+   "placed": {
+    "claims": 178,
+    "share": 0.188,
+    "wrong": 0,
+    "expected_wrong": 0.61,
+    "right_at_least": 0.9833,
+    "by_site": {
+     "claims": 35,
+     "wrong": 0,
+     "right_at_least": 0.9179
+    }
+   }
+  },
+  "timbers of houses, counted, one by one": {
+   "samples": 495,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.8444,
+   "range_covers": 0.9909,
+   "recommended": {
+    "claims": 121,
+    "share": 0.2444,
+    "wrong": 0,
+    "expected_wrong": 0.62,
+    "right_at_least": 0.9755,
+    "by_site": {
+     "claims": 26,
+     "wrong": 0,
+     "right_at_least": 0.8911
+    }
+   },
+   "placed": {
+    "claims": 118,
+    "share": 0.2384,
+    "wrong": 0,
+    "expected_wrong": 0.41,
+    "right_at_least": 0.9749,
+    "by_site": {
+     "claims": 24,
+     "wrong": 0,
+     "right_at_least": 0.8826
+    }
+   }
+  },
+  "timbers of houses, archive, together": {
+   "samples": 495,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.9596,
+   "range_covers": 0.9934,
+   "recommended": {
+    "claims": 357,
+    "share": 0.7212,
+    "wrong": 0,
+    "expected_wrong": 0.63,
+    "right_at_least": 0.9916,
+    "by_site": {
+     "claims": 34,
+     "wrong": 0,
+     "right_at_least": 0.9156
+    }
+   },
+   "placed": {
+    "claims": 49,
+    "share": 0.099,
+    "wrong": 0,
+    "expected_wrong": 0.15,
+    "right_at_least": 0.9406,
+    "by_site": {
+     "claims": 22,
+     "wrong": 0,
+     "right_at_least": 0.8726
+    }
+   },
+   "matches": {
+    "pairs": 4437,
+    "recommended": {
+     "claims": 2798,
+     "wrong": 0,
+     "expected_wrong": 7.25
+    },
+    "placed": {
+     "claims": 770,
+     "wrong": 1,
+     "expected_wrong": 1.84
+    }
+   }
+  },
+  "timbers of houses, counted, together": {
+   "samples": 495,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.9515,
+   "range_covers": 0.9889,
+   "recommended": {
+    "claims": 246,
+    "share": 0.497,
+    "wrong": 0,
+    "expected_wrong": 0.85,
+    "right_at_least": 0.9878,
+    "by_site": {
+     "claims": 31,
+     "wrong": 0,
+     "right_at_least": 0.9078
+    }
+   },
+   "placed": {
+    "claims": 141,
+    "share": 0.2848,
+    "wrong": 0,
+    "expected_wrong": 0.46,
+    "right_at_least": 0.9789,
+    "by_site": {
+     "claims": 30,
+     "wrong": 0,
+     "right_at_least": 0.9049
+    }
+   },
+   "matches": {
+    "pairs": 4457,
+    "recommended": {
+     "claims": 1185,
+     "wrong": 1,
+     "expected_wrong": 5.79
+    },
+    "placed": {
+     "claims": 2110,
+     "wrong": 0,
+     "expected_wrong": 6.17
+    }
+   }
+  }
+ },
+ "buildings": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "archive": {
+   "samples": 1974,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7695,
+   "range_covers": 0.9908,
+   "recommended": {
+    "claims": 753,
+    "share": 0.3815,
+    "wrong": 1,
+    "expected_wrong": 1.59,
+    "right_at_least": 0.9937,
+    "by_site": {
+     "claims": 209,
+     "wrong": 1,
+     "right_at_least": 0.9775
+    }
+   },
+   "placed": {
+    "claims": 53,
+    "share": 0.0268,
+    "wrong": 1,
+    "expected_wrong": 0.31,
+    "right_at_least": 0.9135,
+    "by_site": {
+     "claims": 46,
+     "wrong": 1,
+     "right_at_least": 0.9009
+    }
+   },
+   "matches": {
+    "pairs": 3330,
+    "recommended": {
+     "claims": 1348,
+     "wrong": 9,
+     "expected_wrong": 4.31
+    },
+    "placed": {
+     "claims": 208,
+     "wrong": 3,
+     "expected_wrong": 1.1
+    }
+   }
+  },
+  "counted": {
+   "samples": 1950,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7785,
+   "range_covers": 0.9886,
+   "recommended": {
+    "claims": 465,
+    "share": 0.2385,
+    "wrong": 0,
+    "expected_wrong": 2.11,
+    "right_at_least": 0.9935,
+    "by_site": {
+     "claims": 175,
+     "wrong": 0,
+     "right_at_least": 0.983
+    }
+   },
+   "placed": {
+    "claims": 339,
+    "share": 0.1738,
+    "wrong": 2,
+    "expected_wrong": 1.14,
+    "right_at_least": 0.9815,
+    "by_site": {
+     "claims": 176,
+     "wrong": 2,
+     "right_at_least": 0.9646
+    }
+   },
+   "matches": {
+    "pairs": 3330,
+    "recommended": {
+     "claims": 382,
+     "wrong": 0,
+     "expected_wrong": 2.45
+    },
+    "placed": {
+     "claims": 1145,
+     "wrong": 8,
+     "expected_wrong": 3.96
+    }
+   }
+  },
+  "miscounted": {
+   "samples": 1992,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7219,
+   "range_covers": 0.985,
+   "recommended": {
+    "claims": 443,
+    "share": 0.2224,
+    "wrong": 2,
+    "expected_wrong": 1.97,
+    "right_at_least": 0.9858,
+    "by_site": {
+     "claims": 176,
+     "wrong": 2,
+     "right_at_least": 0.9646
+    }
+   },
+   "placed": {
+    "claims": 287,
+    "share": 0.1441,
+    "wrong": 0,
+    "expected_wrong": 1.03,
+    "right_at_least": 0.9896,
+    "by_site": {
+     "claims": 153,
+     "wrong": 0,
+     "right_at_least": 0.9806
+    }
+   },
+   "matches": {
+    "pairs": 3129,
+    "recommended": {
+     "claims": 354,
+     "wrong": 2,
+     "expected_wrong": 2.11
+    },
+    "placed": {
+     "claims": 902,
+     "wrong": 1,
+     "expected_wrong": 3.51
+    }
+   }
+  },
+  "automatic": {
+   "samples": 1943,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.0885,
+   "range_covers": 0.9524,
+   "recommended": {
+    "claims": 1,
+    "share": 0.0005,
+    "wrong": 0,
+    "expected_wrong": 0.01,
+    "right_at_least": 0.05,
+    "by_site": {
+     "claims": 1,
+     "wrong": 0,
+     "right_at_least": 0.05
+    }
+   },
+   "placed": {
+    "claims": 4,
+    "share": 0.0021,
+    "wrong": 0,
+    "expected_wrong": 0.02,
+    "right_at_least": 0.4728,
+    "by_site": {
+     "claims": 4,
+     "wrong": 0,
+     "right_at_least": 0.4728
+    }
+   },
+   "matches": {
+    "pairs": 60,
+    "recommended": {
+     "claims": 0,
+     "wrong": 0,
+     "expected_wrong": 0.0
+    },
+    "placed": {
+     "claims": 1,
+     "wrong": 0,
+     "expected_wrong": 0.01
+    }
+   }
+  },
+  "two species": {
+   "samples": 1452,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.688,
+   "range_covers": 0.9968,
+   "recommended": {
+    "claims": 233,
+    "share": 0.1605,
+    "wrong": 1,
+    "expected_wrong": 1.1,
+    "right_at_least": 0.9798,
+    "by_site": {
+     "claims": 112,
+     "wrong": 1,
+     "right_at_least": 0.9583
+    }
+   },
+   "placed": {
+    "claims": 185,
+    "share": 0.1274,
+    "wrong": 0,
+    "expected_wrong": 0.7,
+    "right_at_least": 0.9839,
+    "by_site": {
+     "claims": 109,
+     "wrong": 0,
+     "right_at_least": 0.9728
+    }
+   },
+   "matches": {
+    "pairs": 1639,
+    "recommended": {
+     "claims": 115,
+     "wrong": 2,
+     "expected_wrong": 0.76
+    },
+    "placed": {
+     "claims": 420,
+     "wrong": 0,
+     "expected_wrong": 1.62
+    }
+   }
+  },
+  "fellings over 150 years": {
+   "samples": 1985,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.6544,
+   "range_covers": 0.9791,
+   "recommended": {
+    "claims": 275,
+    "share": 0.1385,
+    "wrong": 2,
+    "expected_wrong": 1.3,
+    "right_at_least": 0.9772,
+    "by_site": {
+     "claims": 128,
+     "wrong": 2,
+     "right_at_least": 0.9516
+    }
+   },
+   "placed": {
+    "claims": 205,
+    "share": 0.1033,
+    "wrong": 0,
+    "expected_wrong": 0.81,
+    "right_at_least": 0.9854,
+    "by_site": {
+     "claims": 131,
+     "wrong": 0,
+     "right_at_least": 0.9773
+    }
+   },
+   "matches": {
+    "pairs": 1861,
+    "recommended": {
+     "claims": 135,
+     "wrong": 1,
+     "expected_wrong": 0.84
+    },
+    "placed": {
+     "claims": 428,
+     "wrong": 3,
+     "expected_wrong": 1.7
+    }
+   }
+  },
+  "three timbers": {
+   "samples": 1128,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.6871,
+   "range_covers": 0.9957,
+   "recommended": {
+    "claims": 175,
+    "share": 0.1551,
+    "wrong": 0,
+    "expected_wrong": 0.88,
+    "right_at_least": 0.983,
+    "by_site": {
+     "claims": 107,
+     "wrong": 0,
+     "right_at_least": 0.9723
+    }
+   },
+   "placed": {
+    "claims": 137,
+    "share": 0.1215,
+    "wrong": 0,
+    "expected_wrong": 0.54,
+    "right_at_least": 0.9783,
+    "by_site": {
+     "claims": 98,
+     "wrong": 0,
+     "right_at_least": 0.9698
+    }
+   },
+   "matches": {
+    "pairs": 661,
+    "recommended": {
+     "claims": 51,
+     "wrong": 0,
+     "expected_wrong": 0.32
+    },
+    "placed": {
+     "claims": 198,
+     "wrong": 1,
+     "expected_wrong": 0.79
+    }
+   }
+  },
+  "one stranger": {
+   "samples": 2046,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.6637,
+   "range_covers": 0.9747,
+   "recommended": {
+    "claims": 396,
+    "share": 0.1935,
+    "wrong": 1,
+    "expected_wrong": 1.81,
+    "right_at_least": 0.988,
+    "by_site": {
+     "claims": 164,
+     "wrong": 1,
+     "right_at_least": 0.9714
+    }
+   },
+   "placed": {
+    "claims": 229,
+    "share": 0.1119,
+    "wrong": 1,
+    "expected_wrong": 0.77,
+    "right_at_least": 0.9794,
+    "by_site": {
+     "claims": 146,
+     "wrong": 1,
+     "right_at_least": 0.9679
+    }
+   },
+   "matches": {
+    "pairs": 2444,
+    "recommended": {
+     "claims": 248,
+     "wrong": 1,
+     "expected_wrong": 1.55
+    },
+    "placed": {
+     "claims": 697,
+     "wrong": 3,
+     "expected_wrong": 2.47
+    }
+   }
+  },
+  "place 200 km off": {
+   "samples": 1968,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7129,
+   "range_covers": 0.9865,
+   "recommended": {
+    "claims": 372,
+    "share": 0.189,
+    "wrong": 0,
+    "expected_wrong": 1.76,
+    "right_at_least": 0.9919,
+    "by_site": {
+     "claims": 137,
+     "wrong": 0,
+     "right_at_least": 0.9783
+    }
+   },
+   "placed": {
+    "claims": 231,
+    "share": 0.1174,
+    "wrong": 0,
+    "expected_wrong": 0.71,
+    "right_at_least": 0.9871,
+    "by_site": {
+     "claims": 126,
+     "wrong": 0,
+     "right_at_least": 0.9765
+    }
+   },
+   "matches": {
+    "pairs": 3158,
+    "recommended": {
+     "claims": 292,
+     "wrong": 1,
+     "expected_wrong": 1.91
+    },
+    "placed": {
+     "claims": 966,
+     "wrong": 1,
+     "expected_wrong": 3.44
+    }
+   }
+  },
+  "two timbers per tree": {
+   "samples": 1740,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.7534,
+   "range_covers": 0.9931,
+   "recommended": {
+    "claims": 450,
+    "share": 0.2586,
+    "wrong": 1,
+    "expected_wrong": 1.8,
+    "right_at_least": 0.9895,
+    "by_site": {
+     "claims": 144,
+     "wrong": 1,
+     "right_at_least": 0.9674
+    }
+   },
+   "placed": {
+    "claims": 219,
+    "share": 0.1259,
+    "wrong": 1,
+    "expected_wrong": 0.86,
+    "right_at_least": 0.9785,
+    "by_site": {
+     "claims": 115,
+     "wrong": 1,
+     "right_at_least": 0.9594
+    }
+   },
+   "matches": {
+    "pairs": 3224,
+    "recommended": {
+     "claims": 540,
+     "wrong": 2,
+     "expected_wrong": 3.16
+    },
+    "placed": {
+     "claims": 1101,
+     "wrong": 6,
+     "expected_wrong": 3.83
+    }
+   }
+  },
+  "no reference in 700 km": {
+   "samples": 1932,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.3173,
+   "range_covers": 1.0,
+   "recommended": {
+    "claims": 21,
+    "share": 0.0109,
+    "wrong": 0,
+    "expected_wrong": 0.17,
+    "right_at_least": 0.867,
+    "by_site": {
+     "claims": 7,
+     "wrong": 0,
+     "right_at_least": 0.6518
+    }
+   },
+   "placed": {
+    "claims": 14,
+    "share": 0.0072,
+    "wrong": 0,
+    "expected_wrong": 0.08,
+    "right_at_least": 0.8073,
+    "by_site": {
+     "claims": 7,
+     "wrong": 0,
+     "right_at_least": 0.6518
+    }
+   },
+   "matches": {
+    "pairs": 2408,
+    "recommended": {
+     "claims": 35,
+     "wrong": 0,
+     "expected_wrong": 0.22
+    },
+    "placed": {
+     "claims": 593,
+     "wrong": 3,
+     "expected_wrong": 2.19
+    }
+   }
+  },
+  "search of 150 years": {
+   "samples": 1968,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.8044,
+   "range_covers": 0.9857,
+   "recommended": {
+    "claims": 514,
+    "share": 0.2612,
+    "wrong": 0,
+    "expected_wrong": 2.33,
+    "right_at_least": 0.9941,
+    "by_site": {
+     "claims": 188,
+     "wrong": 0,
+     "right_at_least": 0.9841
+    }
+   },
+   "placed": {
+    "claims": 314,
+    "share": 0.1596,
+    "wrong": 3,
+    "expected_wrong": 1.06,
+    "right_at_least": 0.9754,
+    "by_site": {
+     "claims": 173,
+     "wrong": 3,
+     "right_at_least": 0.9557
+    }
+   },
+   "matches": {
+    "pairs": 3441,
+    "recommended": {
+     "claims": 418,
+     "wrong": 1,
+     "expected_wrong": 2.62
+    },
+    "placed": {
+     "claims": 1118,
+     "wrong": 7,
+     "expected_wrong": 4.15
+    }
+   }
+  },
+  "search of 150 wrong years": {
+   "samples": 1932,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.0,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "matches": {
+    "pairs": 2299,
+    "recommended": {
+     "claims": 52,
+     "wrong": 0,
+     "expected_wrong": 0.33
+    },
+    "placed": {
+     "claims": 543,
+     "wrong": 2,
+     "expected_wrong": 2.13
+    }
+   }
+  },
+  "two timbers, 150 wrong years": {
+   "samples": 790,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.0,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "matches": {
+    "pairs": 167,
+    "recommended": {
+     "claims": 0,
+     "wrong": 0,
+     "expected_wrong": 0.0
+    },
+    "placed": {
+     "claims": 45,
+     "wrong": 1,
+     "expected_wrong": 0.17
+    }
+   }
+  }
+ },
+ "external": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "whole, archive": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.642,
+   "range_covers": 0.9971,
+   "recommended": {
+    "claims": 544,
+    "share": 0.3329,
+    "wrong": 0,
+    "expected_wrong": 0.99,
+    "right_at_least": 0.9945,
+    "by_site": {
+     "claims": 30,
+     "wrong": 0,
+     "right_at_least": 0.9049
+    }
+   },
+   "placed": {
+    "claims": 32,
+    "share": 0.0196,
+    "wrong": 0,
+    "expected_wrong": 0.14,
+    "right_at_least": 0.9106,
+    "by_site": {
+     "claims": 17,
+     "wrong": 0,
+     "right_at_least": 0.8384
+    }
+   }
+  },
+  "whole, counted": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.6126,
+   "range_covers": 0.9911,
+   "recommended": {
+    "claims": 364,
+    "share": 0.2228,
+    "wrong": 1,
+    "expected_wrong": 1.37,
+    "right_at_least": 0.987,
+    "by_site": {
+     "claims": 27,
+     "wrong": 1,
+     "right_at_least": 0.836
+    }
+   },
+   "placed": {
+    "claims": 159,
+    "share": 0.0973,
+    "wrong": 0,
+    "expected_wrong": 0.65,
+    "right_at_least": 0.9813,
+    "by_site": {
+     "claims": 27,
+     "wrong": 0,
+     "right_at_least": 0.8949
+    }
+   }
+  },
+  "subgroups": {
+   "species": {
+    "ACRU": {
+     "samples": 42,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0952,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 1,
+      "share": 0.0238,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "ACSH": {
+     "samples": 129,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0388,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "BEAL": {
+     "samples": 10,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "BELE": {
+     "samples": 19,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1053,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "BEPA": {
+     "samples": 3,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3333,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "CHTH": {
+     "samples": 132,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.8409,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 5,
+      "share": 0.0379,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 5,
+      "share": 0.0379,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "CYGL": {
+     "samples": 18,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3889,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 2,
+      "share": 0.1111,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "FAGR": {
+     "samples": 66,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0152,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "FRAM": {
+     "samples": 31,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0645,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "JUVI": {
+     "samples": 57,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7895,
+     "range_covers": 0.9697,
+     "recommended": {
+      "claims": 21,
+      "share": 0.3684,
+      "wrong": 0,
+      "expected_wrong": 0.08,
+      "right_at_least": 0.867,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 8,
+      "share": 0.1404,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.6876,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "LITU": {
+     "samples": 55,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.9273,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 30,
+      "share": 0.5455,
+      "wrong": 0,
+      "expected_wrong": 0.12,
+      "right_at_least": 0.9049,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 5,
+      "share": 0.0909,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     }
+    },
+    "PCRU": {
+     "samples": 31,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.129,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "PIST": {
+     "samples": 43,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7674,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 9,
+      "share": 0.2093,
+      "wrong": 0,
+      "expected_wrong": 0.05,
+      "right_at_least": 0.7168,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 7,
+      "share": 0.1628,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.6518,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     }
+    },
+    "PRSE": {
+     "samples": 1,
+     "refused": 1,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "QUAL": {
+     "samples": 108,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.8981,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 34,
+      "share": 0.3148,
+      "wrong": 0,
+      "expected_wrong": 0.16,
+      "right_at_least": 0.9156,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 20,
+      "share": 0.1852,
+      "wrong": 0,
+      "expected_wrong": 0.07,
+      "right_at_least": 0.8608,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     }
+    },
+    "QUPR": {
+     "samples": 66,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.9242,
+     "range_covers": 0.9818,
+     "recommended": {
+      "claims": 40,
+      "share": 0.6061,
+      "wrong": 0,
+      "expected_wrong": 0.08,
+      "right_at_least": 0.9278,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 6,
+      "share": 0.0909,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.6069,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "QURU": {
+     "samples": 125,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.752,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 25,
+      "share": 0.2,
+      "wrong": 0,
+      "expected_wrong": 0.07,
+      "right_at_least": 0.887,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     },
+     "placed": {
+      "claims": 9,
+      "share": 0.072,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.7168,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     }
+    },
+    "QUSP": {
+     "samples": 77,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7532,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 1,
+      "share": 0.013,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 5,
+      "share": 0.0649,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     }
+    },
+    "TSCA": {
+     "samples": 621,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6844,
+     "range_covers": 0.9884,
+     "recommended": {
+      "claims": 197,
+      "share": 0.3172,
+      "wrong": 1,
+      "expected_wrong": 0.75,
+      "right_at_least": 0.9761,
+      "by_site": {
+       "claims": 13,
+       "wrong": 1,
+       "right_at_least": 0.6836
+      }
+     },
+     "placed": {
+      "claims": 93,
+      "share": 0.1498,
+      "wrong": 0,
+      "expected_wrong": 0.34,
+      "right_at_least": 0.9683,
+      "by_site": {
+       "claims": 13,
+       "wrong": 0,
+       "right_at_least": 0.7941
+      }
+     }
+    }
+   },
+   "rings": {
+    "(49, 64]": {
+     "samples": 75,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1467,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 1,
+      "share": 0.0133,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "(64, 79]": {
+     "samples": 191,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1518,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 1,
+      "share": 0.0052,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 1,
+      "share": 0.0052,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "(79, 99]": {
+     "samples": 211,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3507,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 2,
+      "share": 0.0095,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "(99, 129]": {
+     "samples": 335,
+     "refused": 1,
+     "failed": 0,
+     "exact": 0.5552,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 23,
+      "share": 0.0687,
+      "wrong": 0,
+      "expected_wrong": 0.1,
+      "right_at_least": 0.8778,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     },
+     "placed": {
+      "claims": 15,
+      "share": 0.0448,
+      "wrong": 0,
+      "expected_wrong": 0.09,
+      "right_at_least": 0.8189,
+      "by_site": {
+       "claims": 8,
+       "wrong": 0,
+       "right_at_least": 0.6876
+      }
+     }
+    },
+    "(129, 169]": {
+     "samples": 291,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7045,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 51,
+      "share": 0.1753,
+      "wrong": 0,
+      "expected_wrong": 0.27,
+      "right_at_least": 0.9429,
+      "by_site": {
+       "claims": 10,
+       "wrong": 0,
+       "right_at_least": 0.7411
+      }
+     },
+     "placed": {
+      "claims": 22,
+      "share": 0.0756,
+      "wrong": 0,
+      "expected_wrong": 0.12,
+      "right_at_least": 0.8726,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     }
+    },
+    "(169, 10000]": {
+     "samples": 531,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.9341,
+     "range_covers": 0.9872,
+     "recommended": {
+      "claims": 287,
+      "share": 0.5405,
+      "wrong": 1,
+      "expected_wrong": 0.98,
+      "right_at_least": 0.9835,
+      "by_site": {
+       "claims": 22,
+       "wrong": 1,
+       "right_at_least": 0.8018
+      }
+     },
+     "placed": {
+      "claims": 120,
+      "share": 0.226,
+      "wrong": 0,
+      "expected_wrong": 0.44,
+      "right_at_least": 0.9753,
+      "by_site": {
+       "claims": 20,
+       "wrong": 0,
+       "right_at_least": 0.8608
+      }
+     }
+    }
+   },
+   "century": {
+    "1500s": {
+     "samples": 9,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7778,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 1,
+      "share": 0.1111,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "1600s": {
+     "samples": 2,
+     "refused": 0,
+     "failed": 0,
+     "exact": 1.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "1700s": {
+     "samples": 51,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7451,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 2,
+      "share": 0.0392,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 6,
+      "share": 0.1176,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.6069,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     }
+    },
+    "1800s": {
+     "samples": 21,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.619,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 5,
+      "share": 0.2381,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "1900s": {
+     "samples": 404,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.9332,
+     "range_covers": 0.989,
+     "recommended": {
+      "claims": 227,
+      "share": 0.5619,
+      "wrong": 1,
+      "expected_wrong": 0.8,
+      "right_at_least": 0.9792,
+      "by_site": {
+       "claims": 17,
+       "wrong": 1,
+       "right_at_least": 0.7498
+      }
+     },
+     "placed": {
+      "claims": 99,
+      "share": 0.245,
+      "wrong": 0,
+      "expected_wrong": 0.34,
+      "right_at_least": 0.9701,
+      "by_site": {
+       "claims": 15,
+       "wrong": 0,
+       "right_at_least": 0.8189
+      }
+     }
+    },
+    "2000s": {
+     "samples": 1147,
+     "refused": 1,
+     "failed": 0,
+     "exact": 0.4917,
+     "range_covers": 0.9931,
+     "recommended": {
+      "claims": 129,
+      "share": 0.1125,
+      "wrong": 0,
+      "expected_wrong": 0.53,
+      "right_at_least": 0.977,
+      "by_site": {
+       "claims": 13,
+       "wrong": 0,
+       "right_at_least": 0.7941
+      }
+     },
+     "placed": {
+      "claims": 54,
+      "share": 0.0471,
+      "wrong": 0,
+      "expected_wrong": 0.29,
+      "right_at_least": 0.946,
+      "by_site": {
+       "claims": 12,
+       "wrong": 0,
+       "right_at_least": 0.779
+      }
+     }
+    }
+   },
+   "nearest_km": {
+    "(-1.0, 50.0]": {
+     "samples": 672,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6116,
+     "range_covers": 0.9953,
+     "recommended": {
+      "claims": 94,
+      "share": 0.1399,
+      "wrong": 0,
+      "expected_wrong": 0.37,
+      "right_at_least": 0.9686,
+      "by_site": {
+       "claims": 8,
+       "wrong": 0,
+       "right_at_least": 0.6876
+      }
+     },
+     "placed": {
+      "claims": 37,
+      "share": 0.0551,
+      "wrong": 0,
+      "expected_wrong": 0.2,
+      "right_at_least": 0.9222,
+      "by_site": {
+       "claims": 6,
+       "wrong": 0,
+       "right_at_least": 0.6069
+      }
+     }
+    },
+    "(50.0, 100.0]": {
+     "samples": 264,
+     "refused": 1,
+     "failed": 0,
+     "exact": 0.6364,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 77,
+      "share": 0.2917,
+      "wrong": 0,
+      "expected_wrong": 0.34,
+      "right_at_least": 0.9618,
+      "by_site": {
+       "claims": 5,
+       "wrong": 0,
+       "right_at_least": 0.5492
+      }
+     },
+     "placed": {
+      "claims": 29,
+      "share": 0.1098,
+      "wrong": 0,
+      "expected_wrong": 0.11,
+      "right_at_least": 0.9018,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     }
+    },
+    "(100.0, 200.0]": {
+     "samples": 608,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5691,
+     "range_covers": 0.9894,
+     "recommended": {
+      "claims": 164,
+      "share": 0.2697,
+      "wrong": 0,
+      "expected_wrong": 0.58,
+      "right_at_least": 0.9818,
+      "by_site": {
+       "claims": 13,
+       "wrong": 0,
+       "right_at_least": 0.7941
+      }
+     },
+     "placed": {
+      "claims": 77,
+      "share": 0.1266,
+      "wrong": 0,
+      "expected_wrong": 0.28,
+      "right_at_least": 0.9618,
+      "by_site": {
+       "claims": 12,
+       "wrong": 0,
+       "right_at_least": 0.779
+      }
+     }
+    },
+    "(200.0, 400.0]": {
+     "samples": 90,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.8444,
+     "range_covers": 0.9615,
+     "recommended": {
+      "claims": 29,
+      "share": 0.3222,
+      "wrong": 1,
+      "expected_wrong": 0.09,
+      "right_at_least": 0.8466,
+      "by_site": {
+       "claims": 2,
+       "wrong": 1,
+       "right_at_least": 0.0253
+      }
+     },
+     "placed": {
+      "claims": 16,
+      "share": 0.1778,
+      "wrong": 0,
+      "expected_wrong": 0.06,
+      "right_at_least": 0.8292,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     }
+    }
+   }
+  }
+ },
+ "classic": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "classic engine, 151 sites": {
+   "samples": 1634,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.5135,
+   "range_covers": null,
+   "recommended": {
+    "claims": 102,
+    "share": 0.0624,
+    "wrong": 0,
+    "expected_wrong": null,
+    "right_at_least": 0.971,
+    "by_site": {
+     "claims": 11,
+     "wrong": 0,
+     "right_at_least": 0.7615
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "network engine, 144 sites": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.604,
+   "range_covers": 1.0,
+   "recommended": {
+    "claims": 447,
+    "share": 0.2736,
+    "wrong": 0,
+    "expected_wrong": 0.77,
+    "right_at_least": 0.9933,
+    "by_site": {
+     "claims": 26,
+     "wrong": 0,
+     "right_at_least": 0.8911
+    }
+   },
+   "placed": {
+    "claims": 21,
+    "share": 0.0129,
+    "wrong": 0,
+    "expected_wrong": 0.1,
+    "right_at_least": 0.867,
+    "by_site": {
+     "claims": 12,
+     "wrong": 0,
+     "right_at_least": 0.779
+    }
+   }
+  },
+  "network engine, 411 sites": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.642,
+   "range_covers": 0.9971,
+   "recommended": {
+    "claims": 544,
+    "share": 0.3329,
+    "wrong": 0,
+    "expected_wrong": 0.99,
+    "right_at_least": 0.9945,
+    "by_site": {
+     "claims": 30,
+     "wrong": 0,
+     "right_at_least": 0.9049
+    }
+   },
+   "placed": {
+    "claims": 32,
+    "share": 0.0196,
+    "wrong": 0,
+    "expected_wrong": 0.14,
+    "right_at_least": 0.9106,
+    "by_site": {
+     "claims": 17,
+     "wrong": 0,
+     "right_at_least": 0.8384
+    }
+   }
+  }
+ },
+ "distance": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "no reference in 15 km": {
+   "samples": 4602,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.5858,
+   "range_covers": 0.9941,
+   "recommended": {
+    "claims": 516,
+    "share": 0.1121,
+    "wrong": 0,
+    "expected_wrong": 2.33,
+    "right_at_least": 0.9942,
+    "by_site": {
+     "claims": 51,
+     "wrong": 0,
+     "right_at_least": 0.9429
+    }
+   },
+   "placed": {
+    "claims": 306,
+    "share": 0.0665,
+    "wrong": 0,
+    "expected_wrong": 1.32,
+    "right_at_least": 0.9902,
+    "by_site": {
+     "claims": 57,
+     "wrong": 0,
+     "right_at_least": 0.9488
+    }
+   }
+  },
+  "no reference in 50 km": {
+   "samples": 4602,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.548,
+   "range_covers": 0.994,
+   "recommended": {
+    "claims": 409,
+    "share": 0.0889,
+    "wrong": 0,
+    "expected_wrong": 1.87,
+    "right_at_least": 0.9927,
+    "by_site": {
+     "claims": 47,
+     "wrong": 0,
+     "right_at_least": 0.9382
+    }
+   },
+   "placed": {
+    "claims": 265,
+    "share": 0.0576,
+    "wrong": 0,
+    "expected_wrong": 1.15,
+    "right_at_least": 0.9887,
+    "by_site": {
+     "claims": 48,
+     "wrong": 0,
+     "right_at_least": 0.9394
+    }
+   }
+  },
+  "no reference in 100 km": {
+   "samples": 4602,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.4809,
+   "range_covers": 0.9923,
+   "recommended": {
+    "claims": 293,
+    "share": 0.0637,
+    "wrong": 0,
+    "expected_wrong": 1.26,
+    "right_at_least": 0.9898,
+    "by_site": {
+     "claims": 31,
+     "wrong": 0,
+     "right_at_least": 0.9078
+    }
+   },
+   "placed": {
+    "claims": 211,
+    "share": 0.0458,
+    "wrong": 0,
+    "expected_wrong": 0.9,
+    "right_at_least": 0.9859,
+    "by_site": {
+     "claims": 39,
+     "wrong": 0,
+     "right_at_least": 0.926
+    }
+   }
+  },
+  "no reference in 200 km": {
+   "samples": 4602,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.3653,
+   "range_covers": 0.9883,
+   "recommended": {
+    "claims": 151,
+    "share": 0.0328,
+    "wrong": 0,
+    "expected_wrong": 0.72,
+    "right_at_least": 0.9803,
+    "by_site": {
+     "claims": 26,
+     "wrong": 0,
+     "right_at_least": 0.8911
+    }
+   },
+   "placed": {
+    "claims": 92,
+    "share": 0.02,
+    "wrong": 0,
+    "expected_wrong": 0.45,
+    "right_at_least": 0.9679,
+    "by_site": {
+     "claims": 23,
+     "wrong": 0,
+     "right_at_least": 0.8778
+    }
+   }
+  },
+  "no reference in 400 km": {
+   "samples": 4602,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.1452,
+   "range_covers": 0.9888,
+   "recommended": {
+    "claims": 14,
+    "share": 0.003,
+    "wrong": 0,
+    "expected_wrong": 0.08,
+    "right_at_least": 0.8073,
+    "by_site": {
+     "claims": 5,
+     "wrong": 0,
+     "right_at_least": 0.5492
+    }
+   },
+   "placed": {
+    "claims": 16,
+    "share": 0.0035,
+    "wrong": 0,
+    "expected_wrong": 0.09,
+    "right_at_least": 0.8292,
+    "by_site": {
+     "claims": 12,
+     "wrong": 0,
+     "right_at_least": 0.779
+    }
+   }
+  },
+  "subgroups": {
+   "species": {
+    "ABBA": {
+     "samples": 46,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1957,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "ACSH": {
+     "samples": 311,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1286,
+     "range_covers": 0.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "CHTH": {
+     "samples": 1284,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.553,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 38,
+      "share": 0.0296,
+      "wrong": 0,
+      "expected_wrong": 0.26,
+      "right_at_least": 0.9241,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     },
+     "placed": {
+      "claims": 44,
+      "share": 0.0343,
+      "wrong": 0,
+      "expected_wrong": 0.21,
+      "right_at_least": 0.9341,
+      "by_site": {
+       "claims": 15,
+       "wrong": 0,
+       "right_at_least": 0.8189
+      }
+     }
+    },
+    "FRAM": {
+     "samples": 30,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "FRNI": {
+     "samples": 42,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2381,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "JUVI": {
+     "samples": 138,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5217,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 2,
+      "share": 0.0145,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "PCRU": {
+     "samples": 700,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7557,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 124,
+      "share": 0.1771,
+      "wrong": 0,
+      "expected_wrong": 0.68,
+      "right_at_least": 0.9761,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     },
+     "placed": {
+      "claims": 88,
+      "share": 0.1257,
+      "wrong": 0,
+      "expected_wrong": 0.37,
+      "right_at_least": 0.9665,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     }
+    },
+    "PIRE": {
+     "samples": 198,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3485,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "PIRI": {
+     "samples": 146,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0616,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "PIST": {
+     "samples": 49,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1429,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "QUAL": {
+     "samples": 151,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3907,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 9,
+      "share": 0.0596,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.7168,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 10,
+      "share": 0.0662,
+      "wrong": 0,
+      "expected_wrong": 0.05,
+      "right_at_least": 0.7411,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "QUPR": {
+     "samples": 57,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7544,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 8,
+      "share": 0.1404,
+      "wrong": 0,
+      "expected_wrong": 0.05,
+      "right_at_least": 0.6876,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 11,
+      "share": 0.193,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.7615,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "QURU": {
+     "samples": 94,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7234,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 3,
+      "share": 0.0319,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.3684,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 15,
+      "share": 0.1596,
+      "wrong": 0,
+      "expected_wrong": 0.06,
+      "right_at_least": 0.8189,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     }
+    },
+    "QUSP": {
+     "samples": 147,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7143,
+     "range_covers": 0.9756,
+     "recommended": {
+      "claims": 15,
+      "share": 0.102,
+      "wrong": 0,
+      "expected_wrong": 0.1,
+      "right_at_least": 0.8189,
+      "by_site": {
+       "claims": 7,
+       "wrong": 0,
+       "right_at_least": 0.6518
+      }
+     },
+     "placed": {
+      "claims": 9,
+      "share": 0.0612,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.7168,
+      "by_site": {
+       "claims": 6,
+       "wrong": 0,
+       "right_at_least": 0.6069
+      }
+     }
+    },
+    "QUST": {
+     "samples": 49,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2653,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 1,
+      "share": 0.0204,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "TSCA": {
+     "samples": 1160,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.8216,
+     "range_covers": 0.9916,
+     "recommended": {
+      "claims": 318,
+      "share": 0.2741,
+      "wrong": 0,
+      "expected_wrong": 1.18,
+      "right_at_least": 0.9906,
+      "by_site": {
+       "claims": 21,
+       "wrong": 0,
+       "right_at_least": 0.867
+      }
+     },
+     "placed": {
+      "claims": 127,
+      "share": 0.1095,
+      "wrong": 0,
+      "expected_wrong": 0.54,
+      "right_at_least": 0.9766,
+      "by_site": {
+       "claims": 22,
+       "wrong": 0,
+       "right_at_least": 0.8726
+      }
+     }
+    }
+   },
+   "rings": {
+    "(0, 49]": {
+     "samples": 4,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "(49, 64]": {
+     "samples": 1125,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3911,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 18,
+      "share": 0.016,
+      "wrong": 0,
+      "expected_wrong": 0.09,
+      "right_at_least": 0.8466,
+      "by_site": {
+       "claims": 13,
+       "wrong": 0,
+       "right_at_least": 0.7941
+      }
+     },
+     "placed": {
+      "claims": 14,
+      "share": 0.0124,
+      "wrong": 0,
+      "expected_wrong": 0.09,
+      "right_at_least": 0.8073,
+      "by_site": {
+       "claims": 10,
+       "wrong": 0,
+       "right_at_least": 0.7411
+      }
+     }
+    },
+    "(64, 79]": {
+     "samples": 1014,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.4901,
+     "range_covers": 0.9792,
+     "recommended": {
+      "claims": 54,
+      "share": 0.0533,
+      "wrong": 0,
+      "expected_wrong": 0.28,
+      "right_at_least": 0.946,
+      "by_site": {
+       "claims": 26,
+       "wrong": 0,
+       "right_at_least": 0.8911
+      }
+     },
+     "placed": {
+      "claims": 23,
+      "share": 0.0227,
+      "wrong": 0,
+      "expected_wrong": 0.11,
+      "right_at_least": 0.8778,
+      "by_site": {
+       "claims": 15,
+       "wrong": 0,
+       "right_at_least": 0.8189
+      }
+     }
+    },
+    "(79, 99]": {
+     "samples": 1091,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6416,
+     "range_covers": 0.993,
+     "recommended": {
+      "claims": 120,
+      "share": 0.11,
+      "wrong": 0,
+      "expected_wrong": 0.53,
+      "right_at_least": 0.9753,
+      "by_site": {
+       "claims": 29,
+       "wrong": 0,
+       "right_at_least": 0.9018
+      }
+     },
+     "placed": {
+      "claims": 81,
+      "share": 0.0742,
+      "wrong": 0,
+      "expected_wrong": 0.38,
+      "right_at_least": 0.9636,
+      "by_site": {
+       "claims": 40,
+       "wrong": 0,
+       "right_at_least": 0.9278
+      }
+     }
+    },
+    "(99, 129]": {
+     "samples": 1025,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7502,
+     "range_covers": 0.9957,
+     "recommended": {
+      "claims": 209,
+      "share": 0.2039,
+      "wrong": 0,
+      "expected_wrong": 0.93,
+      "right_at_least": 0.9857,
+      "by_site": {
+       "claims": 41,
+       "wrong": 0,
+       "right_at_least": 0.9295
+      }
+     },
+     "placed": {
+      "claims": 128,
+      "share": 0.1249,
+      "wrong": 0,
+      "expected_wrong": 0.5,
+      "right_at_least": 0.9768,
+      "by_site": {
+       "claims": 47,
+       "wrong": 0,
+       "right_at_least": 0.9382
+      }
+     }
+    },
+    "(129, 169]": {
+     "samples": 343,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.8455,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 115,
+      "share": 0.3353,
+      "wrong": 0,
+      "expected_wrong": 0.51,
+      "right_at_least": 0.9742,
+      "by_site": {
+       "claims": 37,
+       "wrong": 0,
+       "right_at_least": 0.9222
+      }
+     },
+     "placed": {
+      "claims": 60,
+      "share": 0.1749,
+      "wrong": 0,
+      "expected_wrong": 0.24,
+      "right_at_least": 0.9512,
+      "by_site": {
+       "claims": 25,
+       "wrong": 0,
+       "right_at_least": 0.887
+      }
+     }
+    }
+   },
+   "century": {
+    "1500s": {
+     "samples": 12,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5833,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 1,
+      "share": 0.0833,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "1600s": {
+     "samples": 93,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6344,
+     "range_covers": 0.9583,
+     "recommended": {
+      "claims": 8,
+      "share": 0.086,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.6876,
+      "by_site": {
+       "claims": 5,
+       "wrong": 0,
+       "right_at_least": 0.5492
+      }
+     },
+     "placed": {
+      "claims": 4,
+      "share": 0.043,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.4728,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     }
+    },
+    "1700s": {
+     "samples": 317,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.4448,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 24,
+      "share": 0.0757,
+      "wrong": 0,
+      "expected_wrong": 0.15,
+      "right_at_least": 0.8826,
+      "by_site": {
+       "claims": 16,
+       "wrong": 0,
+       "right_at_least": 0.8292
+      }
+     },
+     "placed": {
+      "claims": 14,
+      "share": 0.0442,
+      "wrong": 0,
+      "expected_wrong": 0.08,
+      "right_at_least": 0.8073,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     }
+    },
+    "1800s": {
+     "samples": 566,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6767,
+     "range_covers": 0.9946,
+     "recommended": {
+      "claims": 82,
+      "share": 0.1449,
+      "wrong": 0,
+      "expected_wrong": 0.43,
+      "right_at_least": 0.9641,
+      "by_site": {
+       "claims": 24,
+       "wrong": 0,
+       "right_at_least": 0.8826
+      }
+     },
+     "placed": {
+      "claims": 55,
+      "share": 0.0972,
+      "wrong": 0,
+      "expected_wrong": 0.21,
+      "right_at_least": 0.9469,
+      "by_site": {
+       "claims": 16,
+       "wrong": 0,
+       "right_at_least": 0.8292
+      }
+     }
+    },
+    "1900s": {
+     "samples": 1320,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6811,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 193,
+      "share": 0.1462,
+      "wrong": 0,
+      "expected_wrong": 0.91,
+      "right_at_least": 0.9845,
+      "by_site": {
+       "claims": 25,
+       "wrong": 0,
+       "right_at_least": 0.887
+      }
+     },
+     "placed": {
+      "claims": 120,
+      "share": 0.0909,
+      "wrong": 0,
+      "expected_wrong": 0.52,
+      "right_at_least": 0.9753,
+      "by_site": {
+       "claims": 30,
+       "wrong": 0,
+       "right_at_least": 0.9049
+      }
+     }
+    },
+    "2000s": {
+     "samples": 2294,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5262,
+     "range_covers": 0.9896,
+     "recommended": {
+      "claims": 209,
+      "share": 0.0911,
+      "wrong": 0,
+      "expected_wrong": 0.79,
+      "right_at_least": 0.9857,
+      "by_site": {
+       "claims": 24,
+       "wrong": 0,
+       "right_at_least": 0.8826
+      }
+     },
+     "placed": {
+      "claims": 112,
+      "share": 0.0488,
+      "wrong": 0,
+      "expected_wrong": 0.5,
+      "right_at_least": 0.9736,
+      "by_site": {
+       "claims": 29,
+       "wrong": 0,
+       "right_at_least": 0.9018
+      }
+     }
+    }
+   },
+   "nearest_km": {
+    "(-1.0, 50.0]": {
+     "samples": 3751,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6332,
+     "range_covers": 0.9945,
+     "recommended": {
+      "claims": 491,
+      "share": 0.1309,
+      "wrong": 0,
+      "expected_wrong": 2.19,
+      "right_at_least": 0.9939,
+      "by_site": {
+       "claims": 45,
+       "wrong": 0,
+       "right_at_least": 0.9355
+      }
+     },
+     "placed": {
+      "claims": 265,
+      "share": 0.0706,
+      "wrong": 0,
+      "expected_wrong": 1.14,
+      "right_at_least": 0.9887,
+      "by_site": {
+       "claims": 50,
+       "wrong": 0,
+       "right_at_least": 0.9418
+      }
+     }
+    },
+    "(50.0, 100.0]": {
+     "samples": 540,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5204,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 25,
+      "share": 0.0463,
+      "wrong": 0,
+      "expected_wrong": 0.14,
+      "right_at_least": 0.887,
+      "by_site": {
+       "claims": 6,
+       "wrong": 0,
+       "right_at_least": 0.6069
+      }
+     },
+     "placed": {
+      "claims": 41,
+      "share": 0.0759,
+      "wrong": 0,
+      "expected_wrong": 0.18,
+      "right_at_least": 0.9295,
+      "by_site": {
+       "claims": 7,
+       "wrong": 0,
+       "right_at_least": 0.6518
+      }
+     }
+    },
+    "(100.0, 200.0]": {
+     "samples": 311,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1286,
+     "range_covers": 0.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    }
+   }
+  }
+ },
+ "elsewhere": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "local species stated": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0043,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "wood group stated": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.005,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 1,
+    "share": 0.0006,
+    "wrong": 1,
+    "expected_wrong": 0.01,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 1,
+     "wrong": 1,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 3": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0043,
+   "range_covers": 0.25,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 4": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0043,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 5": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0056,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 6": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0012,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 7": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0006,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 1,
+    "share": 0.0006,
+    "wrong": 1,
+    "expected_wrong": 0.01,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 1,
+     "wrong": 1,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 8": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0056,
+   "range_covers": 0.3333,
+   "recommended": {
+    "claims": 1,
+    "share": 0.0006,
+    "wrong": 1,
+    "expected_wrong": 0.01,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 1,
+     "wrong": 1,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 9": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0334,
+   "range_covers": 0.9565,
+   "recommended": {
+    "claims": 7,
+    "share": 0.0043,
+    "wrong": 0,
+    "expected_wrong": 0.03,
+    "right_at_least": 0.6518,
+    "by_site": {
+     "claims": 4,
+     "wrong": 0,
+     "right_at_least": 0.4728
+    }
+   },
+   "placed": {
+    "claims": 7,
+    "share": 0.0043,
+    "wrong": 0,
+    "expected_wrong": 0.04,
+    "right_at_least": 0.6518,
+    "by_site": {
+     "claims": 3,
+     "wrong": 0,
+     "right_at_least": 0.3684
+    }
+   }
+  },
+  "attempt 10": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0019,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 1,
+    "share": 0.0006,
+    "wrong": 1,
+    "expected_wrong": 0.01,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 1,
+     "wrong": 1,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "attempt 11": {
+   "samples": 1616,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0006,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "any of 11 attempts": {
+   "samples": 1616,
+   "with_a_wrong_claim": 1
+  }
+ },
+ "stress": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "right description": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.6726,
+   "range_covers": 0.9987,
+   "recommended": {
+    "claims": 573,
+    "share": 0.3507,
+    "wrong": 0,
+    "expected_wrong": 1.04,
+    "right_at_least": 0.9947,
+    "by_site": {
+     "claims": 30,
+     "wrong": 0,
+     "right_at_least": 0.9049
+    }
+   },
+   "placed": {
+    "claims": 36,
+    "share": 0.022,
+    "wrong": 0,
+    "expected_wrong": 0.15,
+    "right_at_least": 0.9201,
+    "by_site": {
+     "claims": 17,
+     "wrong": 0,
+     "right_at_least": 0.8384
+    }
+   }
+  },
+  "direction not given": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.642,
+   "range_covers": 0.9971,
+   "recommended": {
+    "claims": 544,
+    "share": 0.3329,
+    "wrong": 0,
+    "expected_wrong": 0.99,
+    "right_at_least": 0.9945,
+    "by_site": {
+     "claims": 30,
+     "wrong": 0,
+     "right_at_least": 0.9049
+    }
+   },
+   "placed": {
+    "claims": 32,
+    "share": 0.0196,
+    "wrong": 0,
+    "expected_wrong": 0.14,
+    "right_at_least": 0.9106,
+    "by_site": {
+     "claims": 17,
+     "wrong": 0,
+     "right_at_least": 0.8384
+    }
+   }
+  },
+  "place 200 km off": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.6353,
+   "range_covers": 0.9985,
+   "recommended": {
+    "claims": 473,
+    "share": 0.2895,
+    "wrong": 0,
+    "expected_wrong": 0.98,
+    "right_at_least": 0.9936,
+    "by_site": {
+     "claims": 29,
+     "wrong": 0,
+     "right_at_least": 0.9018
+    }
+   },
+   "placed": {
+    "claims": 39,
+    "share": 0.0239,
+    "wrong": 0,
+    "expected_wrong": 0.18,
+    "right_at_least": 0.926,
+    "by_site": {
+     "claims": 13,
+     "wrong": 0,
+     "right_at_least": 0.7941
+    }
+   }
+  },
+  "no place": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.6432,
+   "range_covers": 1.0,
+   "recommended": {
+    "claims": 470,
+    "share": 0.2876,
+    "wrong": 0,
+    "expected_wrong": 0.9,
+    "right_at_least": 0.9936,
+    "by_site": {
+     "claims": 27,
+     "wrong": 0,
+     "right_at_least": 0.8949
+    }
+   },
+   "placed": {
+    "claims": 29,
+    "share": 0.0177,
+    "wrong": 0,
+    "expected_wrong": 0.12,
+    "right_at_least": 0.9018,
+    "by_site": {
+     "claims": 15,
+     "wrong": 0,
+     "right_at_least": 0.8189
+    }
+   }
+  },
+  "wood group only": {
+   "samples": 1634,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.6359,
+   "range_covers": 0.9986,
+   "recommended": {
+    "claims": 523,
+    "share": 0.3201,
+    "wrong": 0,
+    "expected_wrong": 0.86,
+    "right_at_least": 0.9942,
+    "by_site": {
+     "claims": 28,
+     "wrong": 0,
+     "right_at_least": 0.8985
+    }
+   },
+   "placed": {
+    "claims": 39,
+    "share": 0.0239,
+    "wrong": 0,
+    "expected_wrong": 0.15,
+    "right_at_least": 0.926,
+    "by_site": {
+     "claims": 16,
+     "wrong": 0,
+     "right_at_least": 0.8292
+    }
+   }
+  },
+  "no species": {
+   "samples": 1634,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.6071,
+   "range_covers": 0.9969,
+   "recommended": {
+    "claims": 497,
+    "share": 0.3042,
+    "wrong": 0,
+    "expected_wrong": 0.83,
+    "right_at_least": 0.9939,
+    "by_site": {
+     "claims": 27,
+     "wrong": 0,
+     "right_at_least": 0.8949
+    }
+   },
+   "placed": {
+    "claims": 34,
+    "share": 0.0208,
+    "wrong": 0,
+    "expected_wrong": 0.11,
+    "right_at_least": 0.9156,
+    "by_site": {
+     "claims": 15,
+     "wrong": 0,
+     "right_at_least": 0.8189
+    }
+   }
+  },
+  "similar species": {
+   "samples": 1634,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.4578,
+   "range_covers": 0.9792,
+   "recommended": {
+    "claims": 249,
+    "share": 0.1524,
+    "wrong": 1,
+    "expected_wrong": 0.5,
+    "right_at_least": 0.981,
+    "by_site": {
+     "claims": 25,
+     "wrong": 1,
+     "right_at_least": 0.8238
+    }
+   },
+   "placed": {
+    "claims": 33,
+    "share": 0.0202,
+    "wrong": 0,
+    "expected_wrong": 0.14,
+    "right_at_least": 0.9132,
+    "by_site": {
+     "claims": 15,
+     "wrong": 0,
+     "right_at_least": 0.8189
+    }
+   }
+  },
+  "wrong wood group": {
+   "samples": 1634,
+   "refused": 0,
+   "failed": 0,
+   "exact": 0.2687,
+   "range_covers": 0.9454,
+   "recommended": {
+    "claims": 81,
+    "share": 0.0496,
+    "wrong": 5,
+    "expected_wrong": 0.22,
+    "right_at_least": 0.8745,
+    "by_site": {
+     "claims": 20,
+     "wrong": 4,
+     "right_at_least": 0.5989
+    }
+   },
+   "placed": {
+    "claims": 25,
+    "share": 0.0153,
+    "wrong": 0,
+    "expected_wrong": 0.15,
+    "right_at_least": 0.887,
+    "by_site": {
+     "claims": 16,
+     "wrong": 0,
+     "right_at_least": 0.8292
+    }
+   }
+  },
+  "search of 150 years": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.7448,
+   "range_covers": 1.0,
+   "recommended": {
+    "claims": 667,
+    "share": 0.4082,
+    "wrong": 0,
+    "expected_wrong": 1.3,
+    "right_at_least": 0.9955,
+    "by_site": {
+     "claims": 30,
+     "wrong": 0,
+     "right_at_least": 0.9049
+    }
+   },
+   "placed": {
+    "claims": 53,
+    "share": 0.0324,
+    "wrong": 0,
+    "expected_wrong": 0.25,
+    "right_at_least": 0.945,
+    "by_site": {
+     "claims": 19,
+     "wrong": 0,
+     "right_at_least": 0.8541
+    }
+   }
+  },
+  "search of 150 wrong years": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0,
+   "range_covers": 0.0,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "absent rings denied": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.6469,
+   "range_covers": 0.9867,
+   "recommended": {
+    "claims": 541,
+    "share": 0.3311,
+    "wrong": 5,
+    "expected_wrong": 1.0,
+    "right_at_least": 0.9806,
+    "by_site": {
+     "claims": 30,
+     "wrong": 3,
+     "right_at_least": 0.7614
+    }
+   },
+   "placed": {
+    "claims": 52,
+    "share": 0.0318,
+    "wrong": 0,
+    "expected_wrong": 0.2,
+    "right_at_least": 0.944,
+    "by_site": {
+     "claims": 20,
+     "wrong": 0,
+     "right_at_least": 0.8608
+    }
+   }
+  },
+  "ring missed near the bark": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0214,
+   "range_covers": 0.3799,
+   "recommended": {
+    "claims": 199,
+    "share": 0.1218,
+    "wrong": 199,
+    "expected_wrong": 0.88,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 25,
+     "wrong": 25,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 228,
+    "share": 0.1395,
+    "wrong": 1,
+    "expected_wrong": 0.87,
+    "right_at_least": 0.9793,
+    "by_site": {
+     "claims": 29,
+     "wrong": 1,
+     "right_at_least": 0.8466
+    }
+   }
+  },
+  "ring counted twice near the bark": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.041,
+   "range_covers": 0.4132,
+   "recommended": {
+    "claims": 155,
+    "share": 0.0949,
+    "wrong": 153,
+    "expected_wrong": 0.75,
+    "right_at_least": 0.0022,
+    "by_site": {
+     "claims": 25,
+     "wrong": 25,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 241,
+    "share": 0.1475,
+    "wrong": 0,
+    "expected_wrong": 0.92,
+    "right_at_least": 0.9876,
+    "by_site": {
+     "claims": 28,
+     "wrong": 0,
+     "right_at_least": 0.8985
+    }
+   }
+  },
+  "wrong direction": {
+   "samples": 1634,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0,
+   "range_covers": null,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 1,
+    "share": 0.0006,
+    "wrong": 1,
+    "expected_wrong": 0.01,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 1,
+     "wrong": 1,
+     "right_at_least": 0.0
+    }
+   }
+  }
+ },
+ "pieces": {
+  "bank": "3e42d511ae95e7a1c5c6381650b62ce36485b642bd06630f96736d97be8a3cb1",
+  "piece, archive": {
+   "samples": 22418,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.604,
+   "range_covers": 0.9963,
+   "recommended": {
+    "claims": 4817,
+    "share": 0.2149,
+    "wrong": 2,
+    "expected_wrong": 10.45,
+    "right_at_least": 0.9986,
+    "by_site": {
+     "claims": 304,
+     "wrong": 1,
+     "right_at_least": 0.9844
+    }
+   },
+   "placed": {
+    "claims": 331,
+    "share": 0.0148,
+    "wrong": 3,
+    "expected_wrong": 1.59,
+    "right_at_least": 0.9767,
+    "by_site": {
+     "claims": 166,
+     "wrong": 3,
+     "right_at_least": 0.9539
+    }
+   }
+  },
+  "piece, counted": {
+   "samples": 22418,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.5873,
+   "range_covers": 0.9921,
+   "recommended": {
+    "claims": 2945,
+    "share": 0.1314,
+    "wrong": 6,
+    "expected_wrong": 13.27,
+    "right_at_least": 0.9959,
+    "by_site": {
+     "claims": 257,
+     "wrong": 5,
+     "right_at_least": 0.9595
+    }
+   },
+   "placed": {
+    "claims": 1824,
+    "share": 0.0814,
+    "wrong": 1,
+    "expected_wrong": 6.96,
+    "right_at_least": 0.9974,
+    "by_site": {
+     "claims": 278,
+     "wrong": 1,
+     "right_at_least": 0.983
+    }
+   }
+  },
+  "piece, miscounted": {
+   "samples": 22418,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.5339,
+   "range_covers": 0.9824,
+   "recommended": {
+    "claims": 2492,
+    "share": 0.1112,
+    "wrong": 16,
+    "expected_wrong": 11.34,
+    "right_at_least": 0.9902,
+    "by_site": {
+     "claims": 250,
+     "wrong": 14,
+     "right_at_least": 0.9138
+    }
+   },
+   "placed": {
+    "claims": 1722,
+    "share": 0.0768,
+    "wrong": 1,
+    "expected_wrong": 6.72,
+    "right_at_least": 0.9972,
+    "by_site": {
+     "claims": 272,
+     "wrong": 1,
+     "right_at_least": 0.9826
+    }
+   }
+  },
+  "piece, automatic": {
+   "samples": 22418,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0507,
+   "range_covers": 0.9804,
+   "recommended": {
+    "claims": 2,
+    "share": 0.0001,
+    "wrong": 0,
+    "expected_wrong": 0.02,
+    "right_at_least": 0.2236,
+    "by_site": {
+     "claims": 2,
+     "wrong": 0,
+     "right_at_least": 0.2236
+    }
+   },
+   "placed": {
+    "claims": 78,
+    "share": 0.0035,
+    "wrong": 0,
+    "expected_wrong": 0.38,
+    "right_at_least": 0.9623,
+    "by_site": {
+     "claims": 54,
+     "wrong": 0,
+     "right_at_least": 0.946
+    }
+   }
+  },
+  "piece, careless": {
+   "samples": 22418,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0453,
+   "range_covers": 0.8596,
+   "recommended": {
+    "claims": 71,
+    "share": 0.0032,
+    "wrong": 4,
+    "expected_wrong": 0.36,
+    "right_at_least": 0.8757,
+    "by_site": {
+     "claims": 53,
+     "wrong": 4,
+     "right_at_least": 0.8355
+    }
+   },
+   "placed": {
+    "claims": 130,
+    "share": 0.0058,
+    "wrong": 2,
+    "expected_wrong": 0.52,
+    "right_at_least": 0.9523,
+    "by_site": {
+     "claims": 76,
+     "wrong": 2,
+     "right_at_least": 0.9194
+    }
+   }
+  },
+  "control, reversed": {
+   "samples": 22418,
+   "refused": 1,
+   "failed": 0,
+   "exact": 0.0,
+   "range_covers": null,
+   "recommended": {
+    "claims": 0,
+    "share": 0.0,
+    "wrong": 0,
+    "expected_wrong": 0.0,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 0,
+     "wrong": 0,
+     "right_at_least": 0.0
+    }
+   },
+   "placed": {
+    "claims": 8,
+    "share": 0.0004,
+    "wrong": 8,
+    "expected_wrong": 0.06,
+    "right_at_least": 0.0,
+    "by_site": {
+     "claims": 8,
+     "wrong": 8,
+     "right_at_least": 0.0
+    }
+   }
+  },
+  "subgroups": {
+   "species": {
+    "ABBA": {
+     "samples": 144,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.375,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "ACRU": {
+     "samples": 21,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.619,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "ACSA": {
+     "samples": 55,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0727,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "ACSH": {
+     "samples": 862,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3051,
+     "range_covers": 0.8716,
+     "recommended": {
+      "claims": 29,
+      "share": 0.0336,
+      "wrong": 3,
+      "expected_wrong": 0.12,
+      "right_at_least": 0.7538,
+      "by_site": {
+       "claims": 12,
+       "wrong": 2,
+       "right_at_least": 0.5618
+      }
+     },
+     "placed": {
+      "claims": 37,
+      "share": 0.0429,
+      "wrong": 0,
+      "expected_wrong": 0.14,
+      "right_at_least": 0.9222,
+      "by_site": {
+       "claims": 14,
+       "wrong": 0,
+       "right_at_least": 0.8073
+      }
+     }
+    },
+    "BEAL": {
+     "samples": 66,
+     "refused": 1,
+     "failed": 0,
+     "exact": 0.1515,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "BELE": {
+     "samples": 79,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5316,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 3,
+      "share": 0.038,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.3684,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 2,
+      "share": 0.0253,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     }
+    },
+    "CHTH": {
+     "samples": 1325,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5381,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 38,
+      "share": 0.0287,
+      "wrong": 0,
+      "expected_wrong": 0.26,
+      "right_at_least": 0.9241,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     },
+     "placed": {
+      "claims": 44,
+      "share": 0.0332,
+      "wrong": 0,
+      "expected_wrong": 0.21,
+      "right_at_least": 0.9341,
+      "by_site": {
+       "claims": 15,
+       "wrong": 0,
+       "right_at_least": 0.8189
+      }
+     }
+    },
+    "CYGL": {
+     "samples": 128,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5234,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 6,
+      "share": 0.0469,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.6069,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 5,
+      "share": 0.0391,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     }
+    },
+    "CYOV": {
+     "samples": 246,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6707,
+     "range_covers": 0.9875,
+     "recommended": {
+      "claims": 33,
+      "share": 0.1341,
+      "wrong": 0,
+      "expected_wrong": 0.16,
+      "right_at_least": 0.9132,
+      "by_site": {
+       "claims": 7,
+       "wrong": 0,
+       "right_at_least": 0.6518
+      }
+     },
+     "placed": {
+      "claims": 19,
+      "share": 0.0772,
+      "wrong": 0,
+      "expected_wrong": 0.06,
+      "right_at_least": 0.8541,
+      "by_site": {
+       "claims": 7,
+       "wrong": 0,
+       "right_at_least": 0.6518
+      }
+     }
+    },
+    "FAGR": {
+     "samples": 142,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2606,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 3,
+      "share": 0.0211,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.3684,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "FRAM": {
+     "samples": 49,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3061,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 2,
+      "share": 0.0408,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "FRNI": {
+     "samples": 274,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.4672,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 1,
+      "share": 0.0036,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 5,
+      "share": 0.0182,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     }
+    },
+    "JGNI": {
+     "samples": 43,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7209,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 5,
+      "share": 0.1163,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 9,
+      "share": 0.2093,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.7168,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "JUVI": {
+     "samples": 1517,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6065,
+     "range_covers": 0.9892,
+     "recommended": {
+      "claims": 141,
+      "share": 0.0929,
+      "wrong": 0,
+      "expected_wrong": 0.84,
+      "right_at_least": 0.9789,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     },
+     "placed": {
+      "claims": 180,
+      "share": 0.1187,
+      "wrong": 0,
+      "expected_wrong": 0.7,
+      "right_at_least": 0.9834,
+      "by_site": {
+       "claims": 6,
+       "wrong": 0,
+       "right_at_least": 0.6069
+      }
+     }
+    },
+    "LALA": {
+     "samples": 81,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1235,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "LITU": {
+     "samples": 414,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.814,
+     "range_covers": 0.9924,
+     "recommended": {
+      "claims": 163,
+      "share": 0.3937,
+      "wrong": 0,
+      "expected_wrong": 0.55,
+      "right_at_least": 0.9817,
+      "by_site": {
+       "claims": 14,
+       "wrong": 0,
+       "right_at_least": 0.8073
+      }
+     },
+     "placed": {
+      "claims": 62,
+      "share": 0.1498,
+      "wrong": 0,
+      "expected_wrong": 0.21,
+      "right_at_least": 0.9528,
+      "by_site": {
+       "claims": 14,
+       "wrong": 0,
+       "right_at_least": 0.8073
+      }
+     }
+    },
+    "PCGL": {
+     "samples": 562,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5783,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 43,
+      "share": 0.0765,
+      "wrong": 0,
+      "expected_wrong": 0.23,
+      "right_at_least": 0.9327,
+      "by_site": {
+       "claims": 6,
+       "wrong": 0,
+       "right_at_least": 0.6069
+      }
+     },
+     "placed": {
+      "claims": 5,
+      "share": 0.0089,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 5,
+       "wrong": 0,
+       "right_at_least": 0.5492
+      }
+     }
+    },
+    "PCMA": {
+     "samples": 462,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2944,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 2,
+      "share": 0.0043,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 7,
+      "share": 0.0152,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.6518,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     }
+    },
+    "PCRU": {
+     "samples": 2308,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.4983,
+     "range_covers": 0.9829,
+     "recommended": {
+      "claims": 148,
+      "share": 0.0641,
+      "wrong": 0,
+      "expected_wrong": 0.82,
+      "right_at_least": 0.9799,
+      "by_site": {
+       "claims": 16,
+       "wrong": 0,
+       "right_at_least": 0.8292
+      }
+     },
+     "placed": {
+      "claims": 114,
+      "share": 0.0494,
+      "wrong": 1,
+      "expected_wrong": 0.48,
+      "right_at_least": 0.959,
+      "by_site": {
+       "claims": 14,
+       "wrong": 1,
+       "right_at_least": 0.7032
+      }
+     }
+    },
+    "PIBN": {
+     "samples": 13,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0769,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "PIEC": {
+     "samples": 91,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5495,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 5,
+      "share": 0.0549,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "PIPU": {
+     "samples": 61,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.459,
+     "range_covers": 0.8,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 4,
+      "share": 0.0656,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.4728,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "PIRE": {
+     "samples": 836,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3935,
+     "range_covers": 0.9844,
+     "recommended": {
+      "claims": 8,
+      "share": 0.0096,
+      "wrong": 0,
+      "expected_wrong": 0.05,
+      "right_at_least": 0.6876,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     },
+     "placed": {
+      "claims": 13,
+      "share": 0.0156,
+      "wrong": 0,
+      "expected_wrong": 0.06,
+      "right_at_least": 0.7941,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     }
+    },
+    "PIRI": {
+     "samples": 391,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3197,
+     "range_covers": 0.9286,
+     "recommended": {
+      "claims": 20,
+      "share": 0.0512,
+      "wrong": 1,
+      "expected_wrong": 0.11,
+      "right_at_least": 0.7838,
+      "by_site": {
+       "claims": 3,
+       "wrong": 1,
+       "right_at_least": 0.1353
+      }
+     },
+     "placed": {
+      "claims": 25,
+      "share": 0.0639,
+      "wrong": 0,
+      "expected_wrong": 0.07,
+      "right_at_least": 0.887,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     }
+    },
+    "PISP": {
+     "samples": 53,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.3962,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "PIST": {
+     "samples": 1091,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.461,
+     "range_covers": 0.9949,
+     "recommended": {
+      "claims": 64,
+      "share": 0.0587,
+      "wrong": 0,
+      "expected_wrong": 0.36,
+      "right_at_least": 0.9542,
+      "by_site": {
+       "claims": 8,
+       "wrong": 0,
+       "right_at_least": 0.6876
+      }
+     },
+     "placed": {
+      "claims": 60,
+      "share": 0.055,
+      "wrong": 0,
+      "expected_wrong": 0.25,
+      "right_at_least": 0.9512,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     }
+    },
+    "PITA": {
+     "samples": 65,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5231,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 2,
+      "share": 0.0308,
+      "wrong": 0,
+      "expected_wrong": 0.01,
+      "right_at_least": 0.2236,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 4,
+      "share": 0.0615,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.4728,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     }
+    },
+    "PLOC": {
+     "samples": 13,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "PPGR": {
+     "samples": 13,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2308,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "QUAL": {
+     "samples": 3267,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7652,
+     "range_covers": 0.9994,
+     "recommended": {
+      "claims": 918,
+      "share": 0.281,
+      "wrong": 0,
+      "expected_wrong": 3.73,
+      "right_at_least": 0.9967,
+      "by_site": {
+       "claims": 54,
+       "wrong": 0,
+       "right_at_least": 0.946
+      }
+     },
+     "placed": {
+      "claims": 392,
+      "share": 0.12,
+      "wrong": 0,
+      "expected_wrong": 1.5,
+      "right_at_least": 0.9923,
+      "by_site": {
+       "claims": 55,
+       "wrong": 0,
+       "right_at_least": 0.9469
+      }
+     }
+    },
+    "QUMA": {
+     "samples": 391,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.8363,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 97,
+      "share": 0.2481,
+      "wrong": 0,
+      "expected_wrong": 0.45,
+      "right_at_least": 0.9695,
+      "by_site": {
+       "claims": 13,
+       "wrong": 0,
+       "right_at_least": 0.7941
+      }
+     },
+     "placed": {
+      "claims": 55,
+      "share": 0.1407,
+      "wrong": 0,
+      "expected_wrong": 0.22,
+      "right_at_least": 0.9469,
+      "by_site": {
+       "claims": 12,
+       "wrong": 0,
+       "right_at_least": 0.779
+      }
+     }
+    },
+    "QUPA": {
+     "samples": 64,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2812,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 1,
+      "share": 0.0156,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.05,
+      "by_site": {
+       "claims": 1,
+       "wrong": 0,
+       "right_at_least": 0.05
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "QUPR": {
+     "samples": 572,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6993,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 70,
+      "share": 0.1224,
+      "wrong": 0,
+      "expected_wrong": 0.37,
+      "right_at_least": 0.9581,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     },
+     "placed": {
+      "claims": 56,
+      "share": 0.0979,
+      "wrong": 0,
+      "expected_wrong": 0.24,
+      "right_at_least": 0.9479,
+      "by_site": {
+       "claims": 11,
+       "wrong": 0,
+       "right_at_least": 0.7615
+      }
+     }
+    },
+    "QURU": {
+     "samples": 398,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6332,
+     "range_covers": 0.9916,
+     "recommended": {
+      "claims": 38,
+      "share": 0.0955,
+      "wrong": 0,
+      "expected_wrong": 0.21,
+      "right_at_least": 0.9241,
+      "by_site": {
+       "claims": 9,
+       "wrong": 0,
+       "right_at_least": 0.7168
+      }
+     },
+     "placed": {
+      "claims": 40,
+      "share": 0.1005,
+      "wrong": 0,
+      "expected_wrong": 0.15,
+      "right_at_least": 0.9278,
+      "by_site": {
+       "claims": 8,
+       "wrong": 0,
+       "right_at_least": 0.6876
+      }
+     }
+    },
+    "QUSP": {
+     "samples": 534,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7903,
+     "range_covers": 0.9957,
+     "recommended": {
+      "claims": 115,
+      "share": 0.2154,
+      "wrong": 0,
+      "expected_wrong": 0.47,
+      "right_at_least": 0.9742,
+      "by_site": {
+       "claims": 14,
+       "wrong": 0,
+       "right_at_least": 0.8073
+      }
+     },
+     "placed": {
+      "claims": 52,
+      "share": 0.0974,
+      "wrong": 0,
+      "expected_wrong": 0.21,
+      "right_at_least": 0.944,
+      "by_site": {
+       "claims": 13,
+       "wrong": 0,
+       "right_at_least": 0.7941
+      }
+     }
+    },
+    "QUST": {
+     "samples": 290,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6483,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 19,
+      "share": 0.0655,
+      "wrong": 0,
+      "expected_wrong": 0.12,
+      "right_at_least": 0.8541,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     },
+     "placed": {
+      "claims": 44,
+      "share": 0.1517,
+      "wrong": 0,
+      "expected_wrong": 0.17,
+      "right_at_least": 0.9341,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     }
+    },
+    "QUVE": {
+     "samples": 177,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.8757,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 54,
+      "share": 0.3051,
+      "wrong": 0,
+      "expected_wrong": 0.26,
+      "right_at_least": 0.946,
+      "by_site": {
+       "claims": 5,
+       "wrong": 0,
+       "right_at_least": 0.5492
+      }
+     },
+     "placed": {
+      "claims": 21,
+      "share": 0.1186,
+      "wrong": 0,
+      "expected_wrong": 0.06,
+      "right_at_least": 0.867,
+      "by_site": {
+       "claims": 5,
+       "wrong": 0,
+       "right_at_least": 0.5492
+      }
+     }
+    },
+    "TADI": {
+     "samples": 278,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.1367,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "THOC": {
+     "samples": 1038,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2852,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 4,
+      "share": 0.0039,
+      "wrong": 0,
+      "expected_wrong": 0.02,
+      "right_at_least": 0.4728,
+      "by_site": {
+       "claims": 2,
+       "wrong": 0,
+       "right_at_least": 0.2236
+      }
+     },
+     "placed": {
+      "claims": 6,
+      "share": 0.0058,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.6069,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     }
+    },
+    "TSCA": {
+     "samples": 3951,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7725,
+     "range_covers": 0.9938,
+     "recommended": {
+      "claims": 921,
+      "share": 0.2331,
+      "wrong": 2,
+      "expected_wrong": 4.01,
+      "right_at_least": 0.9931,
+      "by_site": {
+       "claims": 56,
+       "wrong": 2,
+       "right_at_least": 0.8918
+      }
+     },
+     "placed": {
+      "claims": 555,
+      "share": 0.1405,
+      "wrong": 0,
+      "expected_wrong": 1.98,
+      "right_at_least": 0.9946,
+      "by_site": {
+       "claims": 61,
+       "wrong": 0,
+       "right_at_least": 0.952
+      }
+     }
+    },
+    "TSCR": {
+     "samples": 53,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0755,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    }
+   },
+   "rings": {
+    "(0, 49]": {
+     "samples": 26,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "(49, 64]": {
+     "samples": 5271,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.413,
+     "range_covers": 0.9908,
+     "recommended": {
+      "claims": 172,
+      "share": 0.0326,
+      "wrong": 0,
+      "expected_wrong": 0.87,
+      "right_at_least": 0.9827,
+      "by_site": {
+       "claims": 86,
+       "wrong": 0,
+       "right_at_least": 0.9657
+      }
+     },
+     "placed": {
+      "claims": 119,
+      "share": 0.0226,
+      "wrong": 0,
+      "expected_wrong": 0.64,
+      "right_at_least": 0.9751,
+      "by_site": {
+       "claims": 76,
+       "wrong": 0,
+       "right_at_least": 0.9613
+      }
+     }
+    },
+    "(64, 79]": {
+     "samples": 4751,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.506,
+     "range_covers": 0.9885,
+     "recommended": {
+      "claims": 362,
+      "share": 0.0762,
+      "wrong": 0,
+      "expected_wrong": 1.7,
+      "right_at_least": 0.9917,
+      "by_site": {
+       "claims": 135,
+       "wrong": 0,
+       "right_at_least": 0.978
+      }
+     },
+     "placed": {
+      "claims": 188,
+      "share": 0.0396,
+      "wrong": 0,
+      "expected_wrong": 0.81,
+      "right_at_least": 0.9841,
+      "by_site": {
+       "claims": 106,
+       "wrong": 0,
+       "right_at_least": 0.9721
+      }
+     }
+    },
+    "(79, 99]": {
+     "samples": 5146,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6267,
+     "range_covers": 0.9926,
+     "recommended": {
+      "claims": 730,
+      "share": 0.1419,
+      "wrong": 1,
+      "expected_wrong": 3.31,
+      "right_at_least": 0.9935,
+      "by_site": {
+       "claims": 168,
+       "wrong": 1,
+       "right_at_least": 0.972
+      }
+     },
+     "placed": {
+      "claims": 486,
+      "share": 0.0944,
+      "wrong": 1,
+      "expected_wrong": 1.86,
+      "right_at_least": 0.9902,
+      "by_site": {
+       "claims": 192,
+       "wrong": 1,
+       "right_at_least": 0.9755
+      }
+     }
+    },
+    "(99, 129]": {
+     "samples": 5185,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.7232,
+     "range_covers": 0.9937,
+     "recommended": {
+      "claims": 1123,
+      "share": 0.2166,
+      "wrong": 3,
+      "expected_wrong": 4.94,
+      "right_at_least": 0.9931,
+      "by_site": {
+       "claims": 214,
+       "wrong": 3,
+       "right_at_least": 0.9641
+      }
+     },
+     "placed": {
+      "claims": 685,
+      "share": 0.1321,
+      "wrong": 0,
+      "expected_wrong": 2.47,
+      "right_at_least": 0.9956,
+      "by_site": {
+       "claims": 207,
+       "wrong": 0,
+       "right_at_least": 0.9856
+      }
+     }
+    },
+    "(129, 169]": {
+     "samples": 2038,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.79,
+     "range_covers": 0.9916,
+     "recommended": {
+      "claims": 558,
+      "share": 0.2738,
+      "wrong": 2,
+      "expected_wrong": 2.44,
+      "right_at_least": 0.9887,
+      "by_site": {
+       "claims": 162,
+       "wrong": 2,
+       "right_at_least": 0.9616
+      }
+     },
+     "placed": {
+      "claims": 346,
+      "share": 0.1698,
+      "wrong": 0,
+      "expected_wrong": 1.17,
+      "right_at_least": 0.9913,
+      "by_site": {
+       "claims": 134,
+       "wrong": 0,
+       "right_at_least": 0.9778
+      }
+     }
+    }
+   },
+   "century": {
+    "1000s": {
+     "samples": 12,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "1100s": {
+     "samples": 28,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": 0.0,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "1200s": {
+     "samples": 48,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "1300s": {
+     "samples": 102,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    },
+    "1400s": {
+     "samples": 168,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.494,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 10,
+      "share": 0.0595,
+      "wrong": 0,
+      "expected_wrong": 0.07,
+      "right_at_least": 0.7411,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     },
+     "placed": {
+      "claims": 14,
+      "share": 0.0833,
+      "wrong": 0,
+      "expected_wrong": 0.05,
+      "right_at_least": 0.8073,
+      "by_site": {
+       "claims": 5,
+       "wrong": 0,
+       "right_at_least": 0.5492
+      }
+     }
+    },
+    "1500s": {
+     "samples": 269,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.2862,
+     "range_covers": 0.9643,
+     "recommended": {
+      "claims": 7,
+      "share": 0.026,
+      "wrong": 0,
+      "expected_wrong": 0.03,
+      "right_at_least": 0.6518,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     },
+     "placed": {
+      "claims": 11,
+      "share": 0.0409,
+      "wrong": 0,
+      "expected_wrong": 0.05,
+      "right_at_least": 0.7615,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     }
+    },
+    "1600s": {
+     "samples": 596,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.4581,
+     "range_covers": 0.976,
+     "recommended": {
+      "claims": 39,
+      "share": 0.0654,
+      "wrong": 0,
+      "expected_wrong": 0.21,
+      "right_at_least": 0.926,
+      "by_site": {
+       "claims": 17,
+       "wrong": 0,
+       "right_at_least": 0.8384
+      }
+     },
+     "placed": {
+      "claims": 35,
+      "share": 0.0587,
+      "wrong": 0,
+      "expected_wrong": 0.14,
+      "right_at_least": 0.9179,
+      "by_site": {
+       "claims": 13,
+       "wrong": 0,
+       "right_at_least": 0.7941
+      }
+     }
+    },
+    "1700s": {
+     "samples": 1843,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5393,
+     "range_covers": 0.9976,
+     "recommended": {
+      "claims": 149,
+      "share": 0.0808,
+      "wrong": 0,
+      "expected_wrong": 0.82,
+      "right_at_least": 0.98,
+      "by_site": {
+       "claims": 53,
+       "wrong": 0,
+       "right_at_least": 0.945
+      }
+     },
+     "placed": {
+      "claims": 132,
+      "share": 0.0716,
+      "wrong": 0,
+      "expected_wrong": 0.62,
+      "right_at_least": 0.9775,
+      "by_site": {
+       "claims": 49,
+       "wrong": 0,
+       "right_at_least": 0.9406
+      }
+     }
+    },
+    "1800s": {
+     "samples": 4035,
+     "refused": 1,
+     "failed": 0,
+     "exact": 0.6124,
+     "range_covers": 0.9931,
+     "recommended": {
+      "claims": 431,
+      "share": 0.1068,
+      "wrong": 2,
+      "expected_wrong": 2.26,
+      "right_at_least": 0.9854,
+      "by_site": {
+       "claims": 95,
+       "wrong": 2,
+       "right_at_least": 0.9352
+      }
+     },
+     "placed": {
+      "claims": 374,
+      "share": 0.0927,
+      "wrong": 0,
+      "expected_wrong": 1.3,
+      "right_at_least": 0.992,
+      "by_site": {
+       "claims": 100,
+       "wrong": 0,
+       "right_at_least": 0.9704
+      }
+     }
+    },
+    "1900s": {
+     "samples": 7711,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6202,
+     "range_covers": 0.9961,
+     "recommended": {
+      "claims": 1266,
+      "share": 0.1642,
+      "wrong": 1,
+      "expected_wrong": 5.37,
+      "right_at_least": 0.9962,
+      "by_site": {
+       "claims": 144,
+       "wrong": 1,
+       "right_at_least": 0.9674
+      }
+     },
+     "placed": {
+      "claims": 635,
+      "share": 0.0823,
+      "wrong": 0,
+      "expected_wrong": 2.37,
+      "right_at_least": 0.9952,
+      "by_site": {
+       "claims": 159,
+       "wrong": 0,
+       "right_at_least": 0.9813
+      }
+     }
+    },
+    "2000s": {
+     "samples": 7604,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.59,
+     "range_covers": 0.9879,
+     "recommended": {
+      "claims": 1043,
+      "share": 0.1372,
+      "wrong": 3,
+      "expected_wrong": 4.52,
+      "right_at_least": 0.9925,
+      "by_site": {
+       "claims": 141,
+       "wrong": 2,
+       "right_at_least": 0.956
+      }
+     },
+     "placed": {
+      "claims": 623,
+      "share": 0.0819,
+      "wrong": 1,
+      "expected_wrong": 2.44,
+      "right_at_least": 0.9924,
+      "by_site": {
+       "claims": 149,
+       "wrong": 1,
+       "right_at_least": 0.9685
+      }
+     }
+    },
+    "900s": {
+     "samples": 2,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.0,
+     "range_covers": null,
+     "recommended": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     },
+     "placed": {
+      "claims": 0,
+      "share": 0.0,
+      "wrong": 0,
+      "expected_wrong": 0.0,
+      "right_at_least": 0.0,
+      "by_site": {
+       "claims": 0,
+       "wrong": 0,
+       "right_at_least": 0.0
+      }
+     }
+    }
+   },
+   "nearest_km": {
+    "(-1.0, 50.0]": {
+     "samples": 15093,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.6396,
+     "range_covers": 0.9915,
+     "recommended": {
+      "claims": 2220,
+      "share": 0.1471,
+      "wrong": 5,
+      "expected_wrong": 10.13,
+      "right_at_least": 0.9952,
+      "by_site": {
+       "claims": 201,
+       "wrong": 4,
+       "right_at_least": 0.955
+      }
+     },
+     "placed": {
+      "claims": 1427,
+      "share": 0.0945,
+      "wrong": 1,
+      "expected_wrong": 5.43,
+      "right_at_least": 0.9966,
+      "by_site": {
+       "claims": 207,
+       "wrong": 1,
+       "right_at_least": 0.9772
+      }
+     }
+    },
+    "(50.0, 100.0]": {
+     "samples": 3883,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.5552,
+     "range_covers": 0.9945,
+     "recommended": {
+      "claims": 493,
+      "share": 0.127,
+      "wrong": 1,
+      "expected_wrong": 2.2,
+      "right_at_least": 0.9904,
+      "by_site": {
+       "claims": 38,
+       "wrong": 1,
+       "right_at_least": 0.8811
+      }
+     },
+     "placed": {
+      "claims": 281,
+      "share": 0.0724,
+      "wrong": 0,
+      "expected_wrong": 1.07,
+      "right_at_least": 0.9893,
+      "by_site": {
+       "claims": 47,
+       "wrong": 0,
+       "right_at_least": 0.9382
+      }
+     }
+    },
+    "(100.0, 200.0]": {
+     "samples": 2122,
+     "refused": 0,
+     "failed": 0,
+     "exact": 0.4708,
+     "range_covers": 0.9931,
+     "recommended": {
+      "claims": 227,
+      "share": 0.107,
+      "wrong": 0,
+      "expected_wrong": 0.89,
+      "right_at_least": 0.9868,
+      "by_site": {
+       "claims": 15,
+       "wrong": 0,
+       "right_at_least": 0.8189
+      }
+     },
+     "placed": {
+      "claims": 97,
+      "share": 0.0457,
+      "wrong": 0,
+      "expected_wrong": 0.38,
+      "right_at_least": 0.9695,
+      "by_site": {
+       "claims": 20,
+       "wrong": 0,
+       "right_at_least": 0.8608
+      }
+     }
+    },
+    "(200.0, 400.0]": {
+     "samples": 1320,
+     "refused": 1,
+     "failed": 0,
+     "exact": 0.2705,
+     "range_covers": 1.0,
+     "recommended": {
+      "claims": 5,
+      "share": 0.0038,
+      "wrong": 0,
+      "expected_wrong": 0.04,
+      "right_at_least": 0.5492,
+      "by_site": {
+       "claims": 3,
+       "wrong": 0,
+       "right_at_least": 0.3684
+      }
+     },
+     "placed": {
+      "claims": 19,
+      "share": 0.0144,
+      "wrong": 0,
+      "expected_wrong": 0.08,
+      "right_at_least": 0.8541,
+      "by_site": {
+       "claims": 4,
+       "wrong": 0,
+       "right_at_least": 0.4728
+      }
+     }
+    }
+   }
+  }
+ }
+}

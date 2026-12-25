@@ -48,6 +48,8 @@ An `automatic` count almost never gives an exact year. Check the marks first.
 
 A wrong count in the inner rings leaves a trace, because the rings before the error no longer fit. A wrong count in the last ten rings leaves almost none. The date then moves by a year without a warning.
 
+A careful count is not always enough, because a tree does not form a ring everywhere in every year. In the tests with carefully counted samples, all 6 wrong exact years came from one ring that was absent on the core, 5 to 27 rings before the end.
+
 **So an exact year is only as good as the count of the last ten rings.** The 99 % allow for errors as rare as the table says. If one of these rings is in fact missing or counted twice, nearly every `recommended` year is wrong by one. Only a second look at the wood or a second radius can find such an error. `dendro compare-radii` compares two radii and shows where they differ. Both radii can lack the same ring, but that is rare.
 
 ### Rings without a width
@@ -58,7 +60,7 @@ A wrong count in the inner rings leaves a trace, because the rings before the er
 ## Limits
 
 - **Region.** The references cover the northeastern US and eastern Canada from 1300 on. Wood from elsewhere should get no date. In a test, 1 of 1,616 samples from other parts of the world got a wrong date, although each was tried with 11 descriptions.
-- **Species.** Hemlock, white, bur and black oak and tulip poplar work best: about 4 of 10 test samples with 50 to 150 rings got a date alone. Chestnut oak, red oak and red cedar reached 2 of 10, and red spruce, white pine and pitch pine 1 of 10. Sugar maple, beech, red pine, white cedar, white and black spruce, balsam fir, black ash and hickory seldom or never got a date alone.
+- **Species.** Tuliptree, black, white and bur oak and hemlock work best: 4 to 5 of 10 test samples with 50 to 150 rings got a date alone. Chestnut oak, post oak, red oak, red cedar and shagbark hickory reached 2 of 10, and red spruce, white pine and pitch pine 1 of 10. Sugar maple, white and black spruce, red pine, white cedar, beech, black ash and balsam fir seldom or never got a date alone ([all kinds of wood](validation/network-1/README.md#the-kind-of-wood)).
 - **Length.** Of 100 samples with 50 to 64 rings, about 6 got a date alone. With 80 to 99 rings it was 24, with 100 to 129 rings 35, and with 130 to 150 rings 44. More timbers from the same building help more than anything else.
 - **Description.** A wrong place or a wrong species of the same kind of wood costs evidence but seldom gives a wrong date. If you do not know them, leave them out.
 - **The archive.** A date can only be as good as the dates of the references. Every site was compared with the others, and [the errors found](archive-errors.md) were corrected or left out.
