@@ -42,6 +42,23 @@ The source's spelling difference for TN013 is preserved rather than silently nor
 
 The NOAA sidecars link to the source files and their parent study metadata. See also NOAA's [TN012 raw CRN](https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/tn012.crn), [TN012 metadata sidecar](https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/tn012-crn-noaa.txt), [TN013 raw CRN](https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/tn013.crn), and [TN013 metadata sidecar](https://www.ncei.noaa.gov/pub/data/paleo/treering/chronologies/northamerica/usa/tn013-crn-noaa.txt). The acquisition URLs and SHA-256 hashes for every bundled file are recorded in `data/validation_crn/manifest.json`.
 
+## Strict reading
+
+Each line of a CRN file has an ID, a year and ten pairs of an index value and a number of samples. The parser checks the complete file. It raises an error with the file and line if
+
+- a value or a number of samples is damaged, or a value has no number of samples while another value in its line has one,
+- a line of values cannot be read, or the file ends inside a line,
+- a line does not start in the year after the line before it,
+- the ID changes.
+
+The index lists such a file as skipped and keeps the others.
+
+The last two rules also refuse a file with several chronologies. NOAA has 72 of these (`*_crns.crn`, 30 in the United States and 42 in Canada). Each has a raw, a standard, a residual and an ARSTAN chronology under one ID. The parser before 25 December returned the last one for all years without a message. NOAA also has each chronology in its own file, and `dendro download` takes only those.
+
+We compared 400 NOAA files with the tables in their templates: all 161 of the Northeast and 240 others, less one without a template. In 399 files every year, value and number of samples is equal. CA637A has a damaged byte in line 100 of NOAA's own file and gives an error. In 28,000 randomly damaged files no wrong value came back without an error. The parser before gave wrong values in 1,145 of 6,000.
+
+Two kinds of damage cannot be seen: a file that is cut exactly between two values, which is right but shorter, and a digit that is replaced by another digit. The index compares the years of the header with the values and writes a warning if they differ. This also occurs in 19 of 274 undamaged files.
+
 ## Running the regression tests
 
 ```bash
