@@ -164,6 +164,18 @@ def test_accents_in_the_header_do_not_move_columns(tmp_path, encoding):
     assert_matches(rwl, [truth])
 
 
+def test_header_lines_can_have_numbers(tmp_path):
+    truth = Truth("SAM01", 1955, [120, 130, 140, 150, 160, 170], 0.01)
+    lines = [
+        "SAM    1 1950 Old Forest Road 12                             PCRU",
+        "SAM    2 NH  RED SPRUCE  1200 M  44 10 71 30  1955 1960",
+        "SAM    2 NH  RED SPRUCE   1200  1955  1960",
+        "SAM    3 A. TESTER                                                 06 08 74",
+    ]
+    rwl = parse_rwl_file(write(tmp_path / "numbers.rwl", "\n".join([*lines, *render(truth)]) + "\n"))
+    assert_matches(rwl, [truth])
+
+
 def damage(rng: random.Random, text: str) -> tuple[str, str]:
     """One random fault of the kind that a bad transfer or a hand edit makes."""
     lines = text.splitlines(keepends=True)
@@ -261,6 +273,12 @@ FULL = "".join(f"{100 + i:>6}" for i in range(10))
         # One missing space: 1950 would read as the year 950.
         ("SAMPLE1 1950   120   130   999\nSAMPLE1950   120   130   999\n", 2, "not a complete measurement line"),
         ("SAMPLE0119S0   120   130   999\nSAMPLE021950   120   999\n", 1, "not a complete measurement line"),
+        # A damaged first line can look like a header line, because of its ID or two wrong letters.
+        (f"SAMPLE 1 950{FULL[:-2]} 9\nSAMPLE 1 960   120   999\n", 1, "do not fit"),
+        (f"SAMPLE 1 9S0{FULL}\nSAMPLE 1 960   120   999\n", 1, "not a complete measurement line"),
+        (f"SAMPLE0119SO{FULL}\nSAMPLE011960   120   999\n", 1, "not a complete measurement line"),
+        # The header lost its last line end.
+        (f"SAM    3 A. TesterSAMPLE011950{FULL}\nSAMPLE011960   120   999\n", 1, "not a complete measurement line"),
         (f"SAMPLE011950{FULL}\nSAMPLE011960{'     0' * 10}\n" + "".join(
             f"SAMPLE01{year}{'     0' * 10}\n" for year in range(1970, 2020, 10)) + "SAMPLE012020   120   999\n",
          2, "60 zero widths in a row from 1960"),
