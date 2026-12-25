@@ -205,7 +205,7 @@ function timeline(rows) {
             "tr",
             {},
             h("th", { scope: "col" }, "Timber"),
-            h("th", { scope: "col", class: "time" }, h("span", { class: "unseen" }, "Years"), known.length > 0 && h("div", { class: "axis" }, ticks.map((year) => place(h("span", {}, String(year)), share(year))))),
+            h("th", { scope: "col", class: "time", hidden: !known.length }, h("span", { class: "unseen" }, "Years"), h("div", { class: "axis" }, ticks.map((year) => place(h("span", {}, String(year)), share(year))))),
             h("th", { scope: "col" }, "Together"),
             h("th", { scope: "col" }, "Alone"),
             h("th", { scope: "col" }, "Supported by"),
@@ -226,11 +226,11 @@ function timeline(rows) {
               h("th", { scope: "row" }, h("a", { href: link }, row.name), row.stale && badge("attention", "Rings changed since then"), row.replaced && h("span", { class: "note" }, "Dated alone later. Its own page shows that result.")),
               h(
                 "td",
-                { class: "time" },
+                { class: "time", hidden: !known.length },
                 h(
                   "div",
                   { class: "bars" },
-                  known.length > 0 && grid(),
+                  grid(),
                   span && bar(span, `${found.status} ${meaning?.kind === "cutting_date" ? "cutting" : "open-end"}`),
                 ),
               ),
@@ -250,6 +250,6 @@ function timeline(rows) {
         ),
       ),
     ),
-    h("p", { class: "note" }, "A bar with a thick end line stops at the bark edge. A bar with an open end does not show when the tree was cut. A striped bar is not certain."),
+    known.length > 0 && h("p", { class: "note" }, "A bar with a thick end line stops at the bark edge. A bar with an open end does not show when the tree was cut. A striped bar is not certain."),
   );
 }
