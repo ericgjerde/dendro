@@ -287,8 +287,11 @@ def _pick_peaks(gradient: np.ndarray, min_distance: int, max_distance: int, sens
     typical = _strong_peak_level(gradient, max_distance)
     level = min(largest, _MARK_LIMIT * typical) if typical > 0.0 else largest
     # Higher sensitivity => lower peak height requirement.
-    cutoff = ((1.0 - float(np.clip(sensitivity, 0.05, 0.99))) * 0.5 + 0.05) * level
-    peaks, _ = find_peaks(gradient, height=cutoff, prominence=cutoff * 0.4, distance=max(2, int(min_distance)))
+    cutoff = (1.0 - float(np.clip(sensitivity, 0.05, 0.99))) * 0.5 + 0.05
+    # Rounding errors split a flat top into several equal peaks, and the processor would decide which
+    # one stays. Without these errors find_peaks takes the middle of the top.
+    heights = np.round(gradient / level, 9)
+    peaks, _ = find_peaks(heights, height=cutoff, prominence=cutoff * 0.4, distance=max(2, int(min_distance)))
     return peaks
 
 

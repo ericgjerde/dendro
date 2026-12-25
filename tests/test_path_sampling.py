@@ -44,6 +44,16 @@ def test_one_crack_does_not_hide_the_rings():
     assert len(whole) >= 18
 
 
+def test_a_flat_peak_has_the_same_place_on_every_processor():
+    # Rounding errors made several equal peaks out of one, and an unstable sort chose between them.
+    gradient = np.zeros(800)
+    for place in range(50, 800, 100):
+        gradient[place - 2 : place + 3] = 10.0
+    noisy = gradient * (1.0 - 1e-15 * np.random.default_rng(1).integers(0, 9, 800))
+    assert _pick_peaks(gradient, 15, 100, 0.5).tolist() == list(range(50, 800, 100))
+    assert _pick_peaks(noisy, 15, 100, 0.5).tolist() == list(range(50, 800, 100))
+
+
 def test_max_distance_sets_the_stretches_that_show_a_typical_peak():
     # max_distance was accepted and never used.
     gradient = np.zeros(800)
