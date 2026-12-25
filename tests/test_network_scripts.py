@@ -115,6 +115,14 @@ def test_a_repeated_series_counts_once(archive):
 
 def test_a_changed_or_damaged_file_is_reported(archive, tmp_path):
     entry = archive("AA001", trees(1))
+    empty = archive("AA002", {})
+    (tmp_path / "aa002-rwl-noaa.txt").write_text(
+        template := "## A_raw\ttotal ring width,,,\n", encoding="latin1"
+    )
+    empty["table_sha256"] = hashlib.sha256(template.encode()).hexdigest()
+    sites, notes = build.load_sites([empty, entry], [], NO_CORRECTIONS, jobs=1)
+    assert len(sites) == 1 and notes == ["AA002 is left out: cannot be read: the file has no ring widths"]
+
     (tmp_path / "aa001.rwl").write_text("something else", encoding="latin1")
     with pytest.raises(SystemExit, match="differs from the catalog"):
         build.load_sites([entry], [], NO_CORRECTIONS, jobs=1)

@@ -28,7 +28,7 @@ from dendro.reference.metadata import (
     parse_embedded_metadata,
     parse_noaa_template,
 )
-from dendro.reference.tucson_parser import parse_rwl_file
+from dendro.reference.tucson_parser import TucsonFormatError, parse_rwl_file
 
 ROOT = Path(__file__).resolve().parents[1]
 NETWORK = ROOT / "data/network"
@@ -111,8 +111,12 @@ def load_noaa(entry: dict) -> tuple[dict, dict, str]:
         return entry, {}, f"measures {channel}"
     if not metadata.has_calendar_years:
         return entry, {}, f"its years are {metadata.time_unit}"
+    try:
+        parsed = parse_rwl_file(path, strict=False).series
+    except TucsonFormatError as problem:
+        return entry, {}, f"cannot be read: {problem.reason}"
     series = {}
-    for name, item in parse_rwl_file(path, strict=False).series.items():
+    for name, item in parsed.items():
         widths = np.asarray(item.values, dtype=float)
         last = item.start_year + len(widths) - 1
         if (
