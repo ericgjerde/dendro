@@ -43,6 +43,8 @@ export const ringsStep = {
     const places = measured.reduce((sum, path) => sum + store.placesOf(path).length, 0);
     if (places) return ["attention", `${places} to check`];
     if (!measured.every(isReviewed)) return ["attention", "Review not finished"];
+    const bare = paths.filter((path) => !measured.includes(path));
+    if (bare.length) return ["open", bare.length === 1 ? `Path ${bare[0].name} not measured` : `${bare.length} paths not measured`];
     return ["done", "Reviewed"];
   },
 

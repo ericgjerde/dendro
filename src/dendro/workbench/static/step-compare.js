@@ -18,7 +18,8 @@ export const compareStep = {
   title: "Compare",
 
   state({ store }) {
-    if (measured(store).length < 2) return ["none", "Needs two paths"];
+    if (store.session.paths.length < 2) return ["none", "Needs two paths"];
+    if (measured(store).length < 2) return ["open", "Not ready"];
     const { comparisons } = store.description;
     const found = VERDICTS.find(([fits]) => comparisons.some(fits));
     return found ? found.slice(1) : ["open", "Not ready"];
@@ -147,18 +148,20 @@ const name = (store, key) => store.description.combined.series.find((item) => it
 
 function nothing(context) {
   const { store } = context;
-  const few = measured(store).length < 2;
+  const { paths } = store.session;
   const { combined } = store.description;
+  const few = measured(store).length < 2;
+  const bare = paths.length > 1 && paths.find((path) => path.boundaries.length < 2);
+  const reason = "Two paths that show the same rings are the best check of a ring count.";
+  const [text, step, title, query] = !few
+    ? combined
+      ? ["Two paths with at least 20 measured rings each are needed.", "rings", "Rings"]
+      : ["Set the scale and mark the rings on both paths first.", "scale", "Scale"]
+    : bare
+      ? [`Mark the rings on path ${bare.name} first. ${reason}`, "rings", "Rings", { path: bare.id }]
+      : [`Measure a second path on this sample. ${reason}`, "path", "Path"];
   return [
-    notice(
-      "info",
-      few
-        ? "Measure a second path on this sample. Two paths that show the same rings are the best check of a ring count. "
-        : combined
-          ? "Two paths with at least 20 measured rings each are needed. "
-          : "Set the scale and mark the rings on both paths first. ",
-      h("a", { href: context.link(few ? "path" : combined ? "rings" : "scale") }, few ? "Go to Path" : combined ? "Go to Rings" : "Go to Scale"),
-    ),
+    notice("info", `${text} `, h("a", { href: context.link(step, query) }, `Go to ${title}`)),
     !few && combined && notCompared(combined),
   ];
 }
