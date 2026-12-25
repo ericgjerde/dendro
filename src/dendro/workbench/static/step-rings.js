@@ -67,7 +67,7 @@ export const ringsStep = {
         () => selected(context),
       ),
       live(
-        () => path() && [path().id, path().reviewed, path().last_rings_checked, path().boundaries.length, bench.places.length, bench.walk],
+        () => path() && [path().id, path().reviewed, path().last_rings_checked, path().boundaries.length, path().gaps, bench.places.length, bench.walk],
         () => (path()?.boundaries.length > 1 ? review(context) : []),
       ),
     ];
