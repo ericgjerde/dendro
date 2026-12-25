@@ -67,6 +67,11 @@ function start({ store, bench }) {
 
 function drawing({ bench }) {
   const count = bench.scanView.draft.length;
+  const drop = () => {
+    bench.scanView.dropLastPoint();
+    // Enter, Escape and Backspace belong to the drawing again.
+    bench.scanView.surface.marks.focus({ preventScroll: true });
+  };
   return [
     notice(
       "info",
@@ -79,7 +84,7 @@ function drawing({ bench }) {
       "div",
       { class: "row" },
       button("Finish the path", () => bench.finishPath(), { kind: "primary", disabled: count < 2, key: "Enter" }),
-      count > 0 && button("Remove the last point", () => bench.scanView.dropLastPoint()),
+      count > 0 && button("Remove the last point", drop),
       button("Cancel", () => bench.setScanTool(null), { key: "Escape" }),
     ),
   ];
