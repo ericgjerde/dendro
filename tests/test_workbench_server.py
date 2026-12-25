@@ -996,6 +996,26 @@ def test_references_are_described(house, engine):
     assert {"value": "TSCA", "name": "Eastern hemlock", "count": hemlocks} in described["wood"][0]["choices"]
 
 
+def test_a_date_with_another_layout_does_not_close_the_project(house, blank_scan):
+    measure(house, blank_scan, "Sill", 0.6 * World(seed=1).tree(1787, 130))
+    assert date(house, "sill")["result"]["outer_ring_year"] == 1787
+    path = house.folder / "sessions" / "sill.dating.json"
+    good = json.loads(path.read_bytes())
+    without_checks = {key: value for key, value in good["result"].items() if key != "rings_to_check"}
+    for text in (
+        json.dumps({**good, "result": without_checks}),
+        json.dumps({**good, "used": None}),
+        json.dumps({**good, "settings": []}),
+        json.dumps({"used": []}),
+        "{",
+    ):
+        path.write_text(text)
+        (listed,) = house.call("GET", "/api/project")["samples"]
+        assert listed["rings"] == 130 and listed["dating"] is None
+        assert house.call("GET", "/api/samples/sill")["description"]["dating"] is None
+    assert date(house, "sill")["result"]["outer_ring_year"] == 1787
+
+
 def test_charts_are_drawn_for_a_dated_sample(house, blank_scan):
     tree = 0.6 * World(seed=1).tree(1787, 130)
     measure(house, blank_scan, "Sill", tree, tree[:-4])

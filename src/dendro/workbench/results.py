@@ -95,6 +95,15 @@ def view_dating(session: Mapping[str, Any], stored: Mapping[str, Any] | None) ->
     """
     if not stored or "used" not in stored:
         return None
+    try:
+        return _view(session, stored)
+    except (LookupError, TypeError, ValueError, AttributeError, StopIteration):
+        # Another version of the program wrote this file, or a person changed it. One such file must not
+        # close the whole project, and a date can always be calculated again.
+        return None
+
+
+def _view(session: Mapping[str, Any], stored: Mapping[str, Any]) -> dict[str, Any]:
     series = {item.key: item for item in sample_series(session)}
     result = stored["result"]
     names = {key: item.name for key, item in series.items()}
