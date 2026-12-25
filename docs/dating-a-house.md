@@ -55,7 +55,7 @@ The program finds most rings, and it makes mistakes. On spruce cores it made 26 
 
 ## 6. Date all timbers together
 
-Timbers from one building support each other. {{HOUSE_ALONE}} of the timbers from old houses in the archive got a date when they were tested one by one, and {{HOUSE_TOGETHER}} when they were tested together ([results](validation/network-1/README.md)).
+Timbers from one building support each other. The program was tested with 495 timbers from 34 old buildings in the archive. One by one, 48 % of the timbers got a date. Together, 76 % got one, and 30 of the 34 buildings got at least one exact year. No date was wrong ([results](validation/network-1/README.md)).
 
 Give the place and the kind of wood. If you are not sure about the wood, choose the group (conifer, ring-porous, diffuse-porous) or leave it out. A wrong species costs evidence. Keep the range of possible years wide: the tradition about a house is what you want to test.
 
