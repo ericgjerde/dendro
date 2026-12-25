@@ -307,10 +307,11 @@ export class Bench extends EventTarget {
     }
     let result;
     this.edit(action, (path) => void (result = model.replacePoints(path, points)), merge);
-    const count = result.moved + result.dropped;
-    if (!count) return;
-    const removed = result.dropped ? ` ${plural(result.dropped, "mark")} did not fit and ${result.dropped === 1 ? "was" : "were"} removed.` : "";
-    this.offerUndo(`The path crosses other wood now. ${plural(count, "ring mark")} must be checked again.${removed}`);
+    const { moved, dropped } = result;
+    if (!moved && !dropped) return;
+    const again = moved ? ` ${plural(moved, "ring mark")} must be checked again.` : "";
+    const removed = dropped ? ` ${plural(dropped, "ring mark")} did not fit and ${dropped === 1 ? "was" : "were"} removed.` : "";
+    this.offerUndo(`The path crosses other wood now.${again}${removed}`);
   }
 
   /** Say what happened and offer to take it back. The next change removes the offer, because Undo would take back that one. */
